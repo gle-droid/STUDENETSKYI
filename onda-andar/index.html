@@ -2,139 +2,278 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ONDA ANDAR — 3D</title>
-  <meta name="description" content="Фан-страница ONDA ANDAR: 3D-витрина треков с ссылками на стриминги.">
-  <meta name="theme-color" content="#05040a">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ONDA ANDAR 3D</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <meta name="description" content="Фан-страница ONDA ANDAR в стиле презентации: 3D-витрина треков, отрывки и ссылки на стриминги.">
+  <meta name="theme-color" content="#000000">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    /* Layout: product-keynote scroll story over one fixed 3D stage — hero, statement, pinned track scrub, albums, timeline, CTA. */
     :root {
-      --bg: #05040a;
-      --fg: #f3f0ff;
-      --muted: #9a94b8;
-      --line: rgba(255,255,255,.12);
-      --glass: rgba(14,11,28,.55);
+      --bg: #000000;
+      --fg: #f5f5f7;
+      --muted: #86868b;
+      --line: rgba(255,255,255,.14);
+      --glass: rgba(22,22,24,.72);
+      --link: #2997ff;
       --accent: #8b5cf6;
+      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --gutter-l: max(22px, env(safe-area-inset-left, 0px));
+      --gutter-r: max(22px, env(safe-area-inset-right, 0px));
+      color-scheme: dark;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; }
-    body {
-      background: var(--bg);
-      color: var(--fg);
-      font-family: "Manrope", system-ui, sans-serif;
-      overflow: hidden;
-      -webkit-font-smoothing: antialiased;
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 6px; }
+
+    canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+    .shade { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(120% 80% at 50% 40%, transparent 40%, rgba(0,0,0,.65) 100%); }
+    main { position: relative; z-index: 1; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+
+    /* ---------- nav ---------- */
+    body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: rgba(0,0,0,.8); }
+    .nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: rgba(0,0,0,.72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(255,255,255,.08); }
+    .nav .wrap { display: flex; align-items: center; gap: 24px; height: 48px; }
+    .nav__brand { font-weight: 700; font-size: 15px; letter-spacing: .02em; text-decoration: none; margin-right: auto; }
+    .nav a.lnk { font-size: 12px; color: rgba(245,245,247,.8); text-decoration: none; }
+    .nav a.lnk:hover { color: #fff; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; cursor: pointer;
+      font: 500 17px var(--font); color: #fff; background: var(--link); padding: 11px 22px; border-radius: 980px; text-decoration: none;
+      transition: filter .2s, transform .2s;
     }
-    canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-    canvas#scene.dragging { cursor: grabbing; }
-    .ui { position: fixed; inset: 0; pointer-events: none; display: grid; grid-template-rows: auto 1fr auto; padding: 24px 32px; }
-    .ui > * { pointer-events: auto; }
+    .btn:hover { filter: brightness(1.12); }
+    .btn--sm { font-size: 12px; padding: 5px 12px; }
+    .more { color: var(--link); text-decoration: none; font-size: 17px; }
+    .more:hover { text-decoration: underline; }
 
-    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; pointer-events: none; }
-    .brand { font-family: "Unbounded", sans-serif; font-weight: 800; font-size: clamp(28px, 5vw, 64px); letter-spacing: -.02em; line-height: .9; }
-    .brand span { display: block; background: linear-gradient(90deg, #fff, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; transition: background .6s; }
-    .brand small { display: block; font-family: "Manrope"; font-weight: 600; font-size: 12px; letter-spacing: .3em; color: var(--muted); margin-top: 10px; text-transform: uppercase; }
-    .artist-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
+    /* ---------- hero ---------- */
+    .hero { min-height: calc(100svh - 48px); display: grid; align-content: end; padding-block: 0 9vh; text-align: center; }
+    .eyebrow { font-size: 17px; font-weight: 600; color: var(--accent); margin-bottom: 10px; transition: color .6s; }
+    .hero h1 { font-size: clamp(56px, 13vw, 168px); font-weight: 800; letter-spacing: -.045em; line-height: .92;
+      background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.55)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p.sub { font-size: clamp(21px, 2.6vw, 28px); font-weight: 600; letter-spacing: -.01em; margin-top: 14px; }
+    .ctas { display: flex; gap: 22px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 26px; }
 
-    a.pill, button.pill {
-      font: 600 13px "Manrope", sans-serif; color: var(--fg); text-decoration: none;
-      border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      padding: 9px 14px; border-radius: 999px; cursor: pointer; transition: border-color .2s, background .2s, transform .2s;
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    /* ---------- statement ---------- */
+    .statement { padding-block: 22vh; }
+    .statement p { font-size: clamp(30px, 4.6vw, 56px); font-weight: 700; letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; max-width: 22ch; }
+    .statement p span { opacity: .18; transition: opacity .25s; }
+    .statement p span.on { opacity: 1; }
+    .statement p span.hl { background: linear-gradient(90deg, var(--accent), var(--link)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+    /* ---------- pinned track scrub ---------- */
+    .tracks { position: relative; }
+    .tracks__stick { position: sticky; top: 48px; height: calc(100svh - 48px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; padding-block: 0 110px; }
+    .tinfo { min-width: 0; }
+    .tinfo .eyebrow { color: var(--muted); }
+    .tinfo h2 { font-size: clamp(44px, 8vw, 104px); font-weight: 800; letter-spacing: -.04em; line-height: .95; overflow-wrap: anywhere; }
+    .tinfo .meta { color: var(--muted); font-size: 17px; margin-top: 10px; }
+    .tinfo .row { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 20px; }
+    .tlist { list-style: none; text-align: right; display: flex; flex-direction: column; gap: 2px; }
+    .tlist button { background: none; border: 0; cursor: pointer; font: 600 15px var(--font); color: var(--muted); padding: 4px 2px; transition: color .2s, transform .25s; }
+    .tlist button:hover { color: var(--fg); }
+    .tlist button[aria-current="true"] { color: var(--fg); transform: translateX(-8px); }
+    .tlist button[aria-current="true"]::before { content: "● "; color: var(--accent); }
+    .counter { font-variant-numeric: tabular-nums; }
+
+    /* ---------- solid sections ---------- */
+    .solid { background: linear-gradient(180deg, rgba(0,0,0,0) 0, rgba(0,0,0,.88) 14vh, rgba(0,0,0,.92) 100%); padding-block: 22vh 12vh; }
+    .h-sec { font-size: clamp(40px, 6.4vw, 80px); font-weight: 800; letter-spacing: -.035em; line-height: 1; margin-bottom: 14px; text-wrap: balance; }
+    .lead { font-size: clamp(19px, 2.2vw, 24px); color: var(--muted); font-weight: 500; max-width: 38ch; line-height: 1.35; }
+    .lead b { color: var(--fg); font-weight: 600; }
+
+    .albums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 48px; }
+    .album { border-radius: 28px; background: #101012; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+    .album__art { aspect-ratio: 16 / 10; max-width: 100%; display: grid; place-items: center; position: relative; overflow: hidden; }
+    .album__art::before { content: ""; position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle, var(--c) 0 17%, #0b0b0f 17.5% 19%, #16161b 19.5% 100%);
+      box-shadow: 0 30px 80px -10px var(--c), inset 0 0 0 1px rgba(255,255,255,.06);
+      animation: spin 9s linear infinite; }
+    .album__art::after { content: ""; position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%;
+      background: repeating-radial-gradient(circle, rgba(255,255,255,.04) 0 1px, transparent 1px 4px); mask: radial-gradient(circle, transparent 20%, #000 21%); -webkit-mask: radial-gradient(circle, transparent 20%, #000 21%); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .album__body { padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 6px; }
+    .album__year { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: .04em; }
+    .album__name { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+    .album__body .more { margin-top: 10px; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+    .stat { border-radius: 28px; background: #101012; padding: 28px; }
+    .stat .big { font-size: clamp(40px, 5vw, 64px); font-weight: 800; letter-spacing: -.04em; line-height: 1;
+      background: linear-gradient(90deg, var(--accent), var(--link)); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+    .stat p { color: var(--muted); margin-top: 8px; font-size: 15px; line-height: 1.4; }
+
+    .timeline { list-style: none; margin-top: 48px; border-left: 1px solid var(--line); display: grid; gap: 34px; padding-left: 28px; }
+    .timeline li { position: relative; }
+    .timeline li::before { content: ""; position: absolute; left: -33px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(139,92,246,.2); }
+    .timeline time { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+    .timeline h3 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; letter-spacing: -.02em; margin-top: 4px; }
+    .timeline p { color: var(--muted); font-size: 16px; margin-top: 2px; }
+
+    .cta { text-align: center; }
+    .cta .lead { margin: 0 auto; }
+    .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
+    .platforms a { text-decoration: none; padding: 14px 22px; border-radius: 16px; background: #161618; border: 1px solid var(--line); font-weight: 600; font-size: 16px; transition: border-color .2s, transform .2s; }
+    .platforms a:hover { border-color: var(--link); transform: translateY(-2px); }
+    footer { color: var(--muted); font-size: 12px; line-height: 1.5; padding-block: 30px calc(110px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: #000; }
+
+    /* ---------- mini player ---------- */
+    .mini {
+      position: fixed; z-index: 8; left: 50%; transform: translateX(-50%);
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100vw - 32px));
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+      padding: 10px 12px 10px 10px; border-radius: 22px; background: var(--glass); border: 1px solid var(--line);
+      backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 20px 50px rgba(0,0,0,.55);
     }
-    a.pill:hover, button.pill:hover { border-color: var(--accent); background: rgba(255,255,255,.08); transform: translateY(-1px); }
-    a.pill:focus-visible, button.pill:focus-visible, .tracklist button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .mini__disc { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, var(--accent) 0 26%, #0b0b0f 27% 30%, #1b1b20 31%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+    .mini.playing .mini__disc { animation: spin 2.4s linear infinite; }
+    .mini__txt { min-width: 0; }
+    .mini__title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini__sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini__bar { height: 3px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+    .mini__bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .25s linear; }
+    .mini__btn { width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; background: var(--fg); color: #000; display: grid; place-items: center; }
+    .mini__btn:disabled { opacity: .35; cursor: default; }
+    .mini__btn svg { width: 18px; height: 18px; fill: currentColor; }
 
-    .bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; }
-    .now {
-      max-width: 520px; padding: 22px 24px; border-radius: 20px; border: 1px solid var(--line);
-      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    }
-    .now .num { font: 600 12px "Manrope"; letter-spacing: .25em; color: var(--muted); text-transform: uppercase; }
-    .now h2 { font-family: "Unbounded", sans-serif; font-weight: 800; font-size: clamp(26px, 4vw, 44px); line-height: 1; margin: 8px 0 6px; overflow-wrap: anywhere; }
-    .now .meta { color: var(--muted); font-size: 14px; margin-bottom: 16px; min-height: 1.2em; }
-    .now .listen { display: flex; flex-wrap: wrap; gap: 8px; }
-    .nav { display: flex; gap: 8px; margin-top: 16px; }
-    .nav .pill { padding: 9px 16px; font-size: 16px; }
-
-    .tracklist { list-style: none; display: flex; flex-direction: column; gap: 2px; text-align: right; max-height: 60vh; overflow: auto; padding: 4px; }
-    .tracklist button {
-      background: none; border: 0; color: var(--muted); font: 600 14px "Unbounded", sans-serif; cursor: pointer;
-      padding: 5px 4px; transition: color .2s, transform .25s; border-radius: 6px;
-    }
-    .tracklist button:hover { color: var(--fg); }
-    .tracklist button[aria-current="true"] { color: var(--fg); transform: translateX(-10px); }
-    .tracklist button[aria-current="true"]::before { content: "● "; color: var(--accent); }
-
-    .hint { position: fixed; left: 50%; top: 50%; transform: translate(-50%, 160px); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); pointer-events: none; transition: opacity 1s; }
-    .note { font-size: 11px; color: var(--muted); opacity: .7; margin-top: 12px; }
-
-    .loader { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); font: 800 14px "Unbounded", sans-serif; letter-spacing: .4em; z-index: 10; transition: opacity .8s; }
+    .loader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #000; font-weight: 800; letter-spacing: -.03em; font-size: 28px; transition: opacity .8s; }
     .loader.done { opacity: 0; pointer-events: none; }
 
-    .player {
-      position: fixed; right: 32px; top: 84px; width: min(380px, calc(100vw - 32px)); z-index: 5;
-      border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--glass);
-      box-shadow: 0 20px 60px rgba(0,0,0,.6); transition: opacity .3s, transform .3s;
-    }
-    .player[hidden] { display: none; }
-    .player iframe { display: block; width: 100%; height: 352px; border: 0; }
-    button.pill:disabled { opacity: .45; cursor: default; transform: none; }
-    .progress { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; margin: -6px 0 16px; }
-    .progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
-    button.pill.play { background: var(--accent); border-color: var(--accent); color: #fff; }
     @media (max-width: 760px) {
-      .player { right: 16px; left: 16px; top: 72px; width: auto; }
-      .player iframe { height: 232px; }
-      .ui { padding: 16px; }
-      .artist-links { display: none; }
-      .bottom { grid-template-columns: 1fr; }
-      .tracklist { display: none; }
-      .now { padding: 16px; max-width: none; }
-      .hint { display: none; }
+      .nav a.lnk { display: none; }
+      .tracks__stick { grid-template-columns: 1fr; padding-block: 0 104px; }
+      .tlist { display: none; }
+      .albums, .stats { grid-template-columns: 1fr; }
+      .statement { padding-block: 14vh; }
     }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
   <div class="loader" id="loader">ONDA ANDAR</div>
-  <canvas id="scene" aria-label="3D-витрина треков ONDA ANDAR"></canvas>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
 
-  <div class="ui">
-    <header>
-      <h1 class="brand"><span>ONDA</span><span>ANDAR</span><small>3D · треки</small></h1>
-      <nav class="artist-links" aria-label="Артист на площадках">
-        <a class="pill" href="https://open.spotify.com/artist/2gGvBjb55mnnbQO2gNQSLo" target="_blank" rel="noopener">Spotify</a>
-        <a class="pill" href="https://music.apple.com/us/artist/onda-andar/1773331749" target="_blank" rel="noopener">Apple Music</a>
-        <a class="pill" href="https://m.vk.ru/artist/ondaandar/top_audios" target="_blank" rel="noopener">VK Музыка</a>
-        <a class="pill" href="https://www.deezer.com/us/artist/285630331" target="_blank" rel="noopener">Deezer</a>
-      </nav>
-    </header>
-    <div></div>
-    <div class="bottom">
-      <section class="now" aria-live="polite">
-        <div class="num" id="num">01 / 10</div>
-        <h2 id="title">—</h2>
-        <div class="meta" id="meta"></div>
-        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
-        <div class="listen" id="listen"></div>
-        <div class="nav">
-          <button class="pill play" id="previewBtn" disabled>… отрывок</button>
-          <button class="pill" id="playBtn" aria-expanded="false" aria-controls="player">Spotify-плеер</button>
-          <button class="pill" id="prev" aria-label="Предыдущий трек">←</button>
-          <button class="pill" id="next" aria-label="Следующий трек">→</button>
+  <main>
+    <nav class="nav" aria-label="Разделы">
+      <div class="wrap">
+        <a class="nav__brand" href="#top">ONDA ANDAR</a>
+        <a class="lnk" href="#tracks">Треки</a>
+        <a class="lnk" href="#albums">Альбомы</a>
+        <a class="lnk" href="#timeline">Релизы</a>
+        <a class="btn btn--sm" href="#listen">Слушать</a>
+      </div>
+    </nav>
+
+    <section class="hero wrap" id="top">
+      <div class="eyebrow">Новый сингл · one way ticket</div>
+      <h1>ONDA ANDAR</h1>
+      <p class="sub">Рэп. Электроника. Волна.</p>
+      <div class="ctas">
+        <button class="btn" id="heroPlay" type="button">Слушать отрывок</button>
+        <a class="more" href="#tracks">Смотреть треки ›</a>
+      </div>
+    </section>
+
+    <section class="statement wrap" aria-label="О музыке">
+      <p id="statement">ONDA ANDAR делает <span class="hl">рэп</span>, в котором бит звучит как <span class="hl">ночной город</span>: холодные синты, плотный бас и строчки, которые остаются в голове после последнего трека.</p>
+    </section>
+
+    <section class="tracks" id="tracks" aria-label="Треки">
+      <div class="tracks__stick wrap">
+        <div class="tinfo" aria-live="polite">
+          <div class="eyebrow">Трек <span class="counter" id="tNum">01 / 10</span></div>
+          <h2 id="tTitle">cachalot</h2>
+          <div class="meta" id="tMeta"></div>
+          <div class="row" id="tLinks"></div>
         </div>
-        <p class="note">Фан-страница. Музыка звучит на официальных площадках.</p>
-      </section>
-      <ul class="tracklist" id="tracklist"></ul>
-    </div>
-  </div>
-  <div class="player" id="player" hidden></div>
-  <div class="hint" id="hint">тяни · колесо · стрелки</div>
+        <ul class="tlist" id="tlist"></ul>
+      </div>
+    </section>
 
-  <script src="vendor/three.min.js"></script>
+    <section class="solid" id="albums">
+      <div class="wrap">
+        <h2 class="h-sec">Альбомы.</h2>
+        <p class="lead">Два больших релиза. <b>pharaohseason</b> в 2024-м и <b>KIDSCRY2DAY</b> в 2026-м.</p>
+        <div class="albums">
+          <article class="album">
+            <div class="album__art" style="--c:#f43f5e" aria-hidden="true"></div>
+            <div class="album__body">
+              <div class="album__year">2026 · АЛЬБОМ</div>
+              <div class="album__name">KIDSCRY2DAY</div>
+              <a class="more" target="_blank" rel="noopener" href="https://music.apple.com/ru/search?term=ONDA%20ANDAR%20KIDSCRY2DAY">Слушать в Apple Music ›</a>
+            </div>
+          </article>
+          <article class="album">
+            <div class="album__art" style="--c:#f59e0b" aria-hidden="true"></div>
+            <div class="album__body">
+              <div class="album__year">2024 · АЛЬБОМ</div>
+              <div class="album__name">pharaohseason</div>
+              <a class="more" target="_blank" rel="noopener" href="https://music.apple.com/ru/search?term=ONDA%20ANDAR%20pharaohseason">Слушать в Apple Music ›</a>
+            </div>
+          </article>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="big">10</div><p>треков в этой витрине, от cachalot до «Ночного кафе».</p></div>
+          <div class="stat"><div class="big">2</div><p>альбома: pharaohseason и KIDSCRY2DAY.</p></div>
+          <div class="stat"><div class="big">30 с</div><p>отрывок каждого трека прямо на странице, если площадка его отдаёт.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="solid" id="timeline">
+      <div class="wrap">
+        <h2 class="h-sec">Релизы.</h2>
+        <p class="lead">Коротко о том, как всё шло.</p>
+        <ol class="timeline">
+          <li><time>2024</time><h3>pharaohseason</h3><p>Альбом.</p></li>
+          <li><time>22 мая 2026</time><h3>Ночное кафе</h3><p>Совместный трек с Mirèle.</p></li>
+          <li><time>2026</time><h3>KIDSCRY2DAY</h3><p>Второй альбом.</p></li>
+          <li><time>18 сентября 2026</time><h3>one way ticket</h3><p>Последний сингл на сегодня.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="solid cta" id="listen">
+      <div class="wrap">
+        <h2 class="h-sec">Слушай там, где&nbsp;удобно.</h2>
+        <p class="lead">Полные версии всех треков есть на стриминговых площадках.</p>
+        <div class="platforms">
+          <a href="https://music.apple.com/us/artist/onda-andar/1773331749" target="_blank" rel="noopener">Apple Music</a>
+          <a href="https://open.spotify.com/artist/2gGvBjb55mnnbQO2gNQSLo" target="_blank" rel="noopener">Spotify</a>
+          <a href="https://music.yandex.ru/search?text=ONDA%20ANDAR" target="_blank" rel="noopener">Яндекс Музыка</a>
+          <a href="https://m.vk.ru/artist/ondaandar/top_audios" target="_blank" rel="noopener">VK Музыка</a>
+          <a href="https://www.deezer.com/us/artist/285630331" target="_blank" rel="noopener">Deezer</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap">Фан-страница. Не связана с артистом, лейблом или Apple. Отрывки по 30 секунд загружаются из официального каталога iTunes, полные треки доступны на площадках.</div>
+    </footer>
+  </main>
+
+  <div class="mini" id="mini" role="region" aria-label="Плеер">
+    <div class="mini__disc" aria-hidden="true"></div>
+    <div class="mini__txt">
+      <div class="mini__title" id="mTitle">cachalot</div>
+      <div class="mini__sub" id="mSub">ONDA ANDAR · загрузка отрывков…</div>
+      <div class="mini__bar" aria-hidden="true"><i id="mBar"></i></div>
+    </div>
+    <button class="mini__btn" id="mBtn" type="button" aria-label="Играть отрывок" disabled></button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
   (function () {
     const ARTIST = "ONDA ANDAR";
@@ -142,70 +281,80 @@
       { t: "cachalot",        c: "#8b5cf6" },
       { t: "type london",     c: "#22d3ee" },
       { t: "sleep mode",      c: "#6366f1" },
-      { t: "one way ticket",  c: "#f43f5e", m: "сингл · 2026" },
+      { t: "one way ticket",  c: "#f43f5e", m: "Сингл · 18 сентября 2026" },
       { t: "red weather",     c: "#ef4444" },
       { t: "de_survivor",     c: "#a3e635" },
       { t: "Analog Angels",   c: "#f59e0b" },
       { t: "green lights",    c: "#10b981" },
-      { t: "330",             c: "#e879f9", m: "сингл" },
-      { t: "Ночное кафе",     c: "#38bdf8", m: "feat. Mirèle · 2026" },
+      { t: "330",             c: "#e879f9", m: "Сингл" },
+      { t: "Ночное кафе",     c: "#38bdf8", m: "feat. Mirèle · 22 мая 2026" },
     ];
-    const ALBUMS = "Альбомы: KIDSCRY2DAY (2026), pharaohseason (2024)";
-
+    const N = TRACKS.length;
     const q = s => encodeURIComponent(ARTIST + " " + s);
     const links = s => [
+      ["Apple Music",   "https://music.apple.com/ru/search?term=" + q(s)],
       ["Spotify",       "https://open.spotify.com/search/" + q(s)],
       ["Яндекс Музыка", "https://music.yandex.ru/search?text=" + q(s)],
       ["VK",            "https://vk.com/audio?q=" + q(s)],
-      ["YouTube",       "https://www.youtube.com/results?search_query=" + q(s)],
     ];
-
-    // ---------- DOM ----------
     const $ = id => document.getElementById(id);
-    const list = $("tracklist");
-    TRACKS.forEach((tr, i) => {
-      const li = document.createElement("li");
-      const b = document.createElement("button");
-      b.textContent = tr.t;
-      b.addEventListener("click", () => select(i));
-      li.appendChild(b); list.appendChild(li);
-      tr.btn = b;
+    const mod = (n, m) => ((n % m) + m) % m;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+    const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+
+    // ---------- statement words ----------
+    const st = $("statement");
+    [...st.childNodes].forEach(n => {
+      if (n.nodeType !== 3) return;
+      const frag = document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach(w => {
+        if (!w.trim()) { frag.appendChild(document.createTextNode(w)); return; }
+        const s = document.createElement("span"); s.textContent = w; frag.appendChild(s);
+      });
+      n.replaceWith(frag);
     });
+    const words = [...st.querySelectorAll("span")];
+
+    // ---------- track list ----------
+    TRACKS.forEach((tr, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.textContent = tr.t; b.addEventListener("click", () => scrollToTrack(i));
+      li.appendChild(b); $("tlist").appendChild(li); tr.btn = b;
+    });
+    const tracksEl = $("tracks");
+    tracksEl.style.height = "calc(" + N + " * 55svh + 100svh)";
 
     // ---------- THREE ----------
-    const canvas = $("scene");
+    const canvas = $("stage");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05040a);
-    scene.fog = new THREE.FogExp2(0x05040a, 0.045);
+    scene.background = new THREE.Color(0x000000);
+    scene.fog = new THREE.FogExp2(0x000000, 0.04);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-
     scene.add(new THREE.AmbientLight(0xffffff, 0.35));
-    const key = new THREE.PointLight(0xffffff, 1.4, 40); key.position.set(4, 6, 14); scene.add(key);
-    const tint = new THREE.PointLight(0x8b5cf6, 2.2, 30); tint.position.set(-6, -2, 8); scene.add(tint);
+    const key = new THREE.PointLight(0xffffff, 1.4, 50); key.position.set(4, 8, 16); scene.add(key);
+    const tint = new THREE.PointLight(0x8b5cf6, 2.4, 34); tint.position.set(-6, -2, 9); scene.add(tint);
 
-    // Wave of points ("onda")
-    const W = 120, H = 120, SIZE = 80;
-    const waveGeo = new THREE.PlaneGeometry(SIZE, SIZE, W, H);
+    const waveGeo = new THREE.PlaneGeometry(90, 90, 130, 130);
     waveGeo.rotateX(-Math.PI / 2);
     const basePos = waveGeo.attributes.position.array.slice();
     const waveMat = new THREE.PointsMaterial({ size: 0.07, color: 0x8b5cf6, transparent: true, opacity: 0.85 });
-    const wave = new THREE.Points(waveGeo, waveMat);
-    wave.position.y = -3.2;
-    scene.add(wave);
+    const wave = new THREE.Points(waveGeo, waveMat); wave.position.y = -3.4; scene.add(wave);
 
-    // Stars
-    const starGeo = new THREE.BufferGeometry();
-    const starN = 1500, sp = new Float32Array(starN * 3);
+    const starGeo = new THREE.BufferGeometry(), starN = 1600, sp = new Float32Array(starN * 3);
     for (let i = 0; i < starN; i++) {
-      const r = 30 + Math.random() * 60, a = Math.random() * Math.PI * 2, y = Math.random() * 40 - 5;
-      sp[i * 3] = Math.cos(a) * r; sp[i * 3 + 1] = y; sp[i * 3 + 2] = Math.sin(a) * r;
+      const r = 30 + Math.random() * 60, a = Math.random() * Math.PI * 2;
+      sp[i * 3] = Math.cos(a) * r; sp[i * 3 + 1] = Math.random() * 45 - 5; sp[i * 3 + 2] = Math.sin(a) * r;
     }
     starGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
-    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.12, color: 0xffffff, transparent: true, opacity: 0.6 })));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.12, color: 0xffffff, transparent: true, opacity: 0.55 })));
 
-    // Vinyl textures
+    function shade(hex, k) {
+      const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + v * k)));
+      return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
+    }
     function labelTexture(tr, i) {
       const S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
       const g = cv.getContext("2d"), c = S / 2;
@@ -214,195 +363,144 @@
         g.strokeStyle = "rgba(255,255,255," + (0.03 + Math.random() * 0.05) + ")";
         g.lineWidth = 1; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
       }
-      // sheen
-      const sh = g.createConicGradient ? g.createConicGradient(0.6, c, c) : null;
-      if (sh) {
-        sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(0.08, "rgba(255,255,255,.10)");
-        sh.addColorStop(0.16, "rgba(255,255,255,0)"); sh.addColorStop(0.5, "rgba(255,255,255,0)");
-        sh.addColorStop(0.58, "rgba(255,255,255,.08)"); sh.addColorStop(0.66, "rgba(255,255,255,0)");
-        sh.addColorStop(1, "rgba(255,255,255,0)");
+      if (g.createConicGradient) {
+        const sh = g.createConicGradient(0.6, c, c);
+        [[0,0],[.08,.1],[.16,0],[.5,0],[.58,.08],[.66,0],[1,0]].forEach(([o, a]) => sh.addColorStop(o, "rgba(255,255,255," + a + ")"));
         g.fillStyle = sh; g.beginPath(); g.arc(c, c, c * 0.98, 0, Math.PI * 2); g.fill();
       }
-      // label
-      const lr = c * 0.34;
-      const lg = g.createRadialGradient(c - lr * .3, c - lr * .3, 10, c, c, lr);
+      const lr = c * 0.34, lg = g.createRadialGradient(c - lr * .3, c - lr * .3, 10, c, c, lr);
       lg.addColorStop(0, "#ffffff"); lg.addColorStop(0.15, tr.c); lg.addColorStop(1, shade(tr.c, -0.45));
       g.fillStyle = lg; g.beginPath(); g.arc(c, c, lr, 0, Math.PI * 2); g.fill();
       g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-      let fs = 64; g.font = "800 " + fs + "px Unbounded, sans-serif";
-      while (g.measureText(tr.t).width > lr * 1.6 && fs > 24) { fs -= 2; g.font = "800 " + fs + "px Unbounded, sans-serif"; }
+      let fs = 64; const F = s => "800 " + s + "px Inter, sans-serif"; g.font = F(fs);
+      while (g.measureText(tr.t).width > lr * 1.6 && fs > 24) g.font = F(fs -= 2);
       g.fillText(tr.t, c, c - lr * 0.38);
-      g.font = "600 26px Manrope, sans-serif"; g.globalAlpha = .85;
-      g.fillText(ARTIST, c, c + lr * 0.42);
-      g.font = "600 22px Manrope, sans-serif";
-      g.fillText(String(i + 1).padStart(2, "0"), c, c + lr * 0.66);
-      g.globalAlpha = 1;
-      g.fillStyle = "#05040a"; g.beginPath(); g.arc(c, c, 14, 0, Math.PI * 2); g.fill();
-      const tex = new THREE.CanvasTexture(cv);
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      g.globalAlpha = .85; g.font = "600 26px Inter, sans-serif"; g.fillText(ARTIST, c, c + lr * 0.42);
+      g.font = "600 22px Inter, sans-serif"; g.fillText(String(i + 1).padStart(2, "0"), c, c + lr * 0.66); g.globalAlpha = 1;
+      g.fillStyle = "#000"; g.beginPath(); g.arc(c, c, 14, 0, Math.PI * 2); g.fill();
+      const tex = new THREE.CanvasTexture(cv); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       return tex;
     }
-    function shade(hex, k) {
-      const n = parseInt(hex.slice(1), 16);
-      const f = v => Math.max(0, Math.min(255, Math.round(v + v * k)));
-      return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
-    }
 
-    const RADIUS = 7, N = TRACKS.length, STEP = (Math.PI * 2) / N;
+    const RADIUS = 7, STEP = (Math.PI * 2) / N;
     const ring = new THREE.Group(); scene.add(ring);
     const discGeo = new THREE.CylinderGeometry(1.6, 1.6, 0.06, 96, 1);
     const sideMat = new THREE.MeshStandardMaterial({ color: 0x111116, metalness: 0.6, roughness: 0.4 });
     const discs = [];
-
     function buildDiscs() {
       TRACKS.forEach((tr, i) => {
         const faceMat = new THREE.MeshStandardMaterial({ map: labelTexture(tr, i), metalness: 0.35, roughness: 0.35 });
         const mesh = new THREE.Mesh(discGeo, [sideMat, faceMat, faceMat]);
-        mesh.userData.index = i;
-        const holder = new THREE.Group();
-        const a = i * STEP;
-        holder.position.set(Math.sin(a) * RADIUS, 0, Math.cos(a) * RADIUS);
-        holder.rotation.y = a;
-        const glow = new THREE.Mesh(
-          new THREE.RingGeometry(1.68, 1.76, 128),
-          new THREE.MeshBasicMaterial({ color: tr.c, transparent: true, opacity: 0, side: THREE.DoubleSide })
-        );
-        holder.add(mesh, glow);
-        ring.add(holder);
+        const holder = new THREE.Group(), a = i * STEP;
+        holder.position.set(Math.sin(a) * RADIUS, 0, Math.cos(a) * RADIUS); holder.rotation.y = a;
+        const glow = new THREE.Mesh(new THREE.RingGeometry(1.68, 1.76, 128),
+          new THREE.MeshBasicMaterial({ color: tr.c, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+        holder.add(mesh, glow); ring.add(holder);
         discs.push({ holder, mesh, glow, spin: Math.random() * 6, scale: 1, float: Math.random() * 6 });
       });
     }
 
-    // ---------- state ----------
-    let current = 0, target = 0, angle = 0, dragVel = 0;
-    const colorNow = new THREE.Color(TRACKS[0].c), colorTarget = new THREE.Color(TRACKS[0].c);
+    // camera keyframes: hero (whole ring), tracks (front disc), outro (above)
+    const CAM = {
+      hero:   { p: new THREE.Vector3(0, 4.2, 23),   l: new THREE.Vector3(0, -0.4, 0) },
+      tracks: { p: new THREE.Vector3(0, 1.5, 16.5), l: new THREE.Vector3(0, 0.6, 5) },
+      outro:  { p: new THREE.Vector3(0, 19, 9),     l: new THREE.Vector3(0, -2, 0) },
+    };
+    const camPos = CAM.hero.p.clone(), camLook = CAM.hero.l.clone();
+    const tmpP = CAM.hero.p.clone(), tmpL = CAM.hero.l.clone();
+    const smooth = x => x * x * (3 - 2 * x);
 
-    function mod(n, m) { return ((n % m) + m) % m; }
-    function select(i, fromDrag) {
-      current = mod(i, N);
-      // pick nearest equivalent target angle
-      const base = current * STEP;
-      const k = Math.round((angle - base) / (Math.PI * 2));
-      if (!fromDrag) target = base + k * Math.PI * 2;
-      const tr = TRACKS[current];
-      $("num").textContent = String(current + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0");
-      $("title").textContent = tr.t;
-      $("meta").textContent = tr.m ? tr.m : ALBUMS;
-      const L = $("listen"); L.innerHTML = "";
+    // ---------- state ----------
+    let current = -1, angle = 0, target = 0, energy = 0, playing = false, autoplayNext = false, heroDrift = 1;
+    const colorNow = new THREE.Color(TRACKS[0].c), colorTarget = new THREE.Color(TRACKS[0].c);
+    const pointer = { x: 0, y: 0 };
+    addEventListener("pointermove", e => { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; });
+
+    function select(i) {
+      i = mod(i, N);
+      if (i === current) return;
+      current = i;
+      const k = Math.round((angle - i * STEP) / (Math.PI * 2));
+      target = i * STEP + k * Math.PI * 2;
+      const tr = TRACKS[i];
+      $("tNum").textContent = String(i + 1).padStart(2, "0") + " / " + String(N).padStart(2, "0");
+      $("tTitle").textContent = tr.t;
+      $("tMeta").textContent = tr.m || "ONDA ANDAR";
+      const L = $("tLinks"); L.innerHTML = "";
+      const pb = document.createElement("button");
+      pb.className = "btn"; pb.type = "button"; pb.id = "tPlay"; pb.addEventListener("click", togglePlay);
+      L.appendChild(pb);
       links(tr.t).forEach(([name, href]) => {
-        const a = document.createElement("a");
-        a.className = "pill"; a.href = href; a.target = "_blank"; a.rel = "noopener";
-        a.textContent = "▶ " + name; L.appendChild(a);
+        const a = document.createElement("a"); a.className = "more"; a.href = href; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = name + " ›"; L.appendChild(a);
       });
-      TRACKS.forEach((t, j) => t.btn.setAttribute("aria-current", j === current ? "true" : "false"));
+      TRACKS.forEach((t, j) => t.btn.setAttribute("aria-current", j === i ? "true" : "false"));
       colorTarget.set(tr.c);
-      onTrackChange();
       document.documentElement.style.setProperty("--accent", tr.c);
+      $("mTitle").textContent = tr.t;
+      onTrackChange();
     }
-    // ---------- embedded official player ----------
-    const SPOTIFY_EMBED = "https://open.spotify.com/embed/artist/2gGvBjb55mnnbQO2gNQSLo?utm_source=generator&theme=0";
-    $("playBtn").addEventListener("click", () => {
-      const box = $("player"), btn = $("playBtn");
-      if (!box.firstChild) {
-        const f = document.createElement("iframe");
-        f.src = SPOTIFY_EMBED; f.title = "Плеер Spotify — ONDA ANDAR"; f.loading = "lazy";
-        f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-        box.appendChild(f);
-      }
-      box.hidden = !box.hidden;
-      btn.setAttribute("aria-expanded", String(!box.hidden));
-      btn.textContent = box.hidden ? "Spotify-плеер" : "✕ Скрыть плеер";
-      if (!box.hidden) stopPreview();
-    });
-    $("prev").addEventListener("click", () => step(-1));
-    $("next").addEventListener("click", () => step(1));
-    function step(d) { select(current + d); target = angle + 0; snapTo(current); }
-    function snapTo(i) {
-      const base = i * STEP, k = Math.round((angle - base) / (Math.PI * 2));
-      target = base + k * Math.PI * 2;
+    function scrollToTrack(i) {
+      const top = tracksEl.getBoundingClientRect().top + scrollY - 48;
+      const span = tracksEl.offsetHeight - innerHeight;
+      scrollTo({ top: top + span * ((i + 0.5) / N), behavior: reduce ? "auto" : "smooth" });
+    }
+    function inTracks() {
+      const r = tracksEl.getBoundingClientRect();
+      return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4;
     }
     addEventListener("keydown", e => {
-      if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
-      if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+      if (inTracks() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); scrollToTrack(Math.min(N - 1, current + 1)); }
+      if (inTracks() && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); scrollToTrack(Math.max(0, current - 1)); }
+      if (e.code === "Space" && e.target === document.body) { e.preventDefault(); togglePlay(); }
     });
 
-    // wheel
-    let wheelAcc = 0, wheelLock = 0;
-    canvas.addEventListener("wheel", e => {
-      e.preventDefault();
-      wheelAcc += e.deltaY + e.deltaX;
-      const now = performance.now();
-      if (Math.abs(wheelAcc) > 60 && now > wheelLock) { step(wheelAcc > 0 ? 1 : -1); wheelAcc = 0; wheelLock = now + 220; }
-    }, { passive: false });
+    // ---------- scroll story ----------
+    function onScroll() {
+      const vh = innerHeight;
+      const sr = st.getBoundingClientRect();
+      const p = clamp((vh * 0.85 - sr.top) / (sr.height + vh * 0.35), 0, 1);
+      const lit = Math.floor(p * (words.length + 1));
+      words.forEach((w, i) => w.classList.toggle("on", i < lit));
 
-    // drag + click
-    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-    let down = null, lastX = 0, moved = 0;
-    const pointer = { x: 0, y: 0 };
-    canvas.addEventListener("pointerdown", e => {
-      down = e.clientX; lastX = e.clientX; moved = 0; dragVel = 0;
-      canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
-    });
-    canvas.addEventListener("pointermove", e => {
-      pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1;
-      if (down === null) return;
-      const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx);
-      const d = -dx * 0.006;
-      angle += d; target = angle; dragVel = d;
-    });
-    const end = e => {
-      if (down === null) return;
-      canvas.classList.remove("dragging"); down = null;
-      if (moved < 6) { // click
-        mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-        ray.setFromCamera(mouse, camera);
-        const hit = ray.intersectObjects(discs.map(d => d.mesh))[0];
-        if (hit) { select(hit.object.userData.index); }
-        return;
-      }
-      // inertia then snap
-      const proj = angle + dragVel * 12;
-      const i = mod(Math.round(proj / STEP), N);
-      select(i, true);
-      const k = Math.round(proj / STEP);
-      target = k * STEP;
-      hideHint();
-    };
-    canvas.addEventListener("pointerup", end);
-    canvas.addEventListener("pointercancel", end);
-    function hideHint() { $("hint").style.opacity = 0; }
-    setTimeout(hideHint, 6000);
+      const tr = tracksEl.getBoundingClientRect();
+      const tp = clamp((48 - tr.top) / (tr.height - vh), 0, 1);
+      if (inTracks()) select(Math.min(N - 1, Math.floor(tp * N)));
 
-    // ---------- resize ----------
-    function resize() {
-      const w = innerWidth, h = innerHeight;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.fov = w < 760 ? 60 : 45;
-      camera.updateProjectionMatrix();
+      const enter = clamp(1 - tr.top / vh, 0, 1);
+      const leave = clamp((vh - tr.bottom) / vh, 0, 1);
+      if (leave > 0) { tmpP.lerpVectors(CAM.tracks.p, CAM.outro.p, smooth(leave)); tmpL.lerpVectors(CAM.tracks.l, CAM.outro.l, smooth(leave)); }
+      else { tmpP.lerpVectors(CAM.hero.p, CAM.tracks.p, smooth(enter)); tmpL.lerpVectors(CAM.hero.l, CAM.tracks.l, smooth(enter)); }
+      heroDrift = 1 - enter;
     }
-    addEventListener("resize", resize); resize();
+    addEventListener("scroll", onScroll, { passive: true });
+
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.aspect = innerWidth / innerHeight;
+      camera.fov = innerWidth < 760 ? 62 : 45;
+      camera.updateProjectionMatrix();
+      onScroll();
+    }
+    addEventListener("resize", resize);
 
     // ---------- loop ----------
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clock = new THREE.Clock();
+    let drift = 0;
     function tick() {
       const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
       const ease = r => 1 - Math.exp(-dt * r);
-      angle += (target - angle) * ease(7);
-      ring.rotation.y = -angle;
+      angle += (target - angle) * ease(6);
+      drift += (reduce ? 0 : 0.12) * dt * heroDrift;
+      const wrapped = mod(drift + Math.PI, Math.PI * 2) - Math.PI; // idle spin, faded out as the hero leaves
+      ring.rotation.y = -angle + wrapped * heroDrift;
 
-
-      colorNow.lerp(colorTarget, ease(3));
-      waveMat.color.copy(colorNow);
-      tint.color.copy(colorNow);
-
-      // music energy (fake beat while a preview plays)
+      colorNow.lerp(colorTarget, ease(3)); waveMat.color.copy(colorNow); tint.color.copy(colorNow);
       energy += ((playing ? 1 : 0) - energy) * ease(3);
       const beat = playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
       const amp = 1 + energy * 0.9 + beat * 0.6;
       waveMat.size = 0.07 + energy * 0.03 + beat * 0.03;
-      // wave
       if (!reduce) {
         const p = waveGeo.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
@@ -411,114 +509,110 @@
         }
         waveGeo.attributes.position.needsUpdate = true;
       }
-
       discs.forEach((d, i) => {
-        const active = i === current;
-        d.scale += ((active ? 1.1 : 0.8) - d.scale) * ease(6);
+        const active = i === current && heroDrift < 0.5;
+        d.scale += ((active ? 1.1 : 0.85) - d.scale) * ease(6);
         d.holder.scale.setScalar(d.scale * (active ? 1 + beat * 0.03 : 1));
-        d.spin += reduce ? 0 : (active ? 1.6 + energy * 2.2 : 0.15) * dt;
+        d.spin += reduce ? 0 : (active ? 1.6 + energy * 2.2 : 0.2) * dt;
         d.mesh.rotation.set(Math.PI / 2, d.spin, 0);
         d.holder.position.y = Math.sin(t * 0.8 + d.float) * 0.18 + (active ? 0.3 : 0);
         d.glow.material.opacity += ((active ? 0.9 : 0) - d.glow.material.opacity) * ease(6);
-        d.glow.rotation.z = t * 0.5;
       });
 
-      // camera parallax
-      camera.position.x += (pointer.x * 1.2 - camera.position.x) * ease(2.5);
-      camera.position.y += (1.4 + pointer.y * 0.6 - camera.position.y) * ease(2.5);
-      camera.position.z = RADIUS + (innerWidth < 760 ? 11 : 9);
-      camera.lookAt(0, 0.2, RADIUS - 2);
-
+      camPos.lerp(tmpP, ease(5)); camLook.lerp(tmpL, ease(5));
+      camera.position.set(camPos.x + pointer.x * 0.8, camPos.y + pointer.y * 0.4, camPos.z);
+      camera.lookAt(camLook);
       renderer.render(scene, camera);
       requestAnimationFrame(tick);
     }
 
-    // ---------- 30-second official previews (Apple / iTunes Search API) ----------
-    let energy = 0, playing = false, autoplayNext = false;
+    // ---------- 30-second previews from Apple's public iTunes Search API ----------
     const audio = new Audio(); audio.preload = "none";
-    const norm = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+    const norm = s => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
     let previewsState = "loading";
-
     function jsonp(url, timeout) {
       return new Promise(resolve => {
-        const cb = "__it" + Math.random().toString(36).slice(2);
-        const sc = document.createElement("script");
+        const cb = "__it" + Math.random().toString(36).slice(2), sc = document.createElement("script");
         const done = data => { delete window[cb]; sc.remove(); resolve(data); };
-        window[cb] = done;
-        sc.src = url + "&callback=" + cb;
-        sc.onerror = () => done(null);
+        window[cb] = done; sc.src = url + "&callback=" + cb; sc.onerror = () => done(null);
         setTimeout(() => window[cb] && done(null), timeout);
         document.head.appendChild(sc);
       });
     }
     async function loadPreviews() {
-      const results = [];
       for (const country of ["ru", "us"]) {
-        const data = await jsonp("https://itunes.apple.com/search?term=" + encodeURIComponent(ARTIST) +
-          "&entity=song&limit=200&country=" + country, 8000);
-        if (data && data.results) results.push(...data.results);
-        results.filter(r => r.previewUrl && norm(r.artistName || "").includes("ondaandar")).forEach(r => {
+        const data = await jsonp("https://itunes.apple.com/search?term=" + encodeURIComponent(ARTIST) + "&entity=song&limit=200&country=" + country, 8000);
+        ((data && data.results) || []).filter(r => r.previewUrl && norm(r.artistName || "").includes("ondaandar")).forEach(r => {
           const name = norm(r.trackName || "");
-          TRACKS.forEach(t => {
-            if (!t.preview && name && (name === norm(t.t) || name.startsWith(norm(t.t)))) t.preview = r.previewUrl;
-          });
+          TRACKS.forEach(t => { if (!t.preview && name && (name === norm(t.t) || name.startsWith(norm(t.t)))) t.preview = r.previewUrl; });
         });
         if (TRACKS.every(t => t.preview)) break;
       }
-      previewsState = "ready";
-      updatePreviewBtn();
+      previewsState = TRACKS.some(t => t.preview) ? "ready" : "none";
+      updateButtons();
     }
-
-    function updatePreviewBtn() {
-      const b = $("previewBtn"), tr = TRACKS[current];
-      if (previewsState === "loading") { b.disabled = true; b.textContent = "… отрывок"; return; }
-      if (!tr.preview) { b.disabled = true; b.textContent = "Отрывка нет"; return; }
-      b.disabled = false;
-      b.textContent = playing ? "❚❚ Пауза" : "▶ Отрывок 30 сек";
+    function updateButtons() {
+      const tr = TRACKS[current], mb = $("mBtn"), tb = $("tPlay"), hb = $("heroPlay");
+      $("mini").classList.toggle("playing", playing);
+      if (previewsState === "loading") {
+        mb.disabled = true; mb.innerHTML = ICON_PLAY; $("mSub").textContent = "ONDA ANDAR · загрузка отрывков…";
+        if (tb) tb.textContent = "Загрузка…";
+        return;
+      }
+      const has = !!tr.preview;
+      mb.disabled = false;
+      mb.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+      mb.setAttribute("aria-label", playing ? "Пауза" : has ? "Играть отрывок" : "Открыть в Apple Music");
+      $("mSub").textContent = has ? "ONDA ANDAR · отрывок 30 сек" : "ONDA ANDAR · откроется в Apple Music";
+      if (tb) tb.textContent = playing ? "Пауза" : has ? "Слушать отрывок" : "Слушать в Apple Music";
+      hb.textContent = previewsState === "ready" ? "Слушать отрывок" : "Слушать в Apple Music";
     }
     function playPreview() {
       const tr = TRACKS[current];
-      if (!tr.preview) return;
-      if (audio.src !== tr.preview) audio.src = tr.preview;
-      audio.play().then(() => { playing = true; updatePreviewBtn(); hideHint(); })
-        .catch(() => { playing = false; updatePreviewBtn(); });
-    }
-    function stopPreview() { audio.pause(); playing = false; updatePreviewBtn(); }
-    function onTrackChange() {
-      const wasPlaying = playing || autoplayNext; autoplayNext = false;
-      if (audio.src && audio.src !== TRACKS[current].preview) { audio.pause(); audio.removeAttribute("src"); audio.load(); playing = false; $("bar").style.width = "0"; }
-      updatePreviewBtn();
-      if (wasPlaying && TRACKS[current].preview) playPreview();
-    }
-    $("previewBtn").addEventListener("click", () => {
-      if (playing) stopPreview(); else { $("player").hidden || $("playBtn").click(); playPreview(); }
-    });
-    audio.addEventListener("timeupdate", () => {
-      $("bar").style.width = audio.duration ? (audio.currentTime / audio.duration * 100) + "%" : "0";
-    });
-    audio.addEventListener("pause", () => { playing = false; updatePreviewBtn(); });
-    audio.addEventListener("ended", () => {
-      playing = false; $("bar").style.width = "0";
-      // jump to the next track that has a preview
-      for (let k = 1; k <= N; k++) {
-        const j = mod(current + k, N);
-        if (TRACKS[j].preview) { autoplayNext = true; select(j); return; }
+      if (!tr.preview) {
+        if (previewsState !== "loading") {
+          const a = document.createElement("a"); a.href = links(tr.t)[0][1]; a.target = "_blank"; a.rel = "noopener"; a.click();
+        }
+        return;
       }
-      updatePreviewBtn();
+      if (audio.src !== tr.preview) audio.src = tr.preview;
+      audio.play().then(() => { playing = true; updateButtons(); }).catch(() => { playing = false; updateButtons(); });
+    }
+    function togglePlay() { if (playing) audio.pause(); else playPreview(); }
+    function onTrackChange() {
+      const was = playing || autoplayNext; autoplayNext = false;
+      if (audio.src && audio.src !== TRACKS[current].preview) { audio.pause(); audio.removeAttribute("src"); audio.load(); playing = false; $("mBar").style.width = "0"; }
+      updateButtons();
+      if (was && TRACKS[current].preview) playPreview();
+    }
+    $("mBtn").addEventListener("click", togglePlay);
+    $("heroPlay").addEventListener("click", () => {
+      const k = TRACKS.findIndex(t => t.t === "one way ticket");
+      const i = TRACKS[k].preview ? k : Math.max(0, TRACKS.findIndex(t => t.preview));
+      select(i); playPreview();
     });
-    addEventListener("keydown", e => {
-      if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("previewBtn").disabled || $("previewBtn").click(); }
+    audio.addEventListener("timeupdate", () => { $("mBar").style.width = audio.duration ? (audio.currentTime / audio.duration * 100) + "%" : "0"; });
+    audio.addEventListener("pause", () => { playing = false; updateButtons(); });
+    audio.addEventListener("ended", () => {
+      playing = false; $("mBar").style.width = "0";
+      for (let k = 1; k < N; k++) {
+        const j = mod(current + k, N);
+        if (TRACKS[j].preview) { autoplayNext = true; if (inTracks()) scrollToTrack(j); else select(j); return; }
+      }
+      updateButtons();
     });
 
-    const fontsReady = document.fonts && document.fonts.load
-      ? Promise.all([document.fonts.load("800 64px Unbounded"), document.fonts.load("600 26px Manrope")]).catch(() => {})
+    // ---------- boot ----------
+    const fonts = document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load("800 64px Inter"), document.fonts.load("600 26px Inter")]).catch(() => {})
       : Promise.resolve();
-    Promise.race([fontsReady, new Promise(r => setTimeout(r, 2500))]).then(() => {
+    Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(() => {
       buildDiscs();
       select(0);
-      loadPreviews();
-      camera.position.set(0, 1.2, RADIUS + 7.5);
+      resize();
+      camPos.copy(tmpP); camLook.copy(tmpL);
       tick();
+      loadPreviews();
       $("loader").classList.add("done");
     });
   })();
