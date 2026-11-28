@@ -259,7 +259,7 @@
     </section>
 
     <footer>
-      <div class="wrap">Фан-страница. Не связана с артистом, лейблом или Apple. Отрывки по 30 секунд загружаются из официального каталога iTunes, полные треки доступны на площадках.</div>
+      <div class="wrap">Фан-страница. Не связана с артистом, лейблом или Apple. Отрывки по 30 секунд загружаются из официальных каталогов iTunes и Deezer, полные треки доступны на площадках.</div>
     </footer>
   </main>
 
@@ -547,6 +547,14 @@
           TRACKS.forEach(t => { if (!t.preview && name && (name === norm(t.t) || name.startsWith(norm(t.t)))) t.preview = r.previewUrl; });
         });
         if (TRACKS.every(t => t.preview)) break;
+      }
+      // fallback: Deezer's public API also serves 30s previews
+      if (!TRACKS.every(t => t.preview)) {
+        const dz = await jsonp("https://api.deezer.com/search?q=" + encodeURIComponent('artist:"' + ARTIST + '"') + "&limit=100&output=jsonp", 8000);
+        ((dz && dz.data) || []).filter(r => r.preview && norm((r.artist && r.artist.name) || "").includes("ondaandar")).forEach(r => {
+          const name = norm(r.title || "");
+          TRACKS.forEach(t => { if (!t.preview && name && (name === norm(t.t) || name.startsWith(norm(t.t)))) t.preview = r.preview; });
+        });
       }
       previewsState = TRACKS.some(t => t.preview) ? "ready" : "none";
       updateButtons();
