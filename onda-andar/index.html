@@ -81,6 +81,9 @@
     }
     .player[hidden] { display: none; }
     .player iframe { display: block; width: 100%; height: 352px; border: 0; }
+    button.pill:disabled { opacity: .45; cursor: default; transform: none; }
+    .progress { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; margin: -6px 0 16px; }
+    .progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
     button.pill.play { background: var(--accent); border-color: var(--accent); color: #fff; }
     @media (max-width: 760px) {
       .player { right: 16px; left: 16px; top: 72px; width: auto; }
@@ -115,9 +118,11 @@
         <div class="num" id="num">01 / 10</div>
         <h2 id="title">—</h2>
         <div class="meta" id="meta"></div>
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
         <div class="listen" id="listen"></div>
         <div class="nav">
-          <button class="pill play" id="playBtn" aria-expanded="false" aria-controls="player">▶ Слушать здесь</button>
+          <button class="pill play" id="previewBtn" disabled>… отрывок</button>
+          <button class="pill" id="playBtn" aria-expanded="false" aria-controls="player">Spotify-плеер</button>
           <button class="pill" id="prev" aria-label="Предыдущий трек">←</button>
           <button class="pill" id="next" aria-label="Следующий трек">→</button>
         </div>
@@ -291,6 +296,7 @@
       });
       TRACKS.forEach((t, j) => t.btn.setAttribute("aria-current", j === current ? "true" : "false"));
       colorTarget.set(tr.c);
+      onTrackChange();
       document.documentElement.style.setProperty("--accent", tr.c);
     }
     // ---------- embedded official player ----------
@@ -305,7 +311,8 @@
       }
       box.hidden = !box.hidden;
       btn.setAttribute("aria-expanded", String(!box.hidden));
-      btn.textContent = box.hidden ? "▶ Слушать здесь" : "✕ Скрыть плеер";
+      btn.textContent = box.hidden ? "Spotify-плеер" : "✕ Скрыть плеер";
+      if (!box.hidden) stopPreview();
     });
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
@@ -390,12 +397,17 @@
       waveMat.color.copy(colorNow);
       tint.color.copy(colorNow);
 
+      // music energy (fake beat while a preview plays)
+      energy += ((playing ? 1 : 0) - energy) * ease(3);
+      const beat = playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
+      const amp = 1 + energy * 0.9 + beat * 0.6;
+      waveMat.size = 0.07 + energy * 0.03 + beat * 0.03;
       // wave
       if (!reduce) {
         const p = waveGeo.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
           const x = basePos[i], z = basePos[i + 2];
-          p[i + 1] = Math.sin(x * 0.25 + t * 1.2) * 0.6 + Math.cos(z * 0.3 + t * 0.9) * 0.5 + Math.sin((x + z) * 0.12 - t * 0.7) * 0.8;
+          p[i + 1] = (Math.sin(x * 0.25 + t * 1.2) * 0.6 + Math.cos(z * 0.3 + t * 0.9) * 0.5 + Math.sin((x + z) * 0.12 - t * 0.7) * 0.8) * amp;
         }
         waveGeo.attributes.position.needsUpdate = true;
       }
@@ -403,8 +415,8 @@
       discs.forEach((d, i) => {
         const active = i === current;
         d.scale += ((active ? 1.1 : 0.8) - d.scale) * ease(6);
-        d.holder.scale.setScalar(d.scale);
-        d.spin += reduce ? 0 : (active ? 1.6 : 0.15) * dt;
+        d.holder.scale.setScalar(d.scale * (active ? 1 + beat * 0.03 : 1));
+        d.spin += reduce ? 0 : (active ? 1.6 + energy * 2.2 : 0.15) * dt;
         d.mesh.rotation.set(Math.PI / 2, d.spin, 0);
         d.holder.position.y = Math.sin(t * 0.8 + d.float) * 0.18 + (active ? 0.3 : 0);
         d.glow.material.opacity += ((active ? 0.9 : 0) - d.glow.material.opacity) * ease(6);
@@ -421,12 +433,90 @@
       requestAnimationFrame(tick);
     }
 
+    // ---------- 30-second official previews (Apple / iTunes Search API) ----------
+    let energy = 0, playing = false, autoplayNext = false;
+    const audio = new Audio(); audio.preload = "none";
+    const norm = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+    let previewsState = "loading";
+
+    function jsonp(url, timeout) {
+      return new Promise(resolve => {
+        const cb = "__it" + Math.random().toString(36).slice(2);
+        const sc = document.createElement("script");
+        const done = data => { delete window[cb]; sc.remove(); resolve(data); };
+        window[cb] = done;
+        sc.src = url + "&callback=" + cb;
+        sc.onerror = () => done(null);
+        setTimeout(() => window[cb] && done(null), timeout);
+        document.head.appendChild(sc);
+      });
+    }
+    async function loadPreviews() {
+      const results = [];
+      for (const country of ["ru", "us"]) {
+        const data = await jsonp("https://itunes.apple.com/search?term=" + encodeURIComponent(ARTIST) +
+          "&entity=song&limit=200&country=" + country, 8000);
+        if (data && data.results) results.push(...data.results);
+        results.filter(r => r.previewUrl && norm(r.artistName || "").includes("ondaandar")).forEach(r => {
+          const name = norm(r.trackName || "");
+          TRACKS.forEach(t => {
+            if (!t.preview && name && (name === norm(t.t) || name.startsWith(norm(t.t)))) t.preview = r.previewUrl;
+          });
+        });
+        if (TRACKS.every(t => t.preview)) break;
+      }
+      previewsState = "ready";
+      updatePreviewBtn();
+    }
+
+    function updatePreviewBtn() {
+      const b = $("previewBtn"), tr = TRACKS[current];
+      if (previewsState === "loading") { b.disabled = true; b.textContent = "… отрывок"; return; }
+      if (!tr.preview) { b.disabled = true; b.textContent = "Отрывка нет"; return; }
+      b.disabled = false;
+      b.textContent = playing ? "❚❚ Пауза" : "▶ Отрывок 30 сек";
+    }
+    function playPreview() {
+      const tr = TRACKS[current];
+      if (!tr.preview) return;
+      if (audio.src !== tr.preview) audio.src = tr.preview;
+      audio.play().then(() => { playing = true; updatePreviewBtn(); hideHint(); })
+        .catch(() => { playing = false; updatePreviewBtn(); });
+    }
+    function stopPreview() { audio.pause(); playing = false; updatePreviewBtn(); }
+    function onTrackChange() {
+      const wasPlaying = playing || autoplayNext; autoplayNext = false;
+      if (audio.src && audio.src !== TRACKS[current].preview) { audio.pause(); audio.removeAttribute("src"); audio.load(); playing = false; $("bar").style.width = "0"; }
+      updatePreviewBtn();
+      if (wasPlaying && TRACKS[current].preview) playPreview();
+    }
+    $("previewBtn").addEventListener("click", () => {
+      if (playing) stopPreview(); else { $("player").hidden || $("playBtn").click(); playPreview(); }
+    });
+    audio.addEventListener("timeupdate", () => {
+      $("bar").style.width = audio.duration ? (audio.currentTime / audio.duration * 100) + "%" : "0";
+    });
+    audio.addEventListener("pause", () => { playing = false; updatePreviewBtn(); });
+    audio.addEventListener("ended", () => {
+      playing = false; $("bar").style.width = "0";
+      // jump to the next track that has a preview
+      for (let k = 1; k <= N; k++) {
+        const j = mod(current + k, N);
+        if (TRACKS[j].preview) { autoplayNext = true; select(j); return; }
+      }
+      updatePreviewBtn();
+    });
+    addEventListener("keydown", e => {
+      if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("previewBtn").disabled || $("previewBtn").click(); }
+    });
+
     const fontsReady = document.fonts && document.fonts.load
       ? Promise.all([document.fonts.load("800 64px Unbounded"), document.fonts.load("600 26px Manrope")]).catch(() => {})
       : Promise.resolve();
     Promise.race([fontsReady, new Promise(r => setTimeout(r, 2500))]).then(() => {
       buildDiscs();
       select(0);
+      loadPreviews();
       camera.position.set(0, 1.2, RADIUS + 7.5);
       tick();
       $("loader").classList.add("done");
