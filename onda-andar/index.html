@@ -74,7 +74,17 @@
     .loader { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); font: 800 14px "Unbounded", sans-serif; letter-spacing: .4em; z-index: 10; transition: opacity .8s; }
     .loader.done { opacity: 0; pointer-events: none; }
 
+    .player {
+      position: fixed; right: 32px; top: 84px; width: min(380px, calc(100vw - 32px)); z-index: 5;
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--glass);
+      box-shadow: 0 20px 60px rgba(0,0,0,.6); transition: opacity .3s, transform .3s;
+    }
+    .player[hidden] { display: none; }
+    .player iframe { display: block; width: 100%; height: 352px; border: 0; }
+    button.pill.play { background: var(--accent); border-color: var(--accent); color: #fff; }
     @media (max-width: 760px) {
+      .player { right: 16px; left: 16px; top: 72px; width: auto; }
+      .player iframe { height: 232px; }
       .ui { padding: 16px; }
       .artist-links { display: none; }
       .bottom { grid-template-columns: 1fr; }
@@ -107,6 +117,7 @@
         <div class="meta" id="meta"></div>
         <div class="listen" id="listen"></div>
         <div class="nav">
+          <button class="pill play" id="playBtn" aria-expanded="false" aria-controls="player">▶ Слушать здесь</button>
           <button class="pill" id="prev" aria-label="Предыдущий трек">←</button>
           <button class="pill" id="next" aria-label="Следующий трек">→</button>
         </div>
@@ -115,6 +126,7 @@
       <ul class="tracklist" id="tracklist"></ul>
     </div>
   </div>
+  <div class="player" id="player" hidden></div>
   <div class="hint" id="hint">тяни · колесо · стрелки</div>
 
   <script src="vendor/three.min.js"></script>
@@ -281,6 +293,20 @@
       colorTarget.set(tr.c);
       document.documentElement.style.setProperty("--accent", tr.c);
     }
+    // ---------- embedded official player ----------
+    const SPOTIFY_EMBED = "https://open.spotify.com/embed/artist/2gGvBjb55mnnbQO2gNQSLo?utm_source=generator&theme=0";
+    $("playBtn").addEventListener("click", () => {
+      const box = $("player"), btn = $("playBtn");
+      if (!box.firstChild) {
+        const f = document.createElement("iframe");
+        f.src = SPOTIFY_EMBED; f.title = "Плеер Spotify — ONDA ANDAR"; f.loading = "lazy";
+        f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+        box.appendChild(f);
+      }
+      box.hidden = !box.hidden;
+      btn.setAttribute("aria-expanded", String(!box.hidden));
+      btn.textContent = box.hidden ? "▶ Слушать здесь" : "✕ Скрыть плеер";
+    });
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
     function step(d) { select(current + d); target = angle + 0; snapTo(current); }
