@@ -137,7 +137,9 @@
     .mini__txt { min-width: 0; margin-left: 6px; }
     .mini__title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mini__sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini__bar { height: 3px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+    .mini__hit { padding: 5px 0; margin-top: 1px; cursor: pointer; }
+    .mini__bar { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; transition: height .15s; }
+    .mini__hit:hover .mini__bar { height: 5px; }
     .mini__bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .25s linear; }
     .mini__btn { width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; background: var(--fg); color: #000; display: grid; place-items: center; }
     .mini__btn:disabled { opacity: .35; cursor: default; }
@@ -230,7 +232,7 @@
     <div class="mini__txt">
       <div class="mini__title" id="mTitle">sleep mode</div>
       <div class="mini__sub" id="mSub">ONDA ANDAR · загрузка отрывков…</div>
-      <div class="mini__bar" aria-hidden="true"><i id="mBar"></i></div>
+      <div class="mini__hit" id="mBarHit" title="Перемотать"><div class="mini__bar" aria-hidden="true"><i id="mBar"></i></div></div>
     </div>
     <button class="mini__nav" id="mPrev" type="button" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
     <button class="mini__btn" id="mBtn" type="button" aria-label="Играть отрывок" disabled></button>
@@ -471,7 +473,8 @@
 
       colorNow.lerp(colorTarget, ease(3)); waveMat.color.copy(colorNow); tint.color.copy(colorNow);
       energy += ((playing ? 1 : 0) - energy) * ease(3);
-      const beat = playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
+      const real = window.__ondaLevel ? window.__ondaLevel() : null;
+      const beat = real !== null ? real : playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
       const amp = 1 + energy * 0.9 + beat * 0.6;
       waveMat.size = 0.07 + energy * 0.03 + beat * 0.03;
       if (!reduce) {
@@ -532,56 +535,121 @@
       previewsState = TRACKS.some(t => t.preview) ? "ready" : "none";
       updateButtons();
     }
+    // full tracks (tr.file, same-origin) play through their own element with a real analyser;
+    // previews stay on a plain element so cross-origin clips are never muted by Web Audio.
+    const fullAudio = new Audio(); fullAudio.preload = "metadata";
+    let active = audio, actx = null, analyser = null, freq = null;
+    const srcFor = tr => tr.file ? (tr.blob || new URL(tr.file, location.href).href) : (tr.preview || null);
+    // load a full track into memory once, so seeking works on any host
+    async function loadFull(tr) {
+      if (tr.blob || tr.blobFailed) return;
+      try {
+        const r = await fetch(tr.file);
+        if (!r.ok) throw new Error(r.status);
+        tr.blob = URL.createObjectURL(await r.blob());
+      } catch (e) { tr.blobFailed = true; }
+    }
+    const elFor = tr => tr.file ? fullAudio : audio;
+    function ensureAnalyser() {
+      if (analyser || !(window.AudioContext || window.webkitAudioContext)) return;
+      try {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        const node = actx.createMediaElementSource(fullAudio);
+        analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.75;
+        node.connect(analyser); analyser.connect(actx.destination);
+        freq = new Uint8Array(analyser.frequencyBinCount);
+      } catch (e) { analyser = null; }
+    }
+    // 0..1 bass level of the real track, or null when not available
+    let bassAvg = -1, bassPeak = 0;
+    window.__ondaLevel = () => {
+      if (!analyser || active !== fullAudio || !playing) return null;
+      analyser.getByteFrequencyData(freq);
+      let sum = 0; for (let i = 1; i < 8; i++) sum += freq[i];
+      const v = sum / 7 / 255;
+      if (bassAvg < 0) { bassAvg = v; bassPeak = v + 0.1; }
+      // adapt to the track's own loudness: compare against a slow average and a decaying peak
+      bassAvg += (v - bassAvg) * 0.04;
+      bassPeak = Math.max(v, bassPeak * 0.995, bassAvg + 0.05);
+      return clamp((v - bassAvg) / (bassPeak - bassAvg), 0, 1);
+    };
+    const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "";
     function updateButtons() {
       const tr = TRACKS[current], mb = $("mBtn"), tb = $("tPlay"), hb = $("heroPlay");
       $("mini").classList.toggle("playing", playing);
-      if (previewsState === "loading") {
+      if (!tr.file && previewsState === "loading") {
         mb.disabled = true; mb.innerHTML = ICON_PLAY; $("mSub").textContent = "ONDA ANDAR · загрузка отрывков…";
         if (tb) tb.textContent = "Загрузка…";
         return;
       }
-      const has = !!tr.preview;
+      const kind = tr.file ? "full" : tr.preview ? "preview" : "none";
       mb.disabled = false;
       mb.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-      mb.setAttribute("aria-label", playing ? "Пауза" : has ? "Играть отрывок" : "Открыть в Apple Music");
-      $("mSub").textContent = has ? "ONDA ANDAR · отрывок 30 сек" : "ONDA ANDAR · откроется в Apple Music";
-      if (tb) tb.textContent = playing ? "Пауза" : has ? "Слушать отрывок" : "Слушать в Apple Music";
-      hb.textContent = previewsState === "ready" ? "Слушать отрывок" : "Слушать в Apple Music";
+      mb.setAttribute("aria-label", playing ? "Пауза" : kind === "none" ? "Открыть в Apple Music" : "Играть");
+      const time = kind === "full" && fullAudio.duration ? " · " + fmt(fullAudio.currentTime) + " / " + fmt(fullAudio.duration) : "";
+      $("mSub").textContent = "ONDA ANDAR · " + (kind === "full" ? "полный трек" + time : kind === "preview" ? "отрывок 30 сек" : "откроется в Apple Music");
+      if (tb) tb.textContent = playing ? "Пауза" : kind === "full" ? "Слушать" : kind === "preview" ? "Слушать отрывок" : "Слушать в Apple Music";
+      hb.textContent = TRACKS.some(t => t.file) ? "Слушать" : previewsState === "ready" ? "Слушать отрывок" : "Слушать в Apple Music";
     }
-    function playPreview() {
+    async function playPreview() {
       const tr = TRACKS[current];
-      if (!tr.preview) {
+      if (tr.file && !tr.blob && !tr.blobFailed) {
+        $("mSub").textContent = "ONDA ANDAR · загрузка трека…";
+        ensureAnalyser();
+        await loadFull(tr);
+        if (TRACKS[current] !== tr) return;
+      }
+      const src = srcFor(tr);
+      if (!src) {
         if (previewsState !== "loading") {
           const a = document.createElement("a"); a.href = links(tr.t)[0][1]; a.target = "_blank"; a.rel = "noopener"; a.click();
         }
         return;
       }
-      if (audio.src !== tr.preview) audio.src = tr.preview;
-      audio.play().then(() => { playing = true; updateButtons(); }).catch(() => { playing = false; updateButtons(); });
+      const el = elFor(tr);
+      if (active !== el) { active.pause(); active = el; }
+      if (el.src !== src) el.src = src;
+      if (el === fullAudio) { ensureAnalyser(); if (actx && actx.state === "suspended") actx.resume(); }
+      el.play().then(() => { playing = true; updateButtons(); }).catch(() => { playing = false; updateButtons(); });
     }
-    function togglePlay() { if (playing) audio.pause(); else playPreview(); }
+    function togglePlay() { if (playing) active.pause(); else playPreview(); }
     function onTrackChange() {
       const was = playing || autoplayNext; autoplayNext = false;
-      if (audio.src && audio.src !== TRACKS[current].preview) { audio.pause(); audio.removeAttribute("src"); audio.load(); playing = false; $("mBar").style.width = "0"; }
+      if (active.src && active.src !== srcFor(TRACKS[current])) {
+        active.pause(); active.removeAttribute("src"); active.load(); playing = false; $("mBar").style.width = "0";
+      }
       updateButtons();
-      if (was && TRACKS[current].preview) playPreview();
+      if (was && srcFor(TRACKS[current])) playPreview();
     }
     $("mBtn").addEventListener("click", togglePlay);
     $("mPrev").addEventListener("click", () => go(-1));
     $("mNext").addEventListener("click", () => go(1));
     $("heroPlay").addEventListener("click", () => {
-      const i = Math.max(0, TRACKS.findIndex(t => t.preview));
+      let i = TRACKS.findIndex(t => t.file);
+      if (i < 0) i = Math.max(0, TRACKS.findIndex(t => t.preview));
       select(i); playPreview();
     });
-    audio.addEventListener("timeupdate", () => { $("mBar").style.width = audio.duration ? (audio.currentTime / audio.duration * 100) + "%" : "0"; });
-    audio.addEventListener("pause", () => { playing = false; updateButtons(); });
-    audio.addEventListener("ended", () => {
-      playing = false; $("mBar").style.width = "0";
-      for (let k = 1; k < N; k++) {
-        const j = mod(current + k, N);
-        if (TRACKS[j].preview) { autoplayNext = true; if (inTracks()) scrollToTrack(j); else select(j); return; }
-      }
-      updateButtons();
+    $("mBarHit").addEventListener("click", e => {
+      if (!active.duration) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      active.currentTime = clamp((e.clientX - r.left) / r.width, 0, 1) * active.duration;
+    });
+    [audio, fullAudio].forEach(el => {
+      el.addEventListener("timeupdate", () => {
+        if (el !== active) return;
+        $("mBar").style.width = el.duration ? (el.currentTime / el.duration * 100) + "%" : "0";
+        if (el === fullAudio) updateButtons();
+      });
+      el.addEventListener("pause", () => { if (el === active) { playing = false; updateButtons(); } });
+      el.addEventListener("ended", () => {
+        if (el !== active) return;
+        playing = false; $("mBar").style.width = "0";
+        for (let k = 1; k < N; k++) {
+          const j = mod(current + k, N);
+          if (srcFor(TRACKS[j])) { autoplayNext = true; if (inTracks()) scrollToTrack(j); else select(j); return; }
+        }
+        updateButtons();
+      });
     });
 
     // ---------- boot ----------
