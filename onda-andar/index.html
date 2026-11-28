@@ -49,6 +49,7 @@
       transition: filter .2s, transform .2s;
     }
     .btn:hover { filter: brightness(1.12); }
+    .btn:disabled { opacity: .4; cursor: default; filter: none; }
     .btn--sm { font-size: 12px; padding: 5px 12px; }
     .more { color: var(--link); text-decoration: none; font-size: 17px; }
     .more:hover { text-decoration: underline; }
@@ -152,6 +153,17 @@
     .arrow:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); }
     .arrow svg { width: 20px; height: 20px; fill: currentColor; }
 
+    .intro { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(0,0,0,.55);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer; transition: opacity .6s; text-align: center;
+      padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+    .intro[hidden] { display: none; }
+    .intro.out { opacity: 0; pointer-events: none; }
+    .intro__ring { width: 112px; height: 112px; margin: 0 auto; border-radius: 50%; border: 2px solid var(--fg); display: grid; place-items: center; animation: pulse 1.6s ease-out infinite; }
+    .intro__ring svg { width: 38px; height: 38px; fill: var(--fg); margin-left: 6px; }
+    .intro p { margin-top: 24px; font-size: 19px; font-weight: 600; line-height: 1.35; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.45); } 100% { box-shadow: 0 0 0 44px rgba(255,255,255,0); } }
+    .scroll-hint { margin-top: 30px; color: var(--muted); font-size: 14px; letter-spacing: .04em; }
+    .scroll-hint::after { content: ""; display: block; width: 1px; height: 34px; margin: 10px auto 0; background: linear-gradient(var(--muted), transparent); }
     .loader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #000; font-weight: 800; letter-spacing: -.03em; font-size: 28px; transition: opacity .8s; }
     .loader.done { opacity: 0; pointer-events: none; }
 
@@ -170,6 +182,12 @@
 </head>
 <body>
   <div class="loader" id="loader">ONDA ANDAR</div>
+  <div class="intro" id="intro" hidden role="button" tabindex="0" aria-label="Включить звук">
+    <div>
+      <div class="intro__ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></div>
+      <p>Нажми в любом месте,<br>чтобы включить звук</p>
+    </div>
+  </div>
   <canvas id="stage" aria-hidden="true"></canvas>
   <div class="shade" aria-hidden="true"></div>
 
@@ -177,8 +195,6 @@
     <nav class="nav" aria-label="Разделы">
       <div class="wrap">
         <a class="nav__brand" href="#top">ONDA ANDAR</a>
-        <a class="lnk" href="#tracks">Треки</a>
-        <a class="btn btn--sm" href="#listen">Слушать</a>
       </div>
     </nav>
 
@@ -186,10 +202,7 @@
       <div class="eyebrow">sleep mode · Linux champion · Erixon · amen 98</div>
       <h1>ONDA ANDAR</h1>
       <p class="sub">Четыре трека. Одна волна.</p>
-      <div class="ctas">
-        <button class="btn" id="heroPlay" type="button">Слушать отрывок</button>
-        <a class="more" href="#tracks">Смотреть треки ›</a>
-      </div>
+      <div class="scroll-hint">Листай вниз</div>
     </section>
 
     <section class="statement wrap" aria-label="О музыке">
@@ -250,13 +263,6 @@
       { t: "amen 98",         c: "#ef4444" },
     ];
     const N = TRACKS.length;
-    const q = s => encodeURIComponent(ARTIST + " " + s);
-    const links = s => [
-      ["Apple Music",   "https://music.apple.com/ru/search?term=" + q(s)],
-      ["Spotify",       "https://open.spotify.com/search/" + q(s)],
-      ["Яндекс Музыка", "https://music.yandex.ru/search?text=" + q(s)],
-      ["VK",            "https://vk.com/audio?q=" + q(s)],
-    ];
     const $ = id => document.getElementById(id);
     const mod = (n, m) => ((n % m) + m) % m;
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -309,7 +315,8 @@
       sp[i * 3] = Math.cos(a) * r; sp[i * 3 + 1] = Math.random() * 45 - 5; sp[i * 3 + 2] = Math.sin(a) * r;
     }
     starGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
-    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.12, color: 0xffffff, transparent: true, opacity: 0.55 })));
+    const starMat = new THREE.PointsMaterial({ size: 0.12, color: 0xffffff, transparent: true, opacity: 0.55 });
+    const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
 
     function shade(hex, k) {
       const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + v * k)));
@@ -360,6 +367,32 @@
       });
     }
 
+    // spectrum crown around the focused disc, and shockwaves on each kick
+    const SPEC = 48, specNow = new Float32Array(SPEC);
+    const crown = new THREE.Group(), crownInner = new THREE.Group(); crown.add(crownInner); scene.add(crown);
+    const crownMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const barGeo = new THREE.BoxGeometry(0.05, 1, 0.02); barGeo.translate(0, 0.5, 0);
+    const bars = [];
+    for (let i = 0; i < SPEC * 2; i++) {
+      const a = i / (SPEC * 2) * Math.PI * 2, b = new THREE.Mesh(barGeo, crownMat);
+      b.position.set(Math.cos(a) * 1.86, Math.sin(a) * 1.86, 0.03); b.rotation.z = a - Math.PI / 2;
+      b.userData.k = i < SPEC ? i : SPEC * 2 - 1 - i;
+      crownInner.add(b); bars.push(b);
+    }
+    const shocks = [...Array(6)].map(() => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(1.74, 1.84, 96),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      scene.add(m); return { mesh: m, life: 1, base: 1 };
+    });
+    function spawnShock() {
+      const fd = discs[current]; if (!fd) return;
+      const sh = shocks.find(x => x.life >= 1) || shocks[0];
+      fd.holder.getWorldPosition(sh.mesh.position); fd.holder.getWorldQuaternion(sh.mesh.quaternion);
+      sh.base = fd.holder.scale.x; sh.life = 0; sh.mesh.material.color.copy(colorNow);
+    }
+    const vTmp = new THREE.Vector3(), qTmp = new THREE.Quaternion();
+    let kick = 0, lvlS = 0, fakePrev = 0, baseFov = 45;
+
     // camera keyframes: hero (whole ring), tracks (front disc), outro (above)
     const CAM = {
       hero:   { p: new THREE.Vector3(0, 4.2, 20),   l: new THREE.Vector3(0, -0.4, 0) },
@@ -388,7 +421,8 @@
       $("tMeta").textContent = tr.m || "ONDA ANDAR";
       const L = $("tLinks"); L.innerHTML = "";
       const pb = document.createElement("button");
-      pb.className = "btn"; pb.type = "button"; pb.id = "tPlay"; pb.addEventListener("click", togglePlay);
+      pb.className = "btn"; pb.type = "button"; pb.id = "tPlay";
+      pb.addEventListener("click", () => { if (playing && playingIdx === current) active.pause(); else playIdx(current); });
       const mk = (d, label, path) => {
         const b = document.createElement("button");
         b.className = "arrow"; b.type = "button"; b.setAttribute("aria-label", label);
@@ -398,14 +432,9 @@
       const ctl = document.createElement("div"); ctl.className = "ctl";
       ctl.append(mk(-1, "Предыдущий трек", "M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"), pb, mk(1, "Следующий трек", "M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"));
       L.appendChild(ctl);
-      links(tr.t).forEach(([name, href]) => {
-        const a = document.createElement("a"); a.className = "more"; a.href = href; a.target = "_blank"; a.rel = "noopener";
-        a.textContent = name + " ›"; L.appendChild(a);
-      });
       TRACKS.forEach((t, j) => t.btn.setAttribute("aria-current", j === i ? "true" : "false"));
       colorTarget.set(tr.c);
       document.documentElement.style.setProperty("--accent", tr.c);
-      $("mTitle").textContent = tr.t;
       onTrackChange();
     }
     function scrollToTrack(i) {
@@ -453,7 +482,7 @@
     function resize() {
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = innerWidth / innerHeight;
-      camera.fov = innerWidth < 760 ? 62 : 45;
+      camera.fov = baseFov = innerWidth < 760 ? 62 : 45;
       camera.updateProjectionMatrix();
       onScroll();
     }
@@ -473,10 +502,32 @@
 
       colorNow.lerp(colorTarget, ease(3)); waveMat.color.copy(colorNow); tint.color.copy(colorNow);
       energy += ((playing ? 1 : 0) - energy) * ease(3);
-      const real = window.__ondaLevel ? window.__ondaLevel() : null;
-      const beat = real !== null ? real : playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
-      const amp = 1 + energy * 0.9 + beat * 0.6;
-      waveMat.size = 0.07 + energy * 0.03 + beat * 0.03;
+
+      // music: real analyser data for full tracks, a synthetic pulse for previews
+      const bands = window.__ondaBands ? window.__ondaBands() : null;
+      let lvl, high, hit;
+      if (bands) {
+        lvl = bands.level; high = bands.high; hit = bands.hit;
+        for (let i = 0; i < SPEC; i++) specNow[i] += (bands.spec[i] - specNow[i]) * ease(20);
+      } else {
+        lvl = playing ? Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4), 6) : 0;
+        high = playing ? 0.3 + 0.2 * Math.sin(t * 7) : 0;
+        hit = playing && lvl > 0.8 && fakePrev <= 0.8; fakePrev = lvl;
+        for (let i = 0; i < SPEC; i++) {
+          const v = playing ? (0.25 + 0.4 * lvl) * (0.6 + 0.4 * Math.sin(t * 4 + i * 0.7)) * (1 - i / SPEC * 0.5) : 0;
+          specNow[i] += (v - specNow[i]) * ease(10);
+        }
+      }
+      if (hit && !reduce) { kick = 1; spawnShock(); }
+      kick *= Math.exp(-dt * 5);
+      lvlS += (lvl - lvlS) * ease(14);
+
+      const amp = 1 + energy * 0.5 + lvlS * 1.5 + kick * 0.5;
+      waveMat.size = 0.07 + lvlS * 0.06 + kick * 0.03;
+      waveMat.opacity = 0.65 + lvlS * 0.35;
+      tint.intensity = 2.4 + lvlS * 5 + kick * 3;
+      starMat.opacity = Math.min(1, 0.35 + high * 0.8);
+      if (!reduce) stars.rotation.y += dt * (0.01 + energy * 0.04);
       if (!reduce) {
         const p = waveGeo.attributes.position.array;
         for (let i = 0; i < p.length; i += 3) {
@@ -486,17 +537,35 @@
         waveGeo.attributes.position.needsUpdate = true;
       }
       discs.forEach((d, i) => {
-        const active = i === current && heroDrift < 0.5;
+        const focus = i === current, active = focus && heroDrift < 0.5;
         d.scale += ((active ? 1.1 : 0.85) - d.scale) * ease(6);
-        d.holder.scale.setScalar(d.scale * (active ? 1 + beat * 0.03 : 1));
-        d.spin += reduce ? 0 : (active ? 1.6 + energy * 2.2 : 0.2) * dt;
+        d.holder.scale.setScalar(d.scale * (1 + (focus ? lvlS * 0.1 + kick * 0.08 : lvlS * 0.035)));
+        d.spin += reduce ? 0 : (focus ? 1.6 + energy * 1.5 + lvlS * 6 : 0.2 + energy * 0.4) * dt;
         d.mesh.rotation.set(Math.PI / 2, d.spin, 0);
-        d.holder.position.y = Math.sin(t * 0.8 + d.float) * 0.18 + (active ? 0.3 : 0);
-        d.glow.material.opacity += ((active ? 0.9 : 0) - d.glow.material.opacity) * ease(6);
+        d.holder.position.y = Math.sin(t * 0.8 + d.float) * 0.18 + (active ? 0.3 : 0) + kick * (focus ? 0.22 : 0.1) * Math.sin(i * 1.7 + 1);
+        d.glow.material.opacity += ((focus && (active || playing) ? 0.5 + lvlS * 0.5 : 0) - d.glow.material.opacity) * ease(10);
+        d.glow.scale.setScalar(1 + kick * 0.1 + lvlS * 0.05);
+      });
+      const fd = discs[current];
+      if (fd) {
+        fd.holder.getWorldPosition(vTmp); fd.holder.getWorldQuaternion(qTmp);
+        crown.position.copy(vTmp); crown.quaternion.copy(qTmp); crown.scale.setScalar(fd.holder.scale.x);
+        if (!reduce) crownInner.rotation.z += dt * (0.15 + lvlS * 0.6);
+        bars.forEach(b => { b.scale.y = 0.03 + specNow[b.userData.k] * 1.4; });
+        crownMat.opacity = energy * 0.9; crownMat.color.copy(colorNow);
+      }
+      shocks.forEach(sh => {
+        if (sh.life >= 1) { sh.mesh.material.opacity = 0; return; }
+        sh.life += dt / 0.9;
+        const k = Math.min(1, sh.life);
+        sh.mesh.scale.setScalar(sh.base * (1 + k * 2.4));
+        sh.mesh.material.opacity = Math.pow(1 - k, 2) * 0.85;
       });
 
       camPos.lerp(tmpP, ease(5)); camLook.lerp(tmpL, ease(5));
-      camera.position.set(camPos.x + pointer.x * 0.8, camPos.y + pointer.y * 0.4, camPos.z);
+      const shake = reduce ? 0 : kick * 0.06;
+      camera.position.set(camPos.x + pointer.x * 0.8 + (Math.random() - 0.5) * shake, camPos.y + pointer.y * 0.4 + (Math.random() - 0.5) * shake, camPos.z);
+      camera.fov = baseFov * (1 - kick * 0.025); camera.updateProjectionMatrix();
       camera.lookAt(camLook);
       renderer.render(scene, camera);
       requestAnimationFrame(tick);
@@ -537,9 +606,10 @@
     }
     // full tracks (tr.file, same-origin) play through their own element with a real analyser;
     // previews stay on a plain element so cross-origin clips are never muted by Web Audio.
-    const fullAudio = new Audio(); fullAudio.preload = "metadata";
-    let active = audio, actx = null, analyser = null, freq = null;
+    const fullAudio = new Audio(); fullAudio.preload = "auto";
+    let active = audio, actx = null, analyser = null, freq = null, playingIdx = -1;
     const srcFor = tr => tr.file ? (tr.blob || new URL(tr.file, location.href).href) : (tr.preview || null);
+    const elFor = tr => tr.file ? fullAudio : audio;
     // load a full track into memory once, so seeking works on any host
     async function loadFull(tr) {
       if (tr.blob || tr.blobFailed) return;
@@ -549,86 +619,82 @@
         tr.blob = URL.createObjectURL(await r.blob());
       } catch (e) { tr.blobFailed = true; }
     }
-    const elFor = tr => tr.file ? fullAudio : audio;
     function ensureAnalyser() {
       if (analyser || !(window.AudioContext || window.webkitAudioContext)) return;
       try {
         actx = new (window.AudioContext || window.webkitAudioContext)();
         const node = actx.createMediaElementSource(fullAudio);
-        analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.75;
+        analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.7;
         node.connect(analyser); analyser.connect(actx.destination);
         freq = new Uint8Array(analyser.frequencyBinCount);
       } catch (e) { analyser = null; }
     }
-    // 0..1 bass level of the real track, or null when not available
-    let bassAvg = -1, bassPeak = 0;
-    window.__ondaLevel = () => {
+    // bass level, highs, kick detection and a log-spaced spectrum of the real track
+    let bassAvg = -1, bassPeak = 0, lastHit = 0;
+    const spec = new Float32Array(SPEC);
+    const specBins = [...Array(SPEC)].map((_, i) => Math.round(2 * Math.pow(170 / 2, i / (SPEC - 1))));
+    window.__ondaBands = () => {
       if (!analyser || active !== fullAudio || !playing) return null;
       analyser.getByteFrequencyData(freq);
       let sum = 0; for (let i = 1; i < 8; i++) sum += freq[i];
-      const v = sum / 7 / 255;
+      const v = sum / 7 / 255, now = performance.now();
       if (bassAvg < 0) { bassAvg = v; bassPeak = v + 0.1; }
-      // adapt to the track's own loudness: compare against a slow average and a decaying peak
+      const hit = v > bassAvg * 1.12 + 0.02 && now - lastHit > 280;
+      if (hit) lastHit = now;
       bassAvg += (v - bassAvg) * 0.04;
       bassPeak = Math.max(v, bassPeak * 0.995, bassAvg + 0.05);
-      return clamp((v - bassAvg) / (bassPeak - bassAvg), 0, 1);
+      let hs = 0; for (let i = 90; i < 180; i++) hs += freq[i];
+      for (let i = 0; i < SPEC; i++) spec[i] = freq[specBins[i]] / 255;
+      return { level: clamp((v - bassAvg) / (bassPeak - bassAvg), 0, 1), high: hs / 90 / 255, hit, spec };
     };
     const fmt = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "";
-    function updateButtons() {
-      const tr = TRACKS[current], mb = $("mBtn"), tb = $("tPlay"), hb = $("heroPlay");
-      $("mini").classList.toggle("playing", playing);
-      if (!tr.file && previewsState === "loading") {
-        mb.disabled = true; mb.innerHTML = ICON_PLAY; $("mSub").textContent = "ONDA ANDAR · загрузка отрывков…";
-        if (tb) tb.textContent = "Загрузка…";
-        return;
-      }
-      const kind = tr.file ? "full" : tr.preview ? "preview" : "none";
-      mb.disabled = false;
-      mb.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-      mb.setAttribute("aria-label", playing ? "Пауза" : kind === "none" ? "Открыть в Apple Music" : "Играть");
-      const time = kind === "full" && fullAudio.duration ? " · " + fmt(fullAudio.currentTime) + " / " + fmt(fullAudio.duration) : "";
-      $("mSub").textContent = "ONDA ANDAR · " + (kind === "full" ? "полный трек" + time : kind === "preview" ? "отрывок 30 сек" : "откроется в Apple Music");
-      if (tb) tb.textContent = playing ? "Пауза" : kind === "full" ? "Слушать" : kind === "preview" ? "Слушать отрывок" : "Слушать в Apple Music";
-      hb.textContent = TRACKS.some(t => t.file) ? "Слушать" : previewsState === "ready" ? "Слушать отрывок" : "Слушать в Apple Music";
+    const kindOf = tr => tr.file ? "full" : tr.preview ? "preview" : "none";
+    // what the mini player plays when pressed: the track on screen, else the last one, else any with sound
+    function candidate() {
+      if (srcFor(TRACKS[current])) return current;
+      if (playingIdx >= 0 && srcFor(TRACKS[playingIdx])) return playingIdx;
+      return TRACKS.findIndex(t => srcFor(t));
     }
-    async function playPreview() {
-      const tr = TRACKS[current];
-      if (tr.file && !tr.blob && !tr.blobFailed) {
-        $("mSub").textContent = "ONDA ANDAR · загрузка трека…";
-        ensureAnalyser();
-        await loadFull(tr);
-        if (TRACKS[current] !== tr) return;
+    function updateButtons() {
+      const c = playing ? playingIdx : candidate();
+      const shown = TRACKS[c >= 0 ? c : current], view = TRACKS[current];
+      const mb = $("mBtn"), tb = $("tPlay"), loading = previewsState === "loading";
+      $("mini").classList.toggle("playing", playing);
+      $("mTitle").textContent = shown.t;
+      $("mini").style.setProperty("--accent", shown.c);
+      const sk = kindOf(shown), vk = kindOf(view);
+      mb.disabled = !playing && c < 0;
+      mb.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+      mb.setAttribute("aria-label", playing ? "Пауза" : "Играть");
+      const time = sk === "full" && fullAudio.duration ? " · " + fmt(fullAudio.currentTime) + " / " + fmt(fullAudio.duration) : "";
+      $("mSub").textContent = "ONDA ANDAR · " + (sk === "full" ? "полный трек" + time : sk === "preview" ? "отрывок 30 сек" : loading ? "загрузка…" : "звук пока не добавлен");
+      if (tb) {
+        tb.disabled = vk === "none";
+        tb.textContent = playing && playingIdx === current ? "Пауза" : vk !== "none" ? "Слушать" : loading ? "Загрузка…" : "Звук скоро";
       }
-      const src = srcFor(tr);
-      if (!src) {
-        if (previewsState !== "loading") {
-          const a = document.createElement("a"); a.href = links(tr.t)[0][1]; a.target = "_blank"; a.rel = "noopener"; a.click();
-        }
-        return;
-      }
+    }
+    async function playIdx(i) {
+      const tr = TRACKS[i]; if (!tr) return false;
+      if (tr.file && !tr.blob && !tr.blobFailed) { $("mSub").textContent = "ONDA ANDAR · загрузка трека…"; ensureAnalyser(); await loadFull(tr); }
+      const src = srcFor(tr); if (!src) { updateButtons(); return false; }
       const el = elFor(tr);
       if (active !== el) { active.pause(); active = el; }
       if (el.src !== src) el.src = src;
-      if (el === fullAudio) { ensureAnalyser(); if (actx && actx.state === "suspended") actx.resume(); }
-      el.play().then(() => { playing = true; updateButtons(); }).catch(() => { playing = false; updateButtons(); });
+      playingIdx = i;
+      if (el === fullAudio) { ensureAnalyser(); if (actx && actx.state === "suspended") actx.resume().catch(() => {}); }
+      try { await el.play(); playing = true; updateButtons(); return true; }
+      catch (e) { playing = false; updateButtons(); return false; }
     }
-    function togglePlay() { if (playing) active.pause(); else playPreview(); }
+    function togglePlay() { if (playing) active.pause(); else { const c = candidate(); if (c >= 0) playIdx(c); } }
+    // music keeps going while you browse; it only switches to tracks that have sound
     function onTrackChange() {
-      const was = playing || autoplayNext; autoplayNext = false;
-      if (active.src && active.src !== srcFor(TRACKS[current])) {
-        active.pause(); active.removeAttribute("src"); active.load(); playing = false; $("mBar").style.width = "0";
-      }
-      updateButtons();
-      if (was && srcFor(TRACKS[current])) playPreview();
+      const auto = autoplayNext; autoplayNext = false;
+      if ((playing || auto) && srcFor(TRACKS[current]) && playingIdx !== current) playIdx(current);
+      else updateButtons();
     }
     $("mBtn").addEventListener("click", togglePlay);
     $("mPrev").addEventListener("click", () => go(-1));
     $("mNext").addEventListener("click", () => go(1));
-    $("heroPlay").addEventListener("click", () => {
-      let i = TRACKS.findIndex(t => t.file);
-      if (i < 0) i = Math.max(0, TRACKS.findIndex(t => t.preview));
-      select(i); playPreview();
-    });
     $("mBarHit").addEventListener("click", e => {
       if (!active.duration) return;
       const r = e.currentTarget.getBoundingClientRect();
@@ -644,13 +710,35 @@
       el.addEventListener("ended", () => {
         if (el !== active) return;
         playing = false; $("mBar").style.width = "0";
-        for (let k = 1; k < N; k++) {
-          const j = mod(current + k, N);
-          if (srcFor(TRACKS[j])) { autoplayNext = true; if (inTracks()) scrollToTrack(j); else select(j); return; }
+        for (let k = 1; k <= N; k++) {
+          const j = mod(playingIdx + k, N);
+          if (!srcFor(TRACKS[j])) continue;
+          if (j === playingIdx || j === current) { playIdx(j); return; }
+          autoplayNext = true; if (inTracks()) scrollToTrack(j); else select(j);
+          return;
         }
         updateButtons();
       });
     });
+
+    // ---------- start by itself; if the browser blocks sound, the first tap anywhere starts it ----------
+    let previewsReady = Promise.resolve();
+    async function autoStart() {
+      let i = TRACKS.findIndex(t => t.file);
+      if (i < 0) { await previewsReady; i = TRACKS.findIndex(t => t.preview); }
+      if (i < 0) return;
+      if (!inTracks()) select(i);
+      if (!(await playIdx(i))) showIntro(i);
+    }
+    function showIntro(i) {
+      const el = $("intro"); el.hidden = false;
+      const start = () => {
+        ["click", "keydown", "touchend"].forEach(ev => removeEventListener(ev, start, true));
+        el.classList.add("out"); setTimeout(() => { el.hidden = true; }, 650);
+        if (!playing) playIdx(playingIdx >= 0 ? playingIdx : i);
+      };
+      ["click", "keydown", "touchend"].forEach(ev => addEventListener(ev, start, true));
+    }
 
     // ---------- boot ----------
     const fonts = document.fonts && document.fonts.load
@@ -662,7 +750,8 @@
       resize();
       camPos.copy(tmpP); camLook.copy(tmpL);
       tick();
-      loadPreviews();
+      previewsReady = loadPreviews();
+      autoStart();
       $("loader").classList.add("done");
     });
   })();
