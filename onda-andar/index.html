@@ -128,13 +128,13 @@
     .mini {
       position: fixed; z-index: 8; left: 50%; transform: translateX(-50%);
       bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100vw - 32px));
-      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
       padding: 10px 12px 10px 10px; border-radius: 22px; background: var(--glass); border: 1px solid var(--line);
       backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 20px 50px rgba(0,0,0,.55);
     }
     .mini__disc { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, var(--accent) 0 26%, #0b0b0f 27% 30%, #1b1b20 31%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
     .mini.playing .mini__disc { animation: spin 2.4s linear infinite; }
-    .mini__txt { min-width: 0; }
+    .mini__txt { min-width: 0; margin-left: 6px; }
     .mini__title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mini__sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mini__bar { height: 3px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
@@ -142,6 +142,13 @@
     .mini__btn { width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; background: var(--fg); color: #000; display: grid; place-items: center; }
     .mini__btn:disabled { opacity: .35; cursor: default; }
     .mini__btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .mini__nav { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; background: transparent; color: var(--fg); display: grid; place-items: center; transition: background .2s; }
+    .mini__nav:hover { background: rgba(255,255,255,.1); }
+    .mini__nav svg { width: 18px; height: 18px; fill: currentColor; }
+    .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+    .arrow { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--fg); cursor: pointer; display: grid; place-items: center; transition: background .2s, border-color .2s; }
+    .arrow:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); }
+    .arrow svg { width: 20px; height: 20px; fill: currentColor; }
 
     .loader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #000; font-weight: 800; letter-spacing: -.03em; font-size: 28px; transition: opacity .8s; }
     .loader.done { opacity: 0; pointer-events: none; }
@@ -225,7 +232,9 @@
       <div class="mini__sub" id="mSub">ONDA ANDAR · загрузка отрывков…</div>
       <div class="mini__bar" aria-hidden="true"><i id="mBar"></i></div>
     </div>
+    <button class="mini__nav" id="mPrev" type="button" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
     <button class="mini__btn" id="mBtn" type="button" aria-label="Играть отрывок" disabled></button>
+    <button class="mini__nav" id="mNext" type="button" aria-label="Следующий трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -378,7 +387,15 @@
       const L = $("tLinks"); L.innerHTML = "";
       const pb = document.createElement("button");
       pb.className = "btn"; pb.type = "button"; pb.id = "tPlay"; pb.addEventListener("click", togglePlay);
-      L.appendChild(pb);
+      const mk = (d, label, path) => {
+        const b = document.createElement("button");
+        b.className = "arrow"; b.type = "button"; b.setAttribute("aria-label", label);
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+        b.addEventListener("click", () => go(d)); return b;
+      };
+      const ctl = document.createElement("div"); ctl.className = "ctl";
+      ctl.append(mk(-1, "Предыдущий трек", "M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"), pb, mk(1, "Следующий трек", "M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"));
+      L.appendChild(ctl);
       links(tr.t).forEach(([name, href]) => {
         const a = document.createElement("a"); a.className = "more"; a.href = href; a.target = "_blank"; a.rel = "noopener";
         a.textContent = name + " ›"; L.appendChild(a);
@@ -398,9 +415,16 @@
       const r = tracksEl.getBoundingClientRect();
       return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4;
     }
+    // switch track: inside the pinned section scroll to it, elsewhere switch in place
+    function go(d) {
+      const i = mod(current + d, N);
+      if (inTracks()) scrollToTrack(i); else select(i);
+    }
     addEventListener("keydown", e => {
-      if (inTracks() && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); scrollToTrack(Math.min(N - 1, current + 1)); }
-      if (inTracks() && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); scrollToTrack(Math.max(0, current - 1)); }
+      if (e.target.closest && e.target.closest("input, textarea")) return;
+      const next = e.key === "ArrowRight" || (inTracks() && e.key === "ArrowDown");
+      const prev = e.key === "ArrowLeft" || (inTracks() && e.key === "ArrowUp");
+      if (next || prev) { e.preventDefault(); go(next ? 1 : -1); }
       if (e.code === "Space" && e.target === document.body) { e.preventDefault(); togglePlay(); }
     });
 
@@ -543,6 +567,8 @@
       if (was && TRACKS[current].preview) playPreview();
     }
     $("mBtn").addEventListener("click", togglePlay);
+    $("mPrev").addEventListener("click", () => go(-1));
+    $("mNext").addEventListener("click", () => go(1));
     $("heroPlay").addEventListener("click", () => {
       const i = Math.max(0, TRACKS.findIndex(t => t.preview));
       select(i); playPreview();
