@@ -196,39 +196,54 @@
       uv.needsUpdate = true; return geo;
     }
 
+    // scene graph: player → lean (pointer tilt, float) → cube (turns on a track change) → two faces, one card each
     const player = new THREE.Group(); scene.add(player);
-    // a track change turns the card like a cube face in a presentation: it pivots around an axis behind it
-    const PIVOT = 4.4;
-    const turn = new THREE.Group(); turn.position.z = -PIVOT; player.add(turn);
-    const tilt = new THREE.Group(); tilt.position.z = PIVOT; turn.add(tilt);
+    const lean = new THREE.Group(); player.add(lean);
+    const PIVOT = 4.6;   // half-depth of the cube: neighbouring faces meet just outside the cards' edges
+    const cube = new THREE.Group(); cube.position.z = -PIVOT; lean.add(cube);
+
     const capMat = new THREE.MeshPhysicalMaterial({ color: 0x050507, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
     const rimMat = new THREE.MeshPhysicalMaterial({ color: 0x24242a, metalness: 1, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6 });
-    const bodyGeo = new THREE.ExtrudeGeometry(rrShape(W - 2 * BEV, H - 2 * BEV, R - BEV), { depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 10, curveSegments: 40 });
-    bodyGeo.translate(0, 0, -DEPTH / 2);
-    tilt.add(new THREE.Mesh(bodyGeo, [capMat, rimMat]));
     const screenMat = new THREE.MeshPhysicalMaterial({ color: 0x010102, metalness: 0.2, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03 });
-    const screen = new THREE.Mesh(new THREE.ShapeGeometry(rrShape(W - 0.42, H - 0.42, R - 0.2), 40), screenMat);
-    screen.position.z = FRONT + 0.002; tilt.add(screen);
-
     const chrome = new THREE.MeshPhysicalMaterial({ color: 0xececf1, metalness: 1, roughness: 0.16, clearcoat: 0.6, envMapIntensity: 1.5 });
     const chromeGrey = new THREE.MeshPhysicalMaterial({ color: 0x8c8c93, metalness: 1, roughness: 0.2, envMapIntensity: 1.3 });
     const chromeDim = new THREE.MeshPhysicalMaterial({ color: 0x4a4a50, metalness: 1, roughness: 0.3, envMapIntensity: 1.0 });
     const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffd60a, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 });
+    const fillMat = new THREE.MeshStandardMaterial({ color: 0xd9d9de, metalness: 0.85, roughness: 0.22, emissive: 0x666670 });
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x232328, roughness: 0.5, metalness: 0.3 });
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
     const EXT = { depth: 0.07, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.028, bevelSegments: 4, curveSegments: 18 };
 
-    // artwork: a small glossy tile with a bevel
-    const artGroup = new THREE.Group(); artGroup.position.set(-2.93, 1.1, FRONT); tilt.add(artGroup);
-    artGroup.add(new THREE.Mesh(new THREE.ExtrudeGeometry(rrShape(1.46, 1.46, 0.24), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 4, curveSegments: 16 }), [capMat, rimMat]));
-    const artMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, emissive: 0xffffff, emissiveIntensity: 0.55 });
-    const artFace = new THREE.Mesh(remapUV(new THREE.ShapeGeometry(rrShape(1.44, 1.44, 0.23), 16)), artMat);
-    artFace.position.z = 0.092; artGroup.add(artFace);
+    // geometry shared by both cards
+    const BAR_X = -2.72, BAR_L = 5.3, BAR_Y = -0.3, BAR_H = 0.15, CTL_Y = -1.45, capR = BAR_H / 2 * 0.96;
+    const bodyGeo = new THREE.ExtrudeGeometry(rrShape(W - 2 * BEV, H - 2 * BEV, R - BEV), { depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 10, curveSegments: 40 });
+    bodyGeo.translate(0, 0, -DEPTH / 2);
+    const screenGeo = new THREE.ShapeGeometry(rrShape(W - 0.42, H - 0.42, R - 0.2), 40);
+    const artBodyGeo = new THREE.ExtrudeGeometry(rrShape(1.46, 1.46, 0.24), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 4, curveSegments: 16 });
+    const artFaceGeo = remapUV(new THREE.ShapeGeometry(rrShape(1.44, 1.44, 0.23), 16));
+    const barGeo = new THREE.ShapeGeometry(rrShape(BAR_L, BAR_H, BAR_H / 2), 12);
+    const capGeo = new THREE.CircleGeometry(capR, 20);
+    const fillMidGeo = new THREE.PlaneGeometry(1, capR * 2); fillMidGeo.translate(0.5, 0, 0);
+    const eqGeo = centered(new THREE.ExtrudeGeometry(rrShape(0.075, 1, 0.037), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 8 }));
+    const starPts = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.135 : 0.32; starPts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    const arcBand = (r1, r2, cy) => { const s = new THREE.Shape(); s.absarc(0, cy, r2, -Math.PI / 4, Math.PI * 1.25, false); s.absarc(0, cy, r1, Math.PI * 1.25, -Math.PI / 4, true); return s; };
+    const BTN_GEO = {
+      star: centered(new THREE.ExtrudeGeometry([poly(starPts)], EXT)),
+      prev: centered(new THREE.ExtrudeGeometry([poly([[0, -0.27], [0, 0.27], [-0.46, 0]]), poly([[0.46, -0.27], [0.46, 0.27], [0, 0]])], EXT)),
+      next: centered(new THREE.ExtrudeGeometry([poly([[0, -0.27], [0, 0.27], [0.46, 0]]), poly([[-0.46, -0.27], [-0.46, 0.27], [0, 0]])], EXT)),
+      play: centered(new THREE.ExtrudeGeometry([rrShape(0.24, 0.78, 0.06, -0.19, 0), rrShape(0.24, 0.78, 0.06, 0.19, 0)], EXT)),   // pause bars
+      air: centered(new THREE.ExtrudeGeometry([arcBand(0.29, 0.36, 0.06), arcBand(0.15, 0.22, 0.06), poly([[-0.19, -0.36], [0.19, -0.36], [0, -0.07]])], EXT)),
+    };
+    const triGeo = centered(new THREE.ExtrudeGeometry([poly([[-0.27, -0.38], [0.4, 0], [-0.27, 0.38]])], EXT));
+    // output picker: AirPlay in Safari, Remote Playback (cast) where the browser has it
+    const airplayOK = !!window.WebKitPlaybackTargetAvailabilityEvent;
 
     // text: crisp canvas labels; the title scrolls inside its window when it is too long
     const PX = 256;
-    function labelMesh(maxW, h) {
+    function labelMesh(parent, maxW, h, x, y) {
       const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0.5, 0, 0);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
-      m.userData = { maxW, h, scroll: 0, texW: 0, t0: 0 }; m.scale.set(maxW, h, 1); tilt.add(m); return m;
+      m.userData = { maxW, h, scroll: 0, texW: 0, t0: 0 }; m.scale.set(maxW, h, 1); m.position.set(x, y, FRONT + 0.006); parent.add(m); return m;
     }
     function setLabel(m, text, weight, sizeRatio, color, rightX) {
       const h = m.userData.h, fontPx = Math.round(h * PX * sizeRatio), font = weight + " " + fontPx + "px Inter, -apple-system, sans-serif";
@@ -244,58 +259,6 @@
       Object.assign(m.userData, { scroll: wU > m.userData.maxW ? 1 - tex.repeat.x : 0, texW: wU, t0: performance.now() });
       if (rightX !== undefined) m.position.x = rightX - vis;
     }
-    const lblTitle = labelMesh(4.3, 0.5);  lblTitle.position.set(-1.92, 1.42, FRONT + 0.006);
-    const lblArtist = labelMesh(4.3, 0.42); lblArtist.position.set(-1.92, 0.84, FRONT + 0.006);
-    const BAR_X = -2.72, BAR_L = 5.3, BAR_Y = -0.3, BAR_H = 0.15;
-    const lblCur = labelMesh(1.1, 0.34);  lblCur.position.set(-3.62, BAR_Y, FRONT + 0.006);
-    const lblLeft = labelMesh(1.1, 0.34); lblLeft.position.set(3.0, BAR_Y, FRONT + 0.006);
-
-    // progress bar: a recessed track and a polished fill
-    const barTrack = new THREE.Mesh(new THREE.ShapeGeometry(rrShape(BAR_L, BAR_H, BAR_H / 2), 12), new THREE.MeshStandardMaterial({ color: 0x232328, roughness: 0.5, metalness: 0.3 }));
-    barTrack.position.set(BAR_X + BAR_L / 2, BAR_Y, FRONT + 0.004); tilt.add(barTrack);
-    const fillMat = new THREE.MeshStandardMaterial({ color: 0xd9d9de, metalness: 0.85, roughness: 0.22, emissive: 0x666670 });
-    const capR = BAR_H / 2 * 0.96;
-    const fillL = new THREE.Mesh(new THREE.CircleGeometry(capR, 20), fillMat), fillR = fillL.clone();
-    const fillMidGeo = new THREE.PlaneGeometry(1, capR * 2); fillMidGeo.translate(0.5, 0, 0);
-    const fillMid = new THREE.Mesh(fillMidGeo, fillMat);
-    [fillL, fillR, fillMid].forEach(m => { m.position.set(BAR_X + BAR_H / 2, BAR_Y, FRONT + 0.008); tilt.add(m); });
-    function setFill(p) {
-      const len = Math.max(0.0001, p * (BAR_L - BAR_H));
-      fillMid.scale.x = len; fillR.position.x = BAR_X + BAR_H / 2 + len;
-    }
-    setFill(0);
-
-    // equaliser icon: chrome bars
-    const eqBars = [];
-    for (let i = 0; i < 7; i++) {
-      const b = new THREE.Mesh(centered(new THREE.ExtrudeGeometry(rrShape(0.075, 1, 0.037), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2, curveSegments: 8 })), chromeGrey);
-      b.position.set(2.82 + i * 0.13, 1.12, FRONT + 0.02); tilt.add(b); eqBars.push(b);
-    }
-
-    // buttons: extruded chrome symbols, each with a larger invisible hit area
-    const hits = [], buttons = {};
-    function makeButton(name, shapes, mat, x, y, hitW, hitH) {
-      const g = new THREE.Group(); g.position.set(x, y, FRONT + 0.03);
-      const mesh = new THREE.Mesh(centered(new THREE.ExtrudeGeometry(shapes, EXT)), mat);
-      g.add(mesh);
-      const hit = new THREE.Mesh(new THREE.PlaneGeometry(hitW, hitH), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.z = 0.15; hit.userData.btn = name; g.add(hit); hits.push(hit);
-      g.userData = { mesh, hover: 0, press: 0 };
-      tilt.add(g); buttons[name] = g; return g;
-    }
-    const CTL_Y = -1.45;
-    const starPts = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.135 : 0.32; starPts.push([Math.cos(a) * r, Math.sin(a) * r]); }
-    makeButton("star", [poly(starPts)], chromeGrey, -3.05, CTL_Y, 1.0, 1.0);
-    makeButton("prev", [poly([[0, -0.27], [0, 0.27], [-0.46, 0]]), poly([[0.46, -0.27], [0.46, 0.27], [0, 0]])], chrome, -1.55, CTL_Y, 1.2, 1.0);
-    makeButton("next", [poly([[0, -0.27], [0, 0.27], [0.46, 0]]), poly([[-0.46, -0.27], [-0.46, 0.27], [0, 0]])], chrome, 1.55, CTL_Y, 1.2, 1.0);
-    const pauseBtn = makeButton("play", [rrShape(0.24, 0.78, 0.06, -0.19, 0), rrShape(0.24, 0.78, 0.06, 0.19, 0)], chrome, 0, CTL_Y, 1.2, 1.1);
-    const playMesh = new THREE.Mesh(centered(new THREE.ExtrudeGeometry([poly([[-0.27, -0.38], [0.4, 0], [-0.27, 0.38]])], EXT)), chrome);
-    playMesh.position.x = 0.05; pauseBtn.add(playMesh);
-    const arcBand = (r1, r2, cy) => { const s = new THREE.Shape(); s.absarc(0, cy, r2, -Math.PI / 4, Math.PI * 1.25, false); s.absarc(0, cy, r1, Math.PI * 1.25, -Math.PI / 4, true); return s; };
-    const airBtn = makeButton("air", [arcBand(0.29, 0.36, 0.06), arcBand(0.15, 0.22, 0.06), poly([[-0.19, -0.36], [0.19, -0.36], [0, -0.07]])], chromeGrey, 3.05, CTL_Y, 1.0, 1.0);
-    // output picker: AirPlay in Safari, Remote Playback (cast) where the browser has it
-    const airplayOK = !!window.WebKitPlaybackTargetAvailabilityEvent;
-    airBtn.visible = false;
 
     // ---------- the glowing outline that the bass bends ----------
     const SPEC = 48, specNow = new Float32Array(SPEC), specTarget = new Float32Array(SPEC);
@@ -329,26 +292,71 @@
       for (let y = 0; y < 128; y++) { const v = (y + 0.5) / 128 - 0.5, a = Math.exp(-v * v / 0.022); g.fillStyle = "rgba(255,255,255," + a.toFixed(4) + ")"; g.fillRect(0, y, 4, 1); }
       return new THREE.CanvasTexture(c);
     })();
-    function ribbon(width, color) {
-      const pos = new Float32Array(M * 6), uv = new Float32Array(M * 4), idx = [];
-      for (let i = 0; i < M; i++) {
-        uv.set([i / M, 0, i / M, 1], i * 4);
-        const a = i * 2, b = a + 1, c = ((i + 1) % M) * 2, d = c + 1; idx.push(a, c, b, b, c, d);
-      }
+    const ribbonIdx = []; for (let i = 0; i < M; i++) { const a = i * 2, b = a + 1, c = ((i + 1) % M) * 2, d = c + 1; ribbonIdx.push(a, c, b, b, c, d); }
+    const ribbonUV = new Float32Array(M * 4); for (let i = 0; i < M; i++) ribbonUV.set([i / M, 0, i / M, 1], i * 4);
+    function ribbon(parent, width, color) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(M * 6), 3)); geo.setAttribute("uv", new THREE.BufferAttribute(ribbonUV, 2)); geo.setIndex(ribbonIdx);
       const mat = new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-      const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.userData.w = width; tilt.add(mesh); return mesh;
+      const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.userData.w = width; parent.add(mesh); return mesh;
     }
-    const glowCore = ribbon(0.07, new THREE.Color(1, 1, 1));
-    const glowHalo = ribbon(0.42, new THREE.Color(0.75, 0.82, 1));
-    const glowWide = ribbon(1.5, new THREE.Color(0.5, 0.6, 1));
-    const combGeo = new THREE.BufferGeometry(); combGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(M * 6), 3));
-    const comb = new THREE.LineSegments(combGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    comb.frustumCulled = false; tilt.add(comb);
-    function writeOutline() {
+
+    // ---------- a card: the whole player. There are two, on neighbouring faces of the cube ----------
+    function buildCard() {
+      const face = new THREE.Group(); cube.add(face);
+      const root = new THREE.Group(); root.position.z = PIVOT; face.add(root);
+      const C = { face, root, idx: -1, status: "", sec: -2, buttons: {}, hits: [], eq: [] };
+      root.add(new THREE.Mesh(bodyGeo, [capMat, rimMat]));
+      const screen = new THREE.Mesh(screenGeo, screenMat); screen.position.z = FRONT + 0.002; root.add(screen);
+      // artwork: a small glossy tile with a bevel
+      const art = new THREE.Group(); art.position.set(-2.93, 1.1, FRONT); root.add(art);
+      art.add(new THREE.Mesh(artBodyGeo, [capMat, rimMat]));
+      C.artMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, emissive: 0xffffff, emissiveIntensity: 0.55 });
+      const artFace = new THREE.Mesh(artFaceGeo, C.artMat); artFace.position.z = 0.092; art.add(artFace);
+      // labels
+      C.title = labelMesh(root, 4.3, 0.5, -1.92, 1.42);
+      C.artist = labelMesh(root, 4.3, 0.42, -1.92, 0.84);
+      C.cur = labelMesh(root, 1.1, 0.34, -3.62, BAR_Y);
+      C.left = labelMesh(root, 1.1, 0.34, 3.0, BAR_Y);
+      // progress bar: a recessed track and a polished fill
+      const track = new THREE.Mesh(barGeo, trackMat); track.position.set(BAR_X + BAR_L / 2, BAR_Y, FRONT + 0.004); root.add(track);
+      C.fillL = new THREE.Mesh(capGeo, fillMat); C.fillR = new THREE.Mesh(capGeo, fillMat); C.fillMid = new THREE.Mesh(fillMidGeo, fillMat);
+      [C.fillL, C.fillR, C.fillMid].forEach(m => { m.position.set(BAR_X + BAR_H / 2, BAR_Y, FRONT + 0.008); root.add(m); });
+      // equaliser icon
+      for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(eqGeo, chromeGrey); b.position.set(2.82 + i * 0.13, 1.12, FRONT + 0.02); root.add(b); C.eq.push(b); }
+      // buttons: chrome symbols, each with a larger invisible hit area
+      const button = (name, mat, x, w, h) => {
+        const g = new THREE.Group(); g.position.set(x, CTL_Y, FRONT + 0.03);
+        const mesh = new THREE.Mesh(BTN_GEO[name], mat); g.add(mesh);
+        const hit = new THREE.Mesh(new THREE.PlaneGeometry(w, h), hidden); hit.position.z = 0.15; hit.userData.btn = name; g.add(hit); C.hits.push(hit);
+        g.userData = { mesh, hover: 0, press: 0 }; root.add(g); C.buttons[name] = g; return g;
+      };
+      button("star", chromeGrey, -3.05, 1.0, 1.0);
+      button("prev", chrome, -1.55, 1.2, 1.0);
+      button("next", chrome, 1.55, 1.2, 1.0);
+      const pp = button("play", chrome, 0, 1.2, 1.1);
+      C.playMesh = new THREE.Mesh(triGeo, chrome); C.playMesh.position.x = 0.05; pp.add(C.playMesh);
+      button("air", chromeGrey, 3.05, 1.0, 1.0).visible = false;
+      const barHit = new THREE.Mesh(new THREE.PlaneGeometry(BAR_L + 0.5, 0.8), hidden);
+      barHit.position.set(BAR_X + BAR_L / 2, BAR_Y, FRONT + 0.1); barHit.userData.btn = "bar"; root.add(barHit); C.hits.push(barHit);
+      C.drag = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), hidden); C.drag.position.z = FRONT; root.add(C.drag);
+      // outline
+      C.glowCore = ribbon(root, 0.07, new THREE.Color(1, 1, 1));
+      C.glowHalo = ribbon(root, 0.42, new THREE.Color(0.75, 0.82, 1));
+      C.glowWide = ribbon(root, 1.5, new THREE.Color(0.5, 0.6, 1));
+      const combGeo = new THREE.BufferGeometry(); combGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(M * 6), 3));
+      C.comb = new THREE.LineSegments(combGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      C.comb.frustumCulled = false; root.add(C.comb);
+      setFill(C, 0);
+      return C;
+    }
+    function setFill(C, p) {
+      const len = Math.max(0.0001, p * (BAR_L - BAR_H));
+      C.fillMid.scale.x = len; C.fillR.position.x = BAR_X + BAR_H / 2 + len;
+    }
+    function writeOutline(C) {
       const GAP = 0.06, Z = -0.02;
-      [glowCore, glowHalo, glowWide].forEach(rb => {
+      [C.glowCore, C.glowHalo, C.glowWide].forEach(rb => {
         const p = rb.geometry.attributes.position.array, hw = rb.userData.w / 2;
         for (let i = 0; i < M; i++) {
           const x = perim[i * 4], y = perim[i * 4 + 1], nx = perim[i * 4 + 2], ny = perim[i * 4 + 3], o = GAP + disp[i];
@@ -358,14 +366,17 @@
         }
         rb.geometry.attributes.position.needsUpdate = true;
       });
-      const c = combGeo.attributes.position.array;
+      const c = C.comb.geometry.attributes.position.array;
       for (let i = 0; i < M; i++) {
         const x = perim[i * 4], y = perim[i * 4 + 1], nx = perim[i * 4 + 2], ny = perim[i * 4 + 3], o = GAP + disp[i];
         c[i * 6] = x + nx * 0.02; c[i * 6 + 1] = y + ny * 0.02; c[i * 6 + 2] = Z;
         c[i * 6 + 3] = x + nx * o; c[i * 6 + 4] = y + ny * o; c[i * 6 + 5] = Z;
       }
-      combGeo.attributes.position.needsUpdate = true;
+      C.comb.geometry.attributes.position.needsUpdate = true;
     }
+    const cards = [buildCard(), buildCard()];
+    let front = cards[0], back = cards[1];   // front: the card you see and touch; back: waits on the next face
+    back.face.visible = false;
 
     // ---------- state ----------
     let shownIdx = -1, playing = false, playingIdx = -1, loadedIdx = -1, previewsState = "loading";
@@ -396,53 +407,73 @@
       g.fillStyle = "rgba(255,255,255,.9)"; g.font = "800 46px Inter, sans-serif"; g.textAlign = "center"; g.fillText(tr.t, 256, 470);
       return new THREE.CanvasTexture(c);
     }
-    function setArt(tr) {
-      const apply = tex => { if (TRACKS[visIdx] !== tr) return; artMat.map = tex; artMat.emissiveMap = tex; artMat.needsUpdate = true; };
+    function setArt(C, tr) {
+      const apply = tex => { if (TRACKS[C.idx] !== tr) return; C.artMat.map = tex; C.artMat.emissiveMap = tex; C.artMat.needsUpdate = true; };
       if (tr.artTex) return apply(tr.artTex);
       if (tr.art) loader.load(tr.art, tex => { tr.artTex = tex; apply(tex); }, undefined, () => { tr.artTex = fallbackArt(tr); apply(tr.artTex); });
       else { tr.artTex = fallbackArt(tr); apply(tr.artTex); }
     }
 
-    // ---------- what the player shows ----------
-    let shownStatus = "", airAvailable = false;
+    // ---------- what the player shows, and the cube turn between tracks ----------
+    let airAvailable = false, turnState = null, queued = null, turnDip = 0;
+    const TURN_S = 1.25;
+    const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);   // gentle start, gentle landing
     function status(tr) {
       return tr.broken ? "Не удалось загрузить звук" : srcOf(tr) ? ARTIST_LINE : previewsState === "loading" ? "Загрузка…" : "Звук скоро";
     }
-    // shownIdx: the track the player is on; visIdx: the one painted on the card (it changes mid-turn)
-    let visIdx = -1, turnState = null, turnDip = 0;
+    // shownIdx: the track the player is on; front.idx: the one painted on the card you see
     function show(i, dir) {
       if (i === shownIdx) return;
       const first = shownIdx < 0;
       if (!dir) dir = i > shownIdx ? 1 : -1;
       shownIdx = i;
       TRACKS.forEach((t, j) => t.chip.setAttribute("aria-current", j === i ? "true" : "false"));
-      if (first || reduce) { paint(i); return; }
-      if (turnState && !turnState.swapped) turnState.target = i;   // still turning away: land on the newest pick
-      else turnState = { t: 0, dir, target: i, swapped: false };
+      if (first || reduce) { paint(front, i); return; }
+      if (turnState) { queued = { i, dir }; return; }   // let this turn land, then turn again
+      startTurn(i, dir);
     }
-    function paint(i) {
-      visIdx = i;
-      const tr = TRACKS[i];
-      setLabel(lblTitle, tr.full || tr.t, 700, 0.74, "#f2f2f7");
-      shownStatus = ""; setArt(tr);
-      colorTarget.set(tr.c);
-      document.documentElement.style.setProperty("--accent", tr.c);
-      shownSec = -2;
+    // the new track is painted on the neighbouring face (left of the cube for "next"), then the cube turns it to the front:
+    // dir 1 = the old card goes away to the right, dir -1 = to the left
+    function startTurn(i, dir) {
+      paint(back, i);
+      back.face.rotation.y = -dir * Math.PI / 2;
+      back.face.visible = false;   // appears once it has turned a little toward you
+      [front, back] = [back, front];
+      turnState = { t: 0, dir };
       renderUI();
     }
-    function renderUI() {
-      const tr = TRACKS[visIdx]; if (!tr) return;
+    function finishTurn() {
+      cube.rotation.y = 0; front.face.rotation.y = 0; front.face.visible = true;
+      back.face.visible = false; back.face.rotation.y = 0;
+      turnState = null; turnDip = 0;
+      renderUI();
+      if (queued) { const q = queued; queued = null; if (q.i !== front.idx) startTurn(q.i, q.dir); }
+    }
+    function paint(C, i) {
+      C.idx = i;
+      const tr = TRACKS[i];
+      setLabel(C.title, tr.full || tr.t, 700, 0.74, "#f2f2f7");
+      C.status = ""; C.sec = -2; setArt(C, tr);
+      colorTarget.set(tr.c);
+      document.documentElement.style.setProperty("--accent", tr.c);
+      updateCard(C);
+    }
+    function updateCard(C) {
+      const tr = TRACKS[C.idx]; if (!tr) return;
       const st = status(tr);
-      if (st !== shownStatus) { shownStatus = st; setLabel(lblArtist, st, 500, 0.74, "#8e8e93"); }
-      const has = !!srcOf(tr), isThis = playing && (playingIdx === visIdx || !!turnState);
-      buttons.play.userData.mesh.visible = isThis;
-      playMesh.visible = !isThis;
+      if (st !== C.status) { C.status = st; setLabel(C.artist, st, 500, 0.74, "#8e8e93"); }
+      const has = !!srcOf(tr), isThis = playing && playingIdx === C.idx;
+      C.buttons.play.userData.mesh.visible = isThis;
+      C.playMesh.visible = !isThis;
       const m = has ? chrome : chromeDim;
-      buttons.play.userData.mesh.material = m; playMesh.material = m;
+      C.buttons.play.userData.mesh.material = m; C.playMesh.material = m;
       const any = playableIdx().length > 0;
-      buttons.prev.userData.mesh.material = buttons.next.userData.mesh.material = any ? chrome : chromeDim;
-      buttons.star.userData.mesh.material = liked(tr) ? goldMat : chromeGrey;
-      airBtn.visible = airplayOK ? airAvailable : !!audio.remote;
+      C.buttons.prev.userData.mesh.material = C.buttons.next.userData.mesh.material = any ? chrome : chromeDim;
+      C.buttons.star.userData.mesh.material = liked(tr) ? goldMat : chromeGrey;
+      C.buttons.air.visible = airplayOK ? airAvailable : !!audio.remote;
+    }
+    function renderUI() {
+      updateCard(front);   // the card turning away keeps what it showed
       TRACKS.forEach(t => {
         const soon = !srcOf(t) && previewsState !== "loading";
         const tag = t.chip.querySelector("i");
@@ -612,19 +643,16 @@
       const j = pos < 0 ? list[d > 0 ? 0 : list.length - 1] : list[mod(pos + d, list.length)];
       playTrack(j, j === loadedIdx, d);
     }
-    function prevAction() {
-      if (shownIdx === loadedIdx && audio.currentTime > 3) { audio.currentTime = 0; if (audio.paused) playTrack(loadedIdx); }
-      else step(-1);
-    }
+    function prevAction() { step(-1); }
     function togglePlay() {
       if (playing) { audio.pause(); return; }
       if (srcOf(TRACKS[shownIdx])) { playTrack(shownIdx); return; }
       const list = playableIdx(); if (list.length) playTrack(list[0]);
     }
     function toggleLike() {
-      const tr = TRACKS[visIdx]; if (!tr) return;
+      const tr = TRACKS[front.idx]; if (!tr) return;
       store.set("onda-like:" + tr.t, liked(tr) ? "0" : "1");
-      buttons.star.userData.press = 1.6;
+      front.buttons.star.userData.press = 1.6;
       renderUI();
     }
     audio.addEventListener("play", () => { playing = true; renderUI(); });
@@ -666,38 +694,41 @@
       h("seekto", d => { if (d && isFinite(d.seekTime)) seekTo(d.seekTime); });
     }
 
-    // ---------- touching the 3D player ----------
+    // ---------- touching the 3D player (always the front card) ----------
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-    const barHit = new THREE.Mesh(new THREE.PlaneGeometry(BAR_L + 0.5, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
-    barHit.position.set(BAR_X + BAR_L / 2, BAR_Y, FRONT + 0.1); barHit.userData.btn = "bar"; tilt.add(barHit); hits.push(barHit);
-    const dragPlane = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ visible: false }));
-    dragPlane.position.z = FRONT; tilt.add(dragPlane);
     let hovered = null, dragging = false, dragP = 0, suppressClick = false;
     function setNdc(e) { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
-    function pick() { const hit = ray.intersectObjects(hits, false)[0]; return hit ? hit.object.userData.btn : null; }
+    function pick() {
+      // during a turn, test against the front card's resting pose, so quick repeated taps still hit their button
+      const cr = cube.rotation.y, fr = front.face.rotation.y;
+      if (turnState) { cube.rotation.y = 0; front.face.rotation.y = 0; cube.updateMatrixWorld(true); }
+      const hit = ray.intersectObjects(front.hits, false)[0];
+      if (turnState) { cube.rotation.y = cr; front.face.rotation.y = fr; cube.updateMatrixWorld(true); }
+      return hit ? hit.object.userData.btn : null;
+    }
     const vLocal = new THREE.Vector3();
     function dragUpdate() {
-      const hit = ray.intersectObject(dragPlane, false)[0]; if (!hit) return;
-      vLocal.copy(hit.point); tilt.worldToLocal(vLocal);
+      const hit = ray.intersectObject(front.drag, false)[0]; if (!hit) return;
+      vLocal.copy(hit.point); front.root.worldToLocal(vLocal);
       dragP = clamp((vLocal.x - BAR_X) / BAR_L, 0, 1);
-      setFill(dragP);
-      if (audio.duration) { setLabel(lblCur, fmt(dragP * audio.duration), 500, 0.74, "#8e8e93"); setLabel(lblLeft, "−" + fmt(audio.duration * (1 - dragP)), 500, 0.74, "#8e8e93", 3.62); }
+      setFill(front, dragP);
+      if (audio.duration) { setLabel(front.cur, fmt(dragP * audio.duration), 500, 0.74, "#8e8e93"); setLabel(front.left, "−" + fmt(audio.duration * (1 - dragP)), 500, 0.74, "#8e8e93", 3.62); }
     }
     canvas.addEventListener("pointermove", e => {
       setNdc(e);
       if (dragging) { dragUpdate(); return; }
-      if (e.pointerType === "mouse") { hovered = pick(); canvas.classList.toggle("hover", !!hovered && (hovered !== "bar" || loadedIdx === visIdx)); }
+      if (e.pointerType === "mouse") { hovered = pick(); canvas.classList.toggle("hover", !!hovered && (hovered !== "bar" || loadedIdx === front.idx)); }
     });
     canvas.addEventListener("pointerdown", e => {
       setNdc(e);
       const b = pick();
       if (b === "bar") {
-        if (loadedIdx === visIdx && !turnState && audio.duration) { dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} dragUpdate(); }
-      } else if (b && buttons[b]) buttons[b].userData.press = 1;
+        if (loadedIdx === front.idx && !turnState && audio.duration) { dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} dragUpdate(); }
+      } else if (b && front.buttons[b]) front.buttons[b].userData.press = 1;
     });
-    const endDrag = () => { if (!dragging) return; dragging = false; suppressClick = true; shownSec = -2; seekTo(dragP * audio.duration); };
+    const endDrag = () => { if (!dragging) return; dragging = false; suppressClick = true; front.sec = -2; seekTo(dragP * audio.duration); };
     canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", () => { dragging = false; shownSec = -2; });
+    canvas.addEventListener("pointercancel", () => { dragging = false; front.sec = -2; });
     canvas.addEventListener("click", e => {
       if (suppressClick) { suppressClick = false; return; }
       setNdc(e);
@@ -706,7 +737,7 @@
       else if (b === "prev") prevAction();
       else if (b === "next") step(1);
       else if (b === "star") toggleLike();
-      else if (b === "air" && airBtn.visible) {
+      else if (b === "air" && front.buttons.air.visible) {
         try { if (airplayOK) audio.webkitShowPlaybackTargetPicker(); else audio.remote.prompt().catch(() => {}); } catch (err) {}
       }
     });
@@ -755,7 +786,7 @@
 
     // ---------- loop ----------
     const clock = new THREE.Clock();
-    let shownSec = -2, rotX = 0, rotY = 0;
+    let rotX = 0, rotY = 0;
     const EQ_BANDS = [3, 9, 15, 21, 27, 33, 39];
     const white = new THREE.Color(1, 1, 1), tintC = new THREE.Color();
     function tick() {
@@ -799,12 +830,14 @@
         for (let i = 0; i < M; i++) tmpD[i] = (disp[(i - 1 + M) % M] + 2 * disp[i] + disp[(i + 1) % M]) / 4;
         disp.set(tmpD);
       }
-      writeOutline();
+      writeOutline(front);
       tintC.copy(white).lerp(colorNow, 0.35);
-      glowCore.material.opacity = (0.75 + energy * 0.25) * (1 - turnDip * 0.5);
-      glowHalo.material.color.copy(tintC); glowHalo.material.opacity = 0.28 + lvlS * 0.45 + kick * 0.2;
-      glowWide.material.color.copy(tintC); glowWide.material.opacity = 0.08 + lvlS * 0.22 + kick * 0.15;
-      comb.material.opacity = (innerWidth < 600 ? 0.55 : 1) * (0.1 + energy * 0.16 + lvlS * 0.16);
+      const glowFor = (C, k) => {
+        C.glowCore.material.opacity = (0.75 + energy * 0.25) * k;
+        C.glowHalo.material.color.copy(tintC); C.glowHalo.material.opacity = (0.28 + lvlS * 0.45 + kick * 0.2) * k;
+        C.glowWide.material.color.copy(tintC); C.glowWide.material.opacity = (0.08 + lvlS * 0.22 + kick * 0.15) * k;
+        C.comb.material.opacity = (innerWidth < 600 ? 0.55 : 1) * (0.1 + energy * 0.16 + lvlS * 0.16) * k;
+      };
 
       // floor: swell plus rings of bass rolling out from under the player
       const amp = 1 + energy * 0.4 + lvlS * 1.2 + kick * 0.4;
@@ -827,30 +860,33 @@
         waveGeo.attributes.position.needsUpdate = true;
       }
 
-      // track change: ease into an edge-on turn, swap what is painted, ease out from the other side
+      // track change: the cube turns a quarter, one continuous move; the outgoing glow fades as it leaves
       if (turnState) {
         const ts = turnState;
-        ts.t = Math.min(1, ts.t + dt / 0.9);
-        if (!ts.swapped && ts.t >= 0.5) { ts.swapped = true; paint(ts.target); }
-        turn.rotation.y = ts.t < 0.5
-          ? ts.dir * Math.PI / 2 * Math.pow(ts.t * 2, 3)
-          : -ts.dir * Math.PI / 2 * Math.pow(1 - (ts.t - 0.5) * 2, 3);
+        ts.t = Math.min(1, ts.t + dt / TURN_S);
+        const e = smoother(ts.t);
+        cube.rotation.y = ts.dir * Math.PI / 2 * e;
         turnDip = Math.sin(Math.PI * ts.t);
-        if (ts.t >= 1) { turnState = null; turn.rotation.y = 0; turnDip = 0; renderUI(); }
-      }
+        // a face only shows while it actually faces you: no edge-on slivers at the start or the end
+        front.face.visible = e > 0.1;
+        back.face.visible = e < 0.9;
+        glowFor(front, e * e); glowFor(back, (1 - e) * (1 - e));
+        if (ts.t >= 1) finishTurn();
+      } else glowFor(front, 1);
 
       // player: floats, leans toward the pointer, pumps on the kick
       const idleX = reduce ? 0 : Math.sin(t * 0.6) * 0.05, idleY = reduce ? 0 : Math.sin(t * 0.45) * 0.08;
       rotY += (pointer.x * 0.28 + idleY - rotY) * ease(4);
       rotX += (-pointer.y * 0.16 + idleX + 0.04 - rotX) * ease(4);
-      tilt.rotation.set(rotX, rotY, 0);
-      tilt.position.y = reduce ? 0 : Math.sin(t * 0.9) * 0.08;
-      player.scale.setScalar((1 + kick * 0.014 + lvlS * 0.008) * (1 - turnDip * 0.1));
-      eqBars.forEach((b, k) => {
+      lean.rotation.set(rotX, rotY, 0);
+      lean.position.y = reduce ? 0 : Math.sin(t * 0.9) * 0.08;
+      player.scale.setScalar((1 + kick * 0.014 + lvlS * 0.008) * (1 - turnDip * 0.16));
+      front.eq.forEach((b, k) => {
         const v = playing ? clamp(specNow[EQ_BANDS[k]] * 1.05, 0.12, 1) : [0.35, 0.55, 0.8, 1, 0.7, 0.5, 0.3][k] * 0.55;
         b.scale.y += (0.18 + v * 0.82 - b.scale.y) * ease(18);
         b.material = playing ? chrome : chromeGrey;
       });
+      const buttons = front.buttons;
       Object.keys(buttons).forEach(n => {
         const u = buttons[n].userData;
         u.hover += ((hovered === n ? 1 : 0) - u.hover) * ease(12);
@@ -861,19 +897,19 @@
       });
 
       // title marquee and time
-      const ud = lblTitle.userData;
+      const lblTitle = front.title, ud = lblTitle.userData;
       if (ud.scroll > 0 && lblTitle.material.map) {
         const el = (performance.now() - ud.t0) / 1000, move = Math.max(1.5, ud.scroll * ud.texW / 0.8), hold = 1.8, per = 2 * (hold + move);
         const ph = el % per;
         const f = ph < hold ? 0 : ph < hold + move ? smooth((ph - hold) / move) : ph < 2 * hold + move ? 1 : 1 - smooth((ph - 2 * hold - move) / move);
         lblTitle.material.map.offset.x = ud.scroll * f;
       }
-      if (!dragging && !(turnState && !turnState.swapped)) {   // the card turning away keeps its last time
-        const on = loadedIdx >= 0 && loadedIdx === visIdx && audio.duration;
+      if (!dragging) {   // only the front card's time runs; the one turning away keeps its last time
+        const on = loadedIdx >= 0 && loadedIdx === front.idx && audio.duration;
         const ct = on ? audio.currentTime : 0, du = on ? audio.duration : 0;
-        setFill(on ? ct / du : 0);
+        setFill(front, on ? ct / du : 0);
         const s = on ? Math.floor(ct) : -1;
-        if (s !== shownSec) { shownSec = s; setLabel(lblCur, fmt(ct), 500, 0.74, "#8e8e93"); setLabel(lblLeft, "−" + fmt(du - ct), 500, 0.74, "#8e8e93", 3.62); }
+        if (s !== front.sec) { front.sec = s; setLabel(front.cur, fmt(ct), 500, 0.74, "#8e8e93"); setLabel(front.left, "−" + fmt(du - ct), 500, 0.74, "#8e8e93", 3.62); }
       }
 
       renderer.render(scene, camera);
@@ -881,7 +917,7 @@
     }
 
     // ---------- boot ----------
-    window.__onda = { TRACKS, audio, camera, buttons, tilt };
+    window.__onda = { TRACKS, audio, camera, card: () => front, turning: () => !!turnState };
     const fonts = document.fonts && document.fonts.load
       ? Promise.all([document.fonts.load("700 64px Inter"), document.fonts.load("500 40px Inter")]).catch(() => {})
       : Promise.resolve();
