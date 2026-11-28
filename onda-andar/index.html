@@ -197,7 +197,10 @@
     }
 
     const player = new THREE.Group(); scene.add(player);
-    const tilt = new THREE.Group(); player.add(tilt);
+    // a track change turns the card like a cube face in a presentation: it pivots around an axis behind it
+    const PIVOT = 4.4;
+    const turn = new THREE.Group(); turn.position.z = -PIVOT; player.add(turn);
+    const tilt = new THREE.Group(); tilt.position.z = PIVOT; turn.add(tilt);
     const capMat = new THREE.MeshPhysicalMaterial({ color: 0x050507, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
     const rimMat = new THREE.MeshPhysicalMaterial({ color: 0x24242a, metalness: 1, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6 });
     const bodyGeo = new THREE.ExtrudeGeometry(rrShape(W - 2 * BEV, H - 2 * BEV, R - BEV), { depth: DEPTH, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 10, curveSegments: 40 });
@@ -394,7 +397,7 @@
       return new THREE.CanvasTexture(c);
     }
     function setArt(tr) {
-      const apply = tex => { if (TRACKS[shownIdx] !== tr) return; artMat.map = tex; artMat.emissiveMap = tex; artMat.needsUpdate = true; };
+      const apply = tex => { if (TRACKS[visIdx] !== tr) return; artMat.map = tex; artMat.emissiveMap = tex; artMat.needsUpdate = true; };
       if (tr.artTex) return apply(tr.artTex);
       if (tr.art) loader.load(tr.art, tex => { tr.artTex = tex; apply(tex); }, undefined, () => { tr.artTex = fallbackArt(tr); apply(tr.artTex); });
       else { tr.artTex = fallbackArt(tr); apply(tr.artTex); }
@@ -405,23 +408,33 @@
     function status(tr) {
       return tr.broken ? "Не удалось загрузить звук" : srcOf(tr) ? ARTIST_LINE : previewsState === "loading" ? "Загрузка…" : "Звук скоро";
     }
-    function show(i) {
+    // shownIdx: the track the player is on; visIdx: the one painted on the card (it changes mid-turn)
+    let visIdx = -1, turnState = null, turnDip = 0;
+    function show(i, dir) {
       if (i === shownIdx) return;
+      const first = shownIdx < 0;
+      if (!dir) dir = i > shownIdx ? 1 : -1;
       shownIdx = i;
+      TRACKS.forEach((t, j) => t.chip.setAttribute("aria-current", j === i ? "true" : "false"));
+      if (first || reduce) { paint(i); return; }
+      if (turnState && !turnState.swapped) turnState.target = i;   // still turning away: land on the newest pick
+      else turnState = { t: 0, dir, target: i, swapped: false };
+    }
+    function paint(i) {
+      visIdx = i;
       const tr = TRACKS[i];
       setLabel(lblTitle, tr.full || tr.t, 700, 0.74, "#f2f2f7");
       shownStatus = ""; setArt(tr);
       colorTarget.set(tr.c);
       document.documentElement.style.setProperty("--accent", tr.c);
-      TRACKS.forEach((t, j) => t.chip.setAttribute("aria-current", j === i ? "true" : "false"));
       shownSec = -2;
       renderUI();
     }
     function renderUI() {
-      const tr = TRACKS[shownIdx]; if (!tr) return;
+      const tr = TRACKS[visIdx]; if (!tr) return;
       const st = status(tr);
       if (st !== shownStatus) { shownStatus = st; setLabel(lblArtist, st, 500, 0.74, "#8e8e93"); }
-      const has = !!srcOf(tr), isThis = playing && playingIdx === shownIdx;
+      const has = !!srcOf(tr), isThis = playing && (playingIdx === visIdx || !!turnState);
       buttons.play.userData.mesh.visible = isThis;
       playMesh.visible = !isThis;
       const m = has ? chrome : chromeDim;
@@ -574,10 +587,10 @@
         audio.src = url;
       }).catch(() => { audio.currentTime = time; });
     }
-    function playTrack(i, restart) {
+    function playTrack(i, restart, dir) {
       const tr = TRACKS[i], src = tr && srcOf(tr);
       if (!src) return Promise.resolve(false);
-      show(i);
+      show(i, dir);
       if (loadedIdx !== i || audio.getAttribute("src") !== src) { audio.src = src; loadedIdx = i; kickPtr = 0; lastCt = 0; }
       else if (restart) { try { audio.currentTime = 0; } catch (e) {} }
       playingIdx = i;
@@ -597,7 +610,7 @@
       const list = playableIdx(); if (!list.length) return;
       const pos = list.indexOf(shownIdx);
       const j = pos < 0 ? list[d > 0 ? 0 : list.length - 1] : list[mod(pos + d, list.length)];
-      playTrack(j, j === loadedIdx);
+      playTrack(j, j === loadedIdx, d);
     }
     function prevAction() {
       if (shownIdx === loadedIdx && audio.currentTime > 3) { audio.currentTime = 0; if (audio.paused) playTrack(loadedIdx); }
@@ -609,7 +622,7 @@
       const list = playableIdx(); if (list.length) playTrack(list[0]);
     }
     function toggleLike() {
-      const tr = TRACKS[shownIdx]; if (!tr) return;
+      const tr = TRACKS[visIdx]; if (!tr) return;
       store.set("onda-like:" + tr.t, liked(tr) ? "0" : "1");
       buttons.star.userData.press = 1.6;
       renderUI();
@@ -673,13 +686,13 @@
     canvas.addEventListener("pointermove", e => {
       setNdc(e);
       if (dragging) { dragUpdate(); return; }
-      if (e.pointerType === "mouse") { hovered = pick(); canvas.classList.toggle("hover", !!hovered && (hovered !== "bar" || loadedIdx === shownIdx)); }
+      if (e.pointerType === "mouse") { hovered = pick(); canvas.classList.toggle("hover", !!hovered && (hovered !== "bar" || loadedIdx === visIdx)); }
     });
     canvas.addEventListener("pointerdown", e => {
       setNdc(e);
       const b = pick();
       if (b === "bar") {
-        if (loadedIdx === shownIdx && audio.duration) { dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} dragUpdate(); }
+        if (loadedIdx === visIdx && !turnState && audio.duration) { dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} dragUpdate(); }
       } else if (b && buttons[b]) buttons[b].userData.press = 1;
     });
     const endDrag = () => { if (!dragging) return; dragging = false; suppressClick = true; shownSec = -2; seekTo(dragP * audio.duration); };
@@ -788,7 +801,7 @@
       }
       writeOutline();
       tintC.copy(white).lerp(colorNow, 0.35);
-      glowCore.material.opacity = 0.75 + energy * 0.25;
+      glowCore.material.opacity = (0.75 + energy * 0.25) * (1 - turnDip * 0.5);
       glowHalo.material.color.copy(tintC); glowHalo.material.opacity = 0.28 + lvlS * 0.45 + kick * 0.2;
       glowWide.material.color.copy(tintC); glowWide.material.opacity = 0.08 + lvlS * 0.22 + kick * 0.15;
       comb.material.opacity = (innerWidth < 600 ? 0.55 : 1) * (0.1 + energy * 0.16 + lvlS * 0.16);
@@ -814,13 +827,25 @@
         waveGeo.attributes.position.needsUpdate = true;
       }
 
+      // track change: ease into an edge-on turn, swap what is painted, ease out from the other side
+      if (turnState) {
+        const ts = turnState;
+        ts.t = Math.min(1, ts.t + dt / 0.9);
+        if (!ts.swapped && ts.t >= 0.5) { ts.swapped = true; paint(ts.target); }
+        turn.rotation.y = ts.t < 0.5
+          ? ts.dir * Math.PI / 2 * Math.pow(ts.t * 2, 3)
+          : -ts.dir * Math.PI / 2 * Math.pow(1 - (ts.t - 0.5) * 2, 3);
+        turnDip = Math.sin(Math.PI * ts.t);
+        if (ts.t >= 1) { turnState = null; turn.rotation.y = 0; turnDip = 0; renderUI(); }
+      }
+
       // player: floats, leans toward the pointer, pumps on the kick
       const idleX = reduce ? 0 : Math.sin(t * 0.6) * 0.05, idleY = reduce ? 0 : Math.sin(t * 0.45) * 0.08;
       rotY += (pointer.x * 0.28 + idleY - rotY) * ease(4);
       rotX += (-pointer.y * 0.16 + idleX + 0.04 - rotX) * ease(4);
       tilt.rotation.set(rotX, rotY, 0);
       tilt.position.y = reduce ? 0 : Math.sin(t * 0.9) * 0.08;
-      player.scale.setScalar(1 + kick * 0.014 + lvlS * 0.008);
+      player.scale.setScalar((1 + kick * 0.014 + lvlS * 0.008) * (1 - turnDip * 0.1));
       eqBars.forEach((b, k) => {
         const v = playing ? clamp(specNow[EQ_BANDS[k]] * 1.05, 0.12, 1) : [0.35, 0.55, 0.8, 1, 0.7, 0.5, 0.3][k] * 0.55;
         b.scale.y += (0.18 + v * 0.82 - b.scale.y) * ease(18);
@@ -843,8 +868,8 @@
         const f = ph < hold ? 0 : ph < hold + move ? smooth((ph - hold) / move) : ph < 2 * hold + move ? 1 : 1 - smooth((ph - 2 * hold - move) / move);
         lblTitle.material.map.offset.x = ud.scroll * f;
       }
-      if (!dragging) {
-        const on = loadedIdx >= 0 && loadedIdx === shownIdx && audio.duration;
+      if (!dragging && !(turnState && !turnState.swapped)) {   // the card turning away keeps its last time
+        const on = loadedIdx >= 0 && loadedIdx === visIdx && audio.duration;
         const ct = on ? audio.currentTime : 0, du = on ? audio.duration : 0;
         setFill(on ? ct / du : 0);
         const s = on ? Math.floor(ct) : -1;
@@ -862,6 +887,7 @@
       : Promise.resolve();
     Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(() => {
       resize();
+      TRACKS.forEach(tr => { if (tr.art) loader.load(tr.art, tex => { tr.artTex = tex; }); });   // covers ready before the first turn
       const list = playableIdx();
       show(list.length ? list[0] : 0);
       tick();
