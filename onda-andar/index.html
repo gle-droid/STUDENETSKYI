@@ -423,11 +423,11 @@
     }
 
     // ---------- what the player shows, and the cube turn between tracks ----------
-    let airAvailable = false, turnState = null, queued = null, turnDip = 0;
+    let airAvailable = false, turnState = null, queued = null, turnDip = 0, lastErr = "";
     const TURN_S = 1.25;
     const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);   // gentle start, gentle landing
     function status(tr) {
-      return tr.broken ? "Не удалось загрузить звук" : srcOf(tr) ? ARTIST_LINE : previewsState === "loading" ? "Загрузка…" : "Звук скоро";
+      return tr.broken ? "Не удалось загрузить звук" + (lastErr ? " (" + lastErr + ")" : "") : srcOf(tr) ? ARTIST_LINE : previewsState === "loading" ? "Загрузка…" : "Звук скоро";
     }
     // shownIdx: the track the player is on; front.idx: the one painted on the card you see
     function show(i, dir) {
@@ -639,7 +639,23 @@
       renderUI();
       let p;
       try { p = audio.play(); } catch (e) { p = Promise.reject(e); }
-      return Promise.resolve(p).then(() => { hideIntro(); return true; }, () => { renderUI(); return false; });
+      return Promise.resolve(p).then(() => { hideIntro(); lastErr = ""; return true; }, err => {
+        const name = (err && err.name) || "";
+        // "not allowed" only means the browser wants a tap; anything else means it can't play the file as served
+        if (name && name !== "NotAllowedError" && name !== "AbortError") { lastErr = name; useMemoryCopy(i); }
+        renderUI(); return false;
+      });
+    }
+    // second route for a file the browser refuses: fetch the bytes ourselves and play them from memory
+    async function useMemoryCopy(i) {
+      const tr = TRACKS[i];
+      if (!tr || !tr.file || tr.blobTried) { if (tr && tr.blobTried && tr.blobBad) { tr.broken = true; renderUI(); } return; }
+      tr.blobTried = true;
+      try {
+        await memoryUrl(tr);
+        if (loadedIdx === i) loadedIdx = -1;
+        if (playingIdx === i && !(await playTrack(i))) showIntro();
+      } catch (e) { tr.broken = true; renderUI(); }
     }
     function select(i) {
       if (srcOf(TRACKS[i])) { playTrack(i); return; }
@@ -674,10 +690,8 @@
       const tr = TRACKS[loadedIdx]; if (!tr) return;
       const i = TRACKS.indexOf(tr);
       if (tr.blobUrl && audio.getAttribute("src") === tr.blobUrl) { tr.blobBad = true; loadedIdx = -1; playTrack(i); return; }
-      if (tr.file && !tr.blobTried) {
-        tr.blobTried = true;
-        try { await memoryUrl(tr); loadedIdx = -1; if (!(await playTrack(i))) showIntro(); return; } catch (e) {}
-      }
+      lastErr = "error " + (audio.error ? audio.error.code : "");
+      if (tr.file && !tr.blobTried) { useMemoryCopy(i); return; }
       tr.broken = true;
       renderUI();
     });
@@ -796,7 +810,7 @@
 
     // ---------- loop ----------
     const clock = new THREE.Clock();
-    let rotX = 0, rotY = 0;
+    let rotX = 0, rotY = 0, stallT = -1, stallFor = 0;
     const EQ_BANDS = [3, 9, 15, 21, 27, 33, 39];
     const white = new THREE.Color(1, 1, 1), tintC = new THREE.Color();
     function tick() {
@@ -914,6 +928,10 @@
         const f = ph < hold ? 0 : ph < hold + move ? smooth((ph - hold) / move) : ph < 2 * hold + move ? 1 : 1 - smooth((ph - 2 * hold - move) / move);
         lblTitle.material.map.offset.x = ud.scroll * f;
       }
+      if (playing && !audio.paused && loadedIdx >= 0) {
+        if (Math.abs(audio.currentTime - stallT) > 0.05) { stallT = audio.currentTime; stallFor = 0; }
+        else if ((stallFor += dt) > 5 && !TRACKS[loadedIdx].blobTried) { stallFor = 0; lastErr = "stalled"; useMemoryCopy(loadedIdx); }
+      } else stallFor = 0;
       if (!dragging) {   // only the front card's time runs; the one turning away keeps its last time
         const on = loadedIdx >= 0 && loadedIdx === front.idx && audio.duration;
         const ct = on ? audio.currentTime : 0, du = on ? audio.duration : 0;
