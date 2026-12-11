@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#060505">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800&family=Inter:wght@300;400;500&family=Cormorant+Garamond:ital,wght@1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800&family=Inter:wght@300;400;500&family=Cormorant+Garamond:ital,wght@1,400&family=Marck+Script&display=swap" rel="stylesheet">
 <style>
 /* VOICE: кінематографічна презентація продукту: тиша, темрява, один предмет у світлі
    IDEA: флакон «ІНША» подається як інженерний виріб: специфікації, сцени під скрол
@@ -66,7 +66,7 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 
 /* header */
 .hdr{position:fixed;top:0;left:0;right:0;z-index:40;transition:transform .5s var(--ease),background .4s}
-.hdr.solid{background:rgba(6,5,5,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.hdr.solid{background:rgba(6,5,5,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .hdr.hide{transform:translateY(-100%)}
 .hdr .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:72px;gap:16px}
 .logo{font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.02em;text-decoration:none;justify-self:start}
@@ -497,6 +497,43 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   .stmt .sw{opacity:1}
 
 }
+
+/* ---------- v5: душа ---------- */
+.paper{background:#efe8de;color:#1b1414;position:relative}
+.paper .lab{color:#7d7067}
+.letter{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,110px);align-items:center}
+.portrait{position:relative;aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:radial-gradient(120% 90% at 30% 15%,#f7f1e9,transparent 60%),linear-gradient(165deg,#ddd2c4,#c9bba9)}
+.portrait .ph-l{color:#7d7067;left:30px;bottom:30px}
+.portrait::after{content:"";position:absolute;inset:14px;border:1px solid rgba(27,20,20,.12);border-radius:2px;pointer-events:none}
+.quote{font:italic 400 clamp(26px,2.9vw,44px)/1.22 var(--serif);margin:22px 0 0;max-width:24ch;text-wrap:pretty}
+.sign{margin:clamp(28px,4vw,48px) 0 0;font:400 clamp(48px,5.6vw,82px)/1.1 "Marck Script",cursive;color:var(--wine);clip-path:inset(0 100% 0 0);transition:clip-path 2.2s cubic-bezier(.45,.05,.25,1) .5s}
+.sign.in{clip-path:inset(-10% -5% -10% 0)}
+.sign-cap{margin-top:10px;font-size:14px;color:#7d7067}
+.shades{display:flex;gap:6px;height:clamp(340px,52vh,540px);margin-top:clamp(40px,5vw,72px)}
+.sw{position:relative;flex:1 1 0;min-width:0;border:0;border-radius:4px;padding:0;cursor:pointer;overflow:hidden;color:#fff;background:var(--c);transition:flex-grow .9s var(--ease);-webkit-tap-highlight-color:transparent}
+.sw::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(97deg,rgba(255,255,255,.07) 0 1px,transparent 1px 5px),repeating-linear-gradient(93deg,rgba(0,0,0,.08) 0 1px,transparent 1px 7px)}
+.sw::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 22%,rgba(255,255,255,.2) 38%,transparent 54%);transform:translateY(0);transition:transform 1.4s var(--ease)}
+.sw:hover::after,.sw.on::after{transform:translateY(12%)}
+.sw.on{flex-grow:4.2}
+.sw .n{position:absolute;left:16px;top:16px;font:italic 400 22px var(--serif);opacity:.85;text-shadow:0 1px 12px rgba(0,0,0,.3)}
+.sw .t{position:absolute;left:16px;right:16px;bottom:18px;text-align:left;font:600 clamp(15px,1.5vw,20px)/1.15 var(--disp);text-transform:uppercase;letter-spacing:.02em;text-shadow:0 1px 14px rgba(0,0,0,.35);opacity:0;transform:translateY(12px);transition:opacity .5s,transform .7s var(--ease)}
+.sw.on .t{opacity:1;transform:none;transition-delay:.25s}
+.sw.light{color:#1b1414}.sw.light .n,.sw.light .t{text-shadow:none}
+.sw:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.visit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,48px);padding:0;margin:0}
+.visit li{list-style:none;border-top:1px solid var(--line);padding-top:22px}
+.visit .num{font:italic 400 clamp(40px,4vw,58px)/1 var(--serif);color:var(--wine2)}
+.visit h4{margin:16px 0 10px;font:600 17px/1.25 var(--disp);text-transform:uppercase}
+.visit p{margin:0;color:var(--mute);font-size:15px}
+.visit a{color:var(--ink)}
+@media (max-width:900px){
+  .letter{grid-template-columns:1fr}.portrait{aspect-ratio:4/3.4}
+  .visit{grid-template-columns:1fr 1fr}
+  .shades{gap:4px;height:380px}.sw .n{left:10px;font-size:18px}.sw .t{left:12px;right:12px}
+  .sw.on{flex-grow:5}
+}
+@media (max-width:560px){.visit{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.sign{clip-path:none;transition:none}}
 </style>
 </head>
 <body>
@@ -571,9 +608,27 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
         <p class="lab side">Богуслав · Україна</p>
       </div>
     </section>
+    <section class="band paper" aria-label="Слово засновниці">
+      <div class="wrap letter">
+        <div class="portrait clip"><span class="ph-l">портрет Марини</span></div>
+        <div>
+          <p class="lab rv">Від засновниці</p>
+          <p class="quote rv" style="--d:120ms">«[Кілька слів від Марини: з чого почалася «ІНША», що для неї колір і чому вона створила власний догляд. Своїми словами, 2–3 речення.]»</p>
+          <p class="sign" aria-label="Підпис: Марина">Марина</p>
+          <p class="sign-cap rv" style="--d:200ms">Марина Тимошенко · колористка, засновниця «ІНША»</p>
+        </div>
+      </div>
+    </section>
     <section class="band">
       <div class="wrap">
-        <div class="head"><h2 class="disp" data-split>Оберіть напрям</h2><p class="lead rv">Кожен розділ — окрема сторінка. Перемикайтеся в меню вгорі, коли захочете.</p></div>
+        <div><p class="lab rv">Колористика</p><h2 class="disp" data-split>Колір — це характер</h2>
+          <p class="lead rv" style="margin-top:28px">Світлий чи глибокий, теплий чи холодний — відтінок підбирають під вас: тон шкіри, колір очей, ваш стиль. Торкніться, щоб роздивитися.</p></div>
+        <div class="shades rv" id="shades" role="group" aria-label="Відтінки"></div>
+      </div>
+    </section>
+    <section class="band">
+      <div class="wrap">
+        <div class="head"><h2 class="disp" data-split>З чого почнемо?</h2><p class="lead rv">Записатися до майстра, підібрати догляд для дому чи навчитися професії — оберіть, що потрібно саме вам.</p></div>
         <div class="depts">
           <a class="dept main rv" href="#brand">
             <div class="dv" aria-hidden="true"><svg viewBox="0 0 100 220"><use href="#s-bottle"/></svg></div>
@@ -639,6 +694,13 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
           </div>
           <div class="frame clip" data-par><div class="pi"></div><span class="ph-l">фото студії</span></div>
         </div>
+        <div class="sub"><h3 data-split>Як проходить візит</h3></div>
+        <ol class="visit">
+          <li class="rv"><span class="num">01</span><h4>Знайомство</h4><p>Говоримо про те, чого ви хочете, і дивимось на стан волосся. Без поспіху.</p></li>
+          <li class="rv" style="--d:100ms"><span class="num">02</span><h4>Підбір відтінку</h4><p>Шукаємо колір, який пасує саме вам, а не тренду.</p></li>
+          <li class="rv" style="--d:200ms"><span class="num">03</span><h4>Фарбування</h4><p>Делікатна робота з кольором і доглядом у процесі.</p></li>
+          <li class="rv" style="--d:300ms"><span class="num">04</span><h4>Догляд удома</h4><p>Підкажемо, як зберегти колір, і підберемо <a href="#brand">косметику «ІНША»</a>.</p></li>
+        </ol>
         <div class="sub"><h3 data-split>Послуги</h3><p class="lab rv">Ціни від</p></div>
         <div class="svc-list" id="services" style="margin-top:0"></div>
         <div class="sub"><h3 data-split>Команда</h3></div>
@@ -1013,16 +1075,28 @@ $('#contactList').innerHTML = `
 $('#year').textContent = new Date().getFullYear();
 
 /* ---------- появи при скролі ---------- */
+const proxyOf = new Map();   /* батько -> елементи з clip-path, які чекають появи */
 const io = ('IntersectionObserver' in window && !reduce) ? new IntersectionObserver(es => es.forEach(en => {
-  if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+  if (!en.isIntersecting) return;
+  const kids = proxyOf.get(en.target);
+  if (kids) { kids.forEach(k => k.classList.add('in')); proxyOf.delete(en.target); }
+  else en.target.classList.add('in');
+  io.unobserve(en.target);
 }), { rootMargin: '0px 0px -10% 0px', threshold: .05 }) : null;
+const clipped = el => el.classList.contains('clip') || el.classList.contains('sign');
+function watch(el) {
+  if (!clipped(el)) { io.unobserve(el); io.observe(el); return; }
+  const host = el.parentElement;
+  if (!proxyOf.has(host)) proxyOf.set(host, new Set());
+  proxyOf.get(host).add(el); io.unobserve(host); io.observe(host);
+}
 function observe() {
-  $$('.rv:not(.in),.clip:not(.in),.rvs:not(.in)').forEach(el => {
+  $$('.rv:not(.in),.clip:not(.in),.rvs:not(.in),.sign:not(.in)').forEach(el => {
     if (!io) return el.classList.add('in');
     /* те, що вже на екрані, показуємо одразу; решту — коли доскролять */
-    const r = el.getBoundingClientRect();
+    const r = (clipped(el) ? el.parentElement : el).getBoundingClientRect();
     if (r.height && r.top < innerHeight * .92 && r.bottom > 0) { io.unobserve(el); el.classList.add('in'); }
-    else { io.unobserve(el); io.observe(el); }
+    else watch(el);
   });
 }
 
@@ -1321,7 +1395,7 @@ function showView(v, target) {
     if (curView) curView.classList.remove('on');
     v.classList.add('on'); curView = v;
     /* появи заново для цього розділу */
-    $$('.rv,.clip,.rvs', v).forEach(el => el.classList.remove('in'));
+    $$('.rv,.clip,.rvs,.sign', v).forEach(el => el.classList.remove('in'));
     scrollTo({ top: 0, behavior: 'instant' });
     navLinks.forEach(a => a.classList.toggle('cur', a.getAttribute('href') === '#' + v.id));
     document.title = (v.id === 'home' ? '' : (navLinks.find(a => a.getAttribute('href') === '#' + v.id) || {}).textContent + ' — ') + 'ІНША';
@@ -1392,6 +1466,27 @@ else {
   setTimeout(go, 2000);
 }
 }
+
+/* ---------- палітра відтінків ---------- */
+const SHADES = [
+  ['Перлинний блонд', 'linear-gradient(180deg,#efe4cf,#cbb48c 70%,#a8915f)', 1],
+  ['Карамель', 'linear-gradient(180deg,#d39a5c,#9a6233 70%,#6e4220)'],
+  ['Мідь', 'linear-gradient(180deg,#d26a34,#94401c 70%,#5e2410)'],
+  ['Шоколад', 'linear-gradient(180deg,#6e4430,#3e2418 70%,#22130c)'],
+  ['Графіт', 'linear-gradient(180deg,#55565c,#2a2a2f 70%,#141417)'],
+  ['Бордо', 'linear-gradient(180deg,#a8283f,#6d1222 70%,#3a0812)']
+];
+(() => {
+  const box = document.getElementById('shades'); if (!box) return;
+  box.innerHTML = SHADES.map((s, i) => `<button class="sw${s[2] ? ' light' : ''}${i === 1 ? ' on' : ''}" style="--c:${s[1]}" aria-pressed="${i === 1}" aria-label="${s[0]}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="t">${s[0]}</span></button>`).join('');
+  const sws = [...box.querySelectorAll('.sw')];
+  const pick = el => sws.forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  sws.forEach(b => {
+    b.addEventListener('click', () => pick(b));
+    b.addEventListener('focus', () => pick(b));
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pick(b); });
+  });
+})();
 </script>
 </body>
 </html>
