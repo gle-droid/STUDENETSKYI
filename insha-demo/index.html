@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ІНША — студія, бренд і школа колористики</title>
+<title>ІНША — hair care, education, studio · Марина Тимошенко</title>
 <meta name="claude:search" content="Демо-версія преміального сайту студії колористики та бренду професійної косметики для волосся. Чорна кінематографічна сторінка з великим широким шрифтом, сценами, що закріплюються під час скролу, таблицями характеристик продуктів, каталогом з кошиком і замовленням, послугами, портфоліо, курсами та демо-кабінетом власниці. Схоже на промо-сторінку технологічного продукту, перенесену на бренд краси.">
-<meta name="description" content="ІНША — професійна доглядова косметика для волосся, студія та школа колористики Марини Тимошенко в Богуславі. Доставка Новою поштою по всій Україні.">
+<meta name="description" content="ІНША — бренд Марини Тимошенко: власна лінійка догляду за волоссям INSHA HAIR CARE з доставкою по Україні, авторське навчання колористів INSHA EDUCATION та студія INSHA STUDIO.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="uk_UA">
-<meta property="og:title" content="ІНША — студія · бренд · школа колористики">
-<meta property="og:description" content="Професійна доглядова косметика для волосся «ІНША», запис у студію та курси колористики.">
+<meta property="og:title" content="ІНША — hair care · education · studio">
+<meta property="og:description" content="INSHA HAIR CARE — догляд за волоссям з доставкою по Україні. INSHA EDUCATION — навчання колористів. INSHA STUDIO — студія колористики.">
 <meta property="og:image" content="[посилання на зображення 1200×630]">
 <meta name="theme-color" content="#060505">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -91,7 +91,7 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 .prog i{position:absolute;inset:0;background:var(--wine2);transform-origin:left;transform:scaleX(var(--p,0))}
 .mnav{position:fixed;inset:0;z-index:39;background:var(--bg);padding:110px max(4vw,20px) 32px;display:flex;flex-direction:column;clip-path:circle(0 at calc(100% - 44px) 36px);transition:clip-path .7s var(--ease);visibility:hidden}
 .mnav.open{clip-path:circle(150% at calc(100% - 44px) 36px);visibility:visible}
-.mnav a.l{font-family:var(--disp);font-weight:700;font-size:clamp(36px,11vw,64px);text-transform:uppercase;text-decoration:none;padding:12px 0;border-bottom:1px solid var(--line);opacity:0;transform:translateY(30px);transition:opacity .5s,transform .6s var(--ease)}
+.mnav a.l{font-family:var(--disp);font-weight:700;font-size:clamp(28px,8.6vw,60px);text-transform:uppercase;text-decoration:none;padding:14px 0;border-bottom:1px solid var(--line);opacity:0;transform:translateY(30px);transition:opacity .5s,transform .6s var(--ease)}
 .mnav.open a.l{opacity:1;transform:none}
 .mnav.open a.l:nth-child(2){transition-delay:.06s}.mnav.open a.l:nth-child(3){transition-delay:.12s}.mnav.open a.l:nth-child(4){transition-delay:.18s}
 .mnav .btn{margin-top:auto}
@@ -269,7 +269,8 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 .works .frame{aspect-ratio:3/4}
 .apply{margin-top:clamp(96px,11vw,160px)}
 .apply h2{font-size:clamp(36px,5.6vw,84px)}
-#eduH{font-size:clamp(34px,5.4vw,84px)}
+#eduH,#fndH{font-size:clamp(32px,4.5vw,72px)}
+.philo{max-width:30ch;color:var(--ink)}
 
 /* forms */
 .form{display:grid;gap:18px}
@@ -557,9 +558,10 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 
 <header class="hdr" id="hdr">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="ІНША — на початок">ІНША</a>
+    <!-- сюди — логотип Марини (SVG), зараз тимчасовий шрифтовий знак -->
+    <a class="logo" href="#home" aria-label="ІНША — на головну">ІНША</a>
     <nav class="nav" aria-label="Головне меню">
-      <a href="#brand">Бренд</a><a href="#studio">Студія</a><a href="#edu">Навчання</a><a href="#contacts">Контакти</a>
+      <a href="#brand">Hair Care</a><a href="#edu">Education</a><a href="#studio">Studio</a><a href="#founder">Засновниця</a><a href="#contacts">Контакти</a>
     </nav>
     <div class="tools">
       <a class="btn mag" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися</a>
@@ -573,7 +575,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   <div class="prog" aria-hidden="true"><i></i></div>
 </header>
 <nav class="mnav" id="mnav" aria-label="Мобільне меню">
-  <a class="l" href="#brand">Бренд</a><a class="l" href="#studio">Студія</a><a class="l" href="#edu">Навчання</a><a class="l" href="#contacts">Контакти</a>
+  <a class="l" href="#brand">Hair Care</a><a class="l" href="#edu">Education</a><a class="l" href="#studio">Studio</a><a class="l" href="#founder">Засновниця</a><a class="l" href="#contacts">Контакти</a>
   <a class="btn main" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися в Direct</a>
 </nav>
 
@@ -599,9 +601,9 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
           </svg>
         </div>
         <div class="hmeta">
-          <p class="lab">студія · бренд · школа колористики</p>
+          <p class="lab">hair care · education · studio</p>
           <div class="cta">
-            <a class="btn main" href="#brand">Каталог косметики <span class="arr">→</span></a>
+            <a class="btn main" href="#brand">INSHA Hair Care <span class="arr">→</span></a>
             <a class="btn" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися</a>
           </div>
         </div>
@@ -615,7 +617,8 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
           <p class="lab rv">Від засновниці</p>
           <p class="quote rv" style="--d:120ms">«[Кілька слів від Марини: з чого почалася «ІНША», що для неї колір і чому вона створила власний догляд. Своїми словами, 2–3 речення.]»</p>
           <p class="sign" aria-label="Підпис: Марина">Марина</p>
-          <p class="sign-cap rv" style="--d:200ms">Марина Тимошенко · колористка, засновниця «ІНША»</p>
+          <p class="sign-cap rv" style="--d:200ms">Марина Тимошенко · засновниця бренду «ІНША», колористка, викладачка, наставниця</p>
+          <a class="btn rv" style="--d:300ms;margin-top:28px;color:#1b1414;border-color:rgba(27,20,20,.25)" href="#founder">Більше про Марину <span class="arr">→</span></a>
         </div>
       </div>
     </section>
@@ -628,19 +631,19 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
     </section>
     <section class="band">
       <div class="wrap">
-        <div class="head"><h2 class="disp" data-split>З чого почнемо?</h2><p class="lead rv">Записатися до майстра, підібрати догляд для дому чи навчитися професії — оберіть, що потрібно саме вам.</p></div>
+        <div class="head"><div><p class="lab rv">Один бренд — три напрямки</p><h2 class="disp" data-split>З чого почнемо?</h2></div><p class="lead rv">Підібрати догляд для дому, навчитися професії чи записатися на фарбування — оберіть, що потрібно саме вам.</p></div>
         <div class="depts">
           <a class="dept main rv" href="#brand">
             <div class="dv" aria-hidden="true"><svg viewBox="0 0 100 220"><use href="#s-bottle"/></svg></div>
-            <div class="dt"><p class="lab">Бренд «ІНША»</p><h3>Косметика</h3><p>Професійний догляд для дому. Доставка Новою поштою по Україні.</p><span class="go">До каталогу <span class="arr">→</span></span></div>
+            <div class="dt"><p class="lab">INSHA Hair Care</p><h3>Домашній догляд</h3><p>Власна лінійка догляду за волоссям. Доставка Новою поштою по всій Україні.</p><span class="go">До каталогу <span class="arr">→</span></span></div>
           </a>
-          <a class="dept rv" style="--d:100ms" href="#studio">
-            <div class="dv ph-box" aria-hidden="true"><span class="ph-l">фото студії</span></div>
-            <div class="dt"><p class="lab">Студія</p><h3>Колір і догляд</h3><p>Послуги, ціни, команда, роботи. Запис у Direct.</p><span class="go">До студії <span class="arr">→</span></span></div>
-          </a>
-          <a class="dept rv" style="--d:200ms" href="#edu">
+          <a class="dept rv" style="--d:100ms" href="#edu">
             <div class="dv ph-box" aria-hidden="true"><span class="ph-l">фото навчання</span></div>
-            <div class="dt"><p class="lab">Навчання</p><h3>Школа колористики</h3><p>Курс з нуля та підвищення кваліфікації.</p><span class="go">До курсів <span class="arr">→</span></span></div>
+            <div class="dt"><p class="lab">INSHA Education</p><h3>Авторське навчання</h3><p>Колористика з нуля, підвищення кваліфікації, наставництво.</p><span class="go">До навчання <span class="arr">→</span></span></div>
+          </a>
+          <a class="dept rv" style="--d:200ms" href="#studio">
+            <div class="dv ph-box" aria-hidden="true"><span class="ph-l">фото студії</span></div>
+            <div class="dt"><p class="lab">INSHA Studio</p><h3>Студія колористики</h3><p>Послуги, ціни, команда, роботи. Запис у Direct.</p><span class="go">До студії <span class="arr">→</span></span></div>
           </a>
         </div>
       </div>
@@ -651,7 +654,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   <div class="view" data-view="brand" id="brand">
     <section class="band vtop">
       <div class="wrap head">
-        <div><p class="lab rv">Бренд «ІНША»</p><h2 class="disp" data-split>Професійний догляд</h2></div>
+        <div><p class="lab rv">INSHA Hair Care</p><h2 class="disp" data-split>Професійний догляд</h2></div>
         <p class="lead rv">[Коротко про бренд: філософія, для кого створена косметика, чим відрізняється. 2–3 речення від Марини.]</p>
       </div>
     </section>
@@ -687,7 +690,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
       <div class="wrap">
         <div class="split">
           <div>
-            <p class="lab rv">Студія «ІНША»</p>
+            <p class="lab rv">INSHA Studio</p>
             <h2 class="disp" data-split>Колір, що звучить як ви</h2>
             <p class="lead rv" style="margin-top:28px">[Коротко про студію: підхід до роботи з кольором, атмосфера, що отримує клієнтка. 2–3 речення.]</p>
             <a class="btn main rv" style="margin-top:32px" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися в Direct <span class="arr">→</span></a>
@@ -731,9 +734,9 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
         <div class="split">
           <div class="frame clip" data-par><div class="pi"></div><span class="ph-l">фото Марини</span></div>
           <div>
-            <p class="lab rv">Школа колористики</p>
+            <p class="lab rv">INSHA Education</p>
             <h2 class="disp" id="eduH" data-split>Марина Тимошенко</h2>
-            <p class="lab rv" style="margin-top:18px;color:var(--ink)">колористка · наставниця</p>
+            <p class="lab rv" style="margin-top:18px;color:var(--ink)">авторка навчання · наставниця</p>
             <p class="lead rv" style="margin-top:24px">[Про Марину як викладачку: досвід, підхід до навчання, що учениці отримують після курсу.]</p>
           </div>
         </div>
@@ -759,6 +762,35 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
     </section>
   </div>
 
+  <!-- ЗАСНОВНИЦЯ -->
+  <div class="view" data-view="founder" id="founder">
+    <section class="band vtop">
+      <div class="wrap">
+        <div class="split">
+          <div class="frame clip" data-par><div class="pi"></div><span class="ph-l">портрет Марини</span></div>
+          <div>
+            <p class="lab rv">Засновниця бренду «ІНША»</p>
+            <h2 class="disp" id="fndH" data-split>Марина Тимошенко</h2>
+            <p class="lead rv" style="margin-top:28px">[Історія Марини її словами: шлях у колористиці, як з’явилися студія, навчання і власна лінійка догляду. 3–4 речення.]</p>
+          </div>
+        </div>
+        <div class="sub"><h3 data-split>Чотири ролі — одна справа</h3></div>
+        <ol class="visit">
+          <li class="rv"><span class="num">01</span><h4>Засновниця</h4><p>[Чому з’явився бренд «ІНША» і куди він рухається.]</p></li>
+          <li class="rv" style="--d:100ms"><span class="num">02</span><h4>Колористка</h4><p>[Досвід і підхід до кольору.]</p><p style="margin-top:10px"><a href="#studio">INSHA Studio →</a></p></li>
+          <li class="rv" style="--d:200ms"><span class="num">03</span><h4>Викладачка</h4><p>[Авторська програма: чого і як навчає.]</p><p style="margin-top:10px"><a href="#edu">INSHA Education →</a></p></li>
+          <li class="rv" style="--d:300ms"><span class="num">04</span><h4>Наставниця</h4><p>[Як супроводжує учениць після навчання.]</p></li>
+        </ol>
+        <div class="sub"><h3 data-split>Філософія «ІНША»</h3></div>
+        <p class="quote philo rv">«[Філософія бренду у двох-трьох реченнях: що означає «бути іншою», для кого створений догляд і навчання.]»</p>
+        <div class="cta rv" style="margin-top:48px;display:flex;gap:12px;flex-wrap:wrap">
+          <a class="btn main" href="#brand">INSHA Hair Care <span class="arr">→</span></a>
+          <a class="btn" href="#edu">Навчання з Мариною <span class="arr">→</span></a>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <!-- КОНТАКТИ -->
   <div class="view" data-view="contacts" id="contacts">
     <section class="band vtop">
@@ -775,7 +807,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 <footer>
   <div class="giant" id="giant" aria-hidden="true">ІНША</div>
   <div class="wrap fbar">
-    <span>© <span id="year"></span> ІНША. Усі права захищені.</span>
+    <span>© <span id="year"></span> ІНША. Торговельна марка «ІНША» належить Марині Тимошенко. Усі права захищені.</span>
     <button class="foot-link" id="openAdmin">Кабінет власниці (демо)</button>
     <span>Сайт — <a href="https://zhukhovskyi.vercel.app" target="_blank" rel="noopener">Гліб Жуховський</a></span>
   </div>
