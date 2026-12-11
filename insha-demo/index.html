@@ -139,9 +139,7 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 
 /* statement */
 .stmt{font:500 clamp(26px,3.9vw,60px)/1.15 var(--sans);letter-spacing:-.02em;max-width:22ch}
-.stmt .sw{opacity:.14;transition:opacity .3s}
-.stmt .sw.on{opacity:1}
-.stmt-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:32px}
+.stmt .stmt .stmt-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:32px}
 
 /* showcase */
 #show{height:360vh;border-top:1px solid var(--line)}
@@ -162,7 +160,6 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 .spec dt{font:500 12px/1.5 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--mute)}
 .spec dd{margin:0;font-size:16px}
 .spec dd.big{font-family:var(--disp);font-weight:500;font-size:clamp(20px,2vw,28px);line-height:1.1}
-.swap{animation:swapIn .8s var(--ease) both}
 @keyframes swapIn{from{transform:translateY(100%);opacity:0}}
 .spec .row2{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap}
 .steps{position:absolute;left:max(4vw,20px);right:max(4vw,20px);bottom:24px;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:12px;max-width:1360px;margin:0 auto}
@@ -356,8 +353,14 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 /* розділи */
 /* розділи-сторінки */
 .view{display:none}
-.view.on{display:block;animation:viewIn .7s var(--ease)}
-@keyframes viewIn{from{opacity:0;transform:translateY(16px)}}
+.view.on{display:block}
+main{perspective:1800px;perspective-origin:50% 40vh}
+/* перехід між розділами: старий відпливає вглиб і вбік, новий підпливає з глибини з іншого боку */
+.view.leave{display:block;position:fixed;left:0;right:0;z-index:1;pointer-events:none;transform-origin:50% 40vh;animation:vLeave .9s cubic-bezier(.6,0,.2,1) forwards}
+.view.enter{transform-origin:50% 40vh;animation:vEnter 1.1s cubic-bezier(.2,.7,.1,1) both}
+@keyframes vLeave{to{opacity:0;transform:translate3d(calc(var(--dir) * -16%),0,-520px) rotateY(calc(var(--dir) * 9deg))}}
+@keyframes vEnter{from{opacity:0;transform:translate3d(calc(var(--dir) * 16%),0,-520px) rotateY(calc(var(--dir) * -9deg))}}
+body.moving{overflow-x:hidden}
 .vtop{padding-top:clamp(120px,14vw,190px)}
 #hero{height:200vh}
 .glow{background:radial-gradient(ellipse 36% 40% at 50% 52%,rgba(142,27,46,.4),transparent 70%)!important}
@@ -495,8 +498,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   .stage{position:relative;height:auto;min-height:var(--vh)}
   #folio .stage{min-height:0;padding:96px 0}
   .hz-track{overflow-x:auto;width:auto;scroll-snap-type:x mandatory}.hz-track .frame{scroll-snap-align:start}
-  .stmt .sw{opacity:1}
-
+  .stmt 
 }
 
 /* ---------- v5: душа ---------- */
@@ -510,17 +512,6 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 .sign{margin:clamp(28px,4vw,48px) 0 0;font:400 clamp(48px,5.6vw,82px)/1.1 "Marck Script",cursive;color:var(--wine);clip-path:inset(0 100% 0 0);transition:clip-path 2.2s cubic-bezier(.45,.05,.25,1) .5s}
 .sign.in{clip-path:inset(-10% -5% -10% 0)}
 .sign-cap{margin-top:10px;font-size:14px;color:#7d7067}
-.shades{display:flex;gap:6px;height:clamp(340px,52vh,540px);margin-top:clamp(40px,5vw,72px)}
-.sw{position:relative;flex:1 1 0;min-width:0;border:0;border-radius:4px;padding:0;cursor:pointer;overflow:hidden;color:#fff;background:var(--c);transition:flex-grow .9s var(--ease);-webkit-tap-highlight-color:transparent}
-.sw::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(97deg,rgba(255,255,255,.07) 0 1px,transparent 1px 5px),repeating-linear-gradient(93deg,rgba(0,0,0,.08) 0 1px,transparent 1px 7px)}
-.sw::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 22%,rgba(255,255,255,.2) 38%,transparent 54%);transform:translateY(0);transition:transform 1.4s var(--ease)}
-.sw:hover::after,.sw.on::after{transform:translateY(12%)}
-.sw.on{flex-grow:4.2}
-.sw .n{position:absolute;left:16px;top:16px;font:italic 400 22px var(--serif);opacity:.85;text-shadow:0 1px 12px rgba(0,0,0,.3)}
-.sw .t{position:absolute;left:16px;right:16px;bottom:18px;text-align:left;font:600 clamp(15px,1.5vw,20px)/1.15 var(--disp);text-transform:uppercase;letter-spacing:.02em;text-shadow:0 1px 14px rgba(0,0,0,.35);opacity:0;transform:translateY(12px);transition:opacity .5s,transform .7s var(--ease)}
-.sw.on .t{opacity:1;transform:none;transition-delay:.25s}
-.sw.light{color:#1b1414}.sw.light .n,.sw.light .t{text-shadow:none}
-.sw:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .visit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,48px);padding:0;margin:0}
 .visit li{list-style:none;border-top:1px solid var(--line);padding-top:22px}
 .visit .num{font:italic 400 clamp(40px,4vw,58px)/1 var(--serif);color:var(--wine2)}
@@ -530,9 +521,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 @media (max-width:900px){
   .letter{grid-template-columns:1fr}.portrait{aspect-ratio:4/3.4}
   .visit{grid-template-columns:1fr 1fr}
-  .shades{gap:4px;height:380px}.sw .n{left:10px;font-size:18px}.sw .t{left:12px;right:12px}
-  .sw.on{flex-grow:5}
-}
+    }
 @media (max-width:560px){.visit{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.sign{clip-path:none;transition:none}}
 </style>
@@ -561,7 +550,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
     <!-- сюди — логотип Марини (SVG), зараз тимчасовий шрифтовий знак -->
     <a class="logo" href="#home" aria-label="ІНША — на головну">ІНША</a>
     <nav class="nav" aria-label="Головне меню">
-      <a href="#brand">Hair Care</a><a href="#edu">Education</a><a href="#studio">Studio</a><a href="#founder">Засновниця</a><a href="#contacts">Контакти</a>
+      <a href="#brand">Догляд</a><a href="#edu">Навчання</a><a href="#studio">Студія</a><a href="#founder">Засновниця</a><a href="#contacts">Контакти</a>
     </nav>
     <div class="tools">
       <a class="btn mag" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися</a>
@@ -575,7 +564,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   <div class="prog" aria-hidden="true"><i></i></div>
 </header>
 <nav class="mnav" id="mnav" aria-label="Мобільне меню">
-  <a class="l" href="#brand">Hair Care</a><a class="l" href="#edu">Education</a><a class="l" href="#studio">Studio</a><a class="l" href="#founder">Засновниця</a><a class="l" href="#contacts">Контакти</a>
+  <a class="l" href="#brand">Догляд</a><a class="l" href="#edu">Навчання</a><a class="l" href="#studio">Студія</a><a class="l" href="#founder">Засновниця</a><a class="l" href="#contacts">Контакти</a>
   <a class="btn main" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися в Direct</a>
 </nav>
 
@@ -601,9 +590,9 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
           </svg>
         </div>
         <div class="hmeta">
-          <p class="lab">hair care · education · studio</p>
+          <p class="lab">догляд · навчання · студія</p>
           <div class="cta">
-            <a class="btn main" href="#brand">INSHA Hair Care <span class="arr">→</span></a>
+            <a class="btn main" href="#brand">Каталог догляду <span class="arr">→</span></a>
             <a class="btn" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися</a>
           </div>
         </div>
@@ -620,13 +609,6 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
           <p class="sign-cap rv" style="--d:200ms">Марина Тимошенко · засновниця бренду «ІНША», колористка, викладачка, наставниця</p>
           <a class="btn rv" style="--d:300ms;margin-top:28px;color:#1b1414;border-color:rgba(27,20,20,.25)" href="#founder">Більше про Марину <span class="arr">→</span></a>
         </div>
-      </div>
-    </section>
-    <section class="band">
-      <div class="wrap">
-        <div><p class="lab rv">Колористика</p><h2 class="disp" data-split>Колір — це характер</h2>
-          <p class="lead rv" style="margin-top:28px">Світлий чи глибокий, теплий чи холодний — відтінок підбирають під вас: тон шкіри, колір очей, ваш стиль. Торкніться, щоб роздивитися.</p></div>
-        <div class="shades rv" id="shades" role="group" aria-label="Відтінки"></div>
       </div>
     </section>
     <section class="band">
@@ -1424,7 +1406,23 @@ const views = $$('.view'), navLinks = $$('.nav a,.mnav a.l');
 let curView = null;
 function showView(v, target) {
   if (v !== curView) {
-    if (curView) curView.classList.remove('on');
+    const old = curView;
+    if (old && !reduce) {
+      /* напрям руху — за порядком розділів у меню */
+      const order = ['home', 'brand', 'edu', 'studio', 'founder', 'contacts'];
+      const dir = order.indexOf(v.id) >= order.indexOf(old.id) ? 1 : -1;
+      $$('.view.leave').forEach(x => x.classList.remove('leave'));
+      old.style.top = -scrollY + 'px';
+      old.style.setProperty('--dir', dir); v.style.setProperty('--dir', dir);
+      old.classList.add('leave'); old.classList.remove('on');
+      v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
+      document.body.classList.add('moving');
+      clearTimeout(showView.t);
+      showView.t = setTimeout(() => {
+        $$('.view.leave').forEach(x => { x.classList.remove('leave'); x.style.top = ''; });
+        $$('.view.enter').forEach(x => x.classList.remove('enter')); document.body.classList.remove('moving');
+      }, 1150);
+    } else if (old) old.classList.remove('on');
     v.classList.add('on'); curView = v;
     /* появи заново для цього розділу */
     $$('.rv,.clip,.rvs,.sign', v).forEach(el => el.classList.remove('in'));
@@ -1499,26 +1497,6 @@ else {
 }
 }
 
-/* ---------- палітра відтінків ---------- */
-const SHADES = [
-  ['Перлинний блонд', 'linear-gradient(180deg,#efe4cf,#cbb48c 70%,#a8915f)', 1],
-  ['Карамель', 'linear-gradient(180deg,#d39a5c,#9a6233 70%,#6e4220)'],
-  ['Мідь', 'linear-gradient(180deg,#d26a34,#94401c 70%,#5e2410)'],
-  ['Шоколад', 'linear-gradient(180deg,#6e4430,#3e2418 70%,#22130c)'],
-  ['Графіт', 'linear-gradient(180deg,#55565c,#2a2a2f 70%,#141417)'],
-  ['Бордо', 'linear-gradient(180deg,#a8283f,#6d1222 70%,#3a0812)']
-];
-(() => {
-  const box = document.getElementById('shades'); if (!box) return;
-  box.innerHTML = SHADES.map((s, i) => `<button class="sw${s[2] ? ' light' : ''}${i === 1 ? ' on' : ''}" style="--c:${s[1]}" aria-pressed="${i === 1}" aria-label="${s[0]}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="t">${s[0]}</span></button>`).join('');
-  const sws = [...box.querySelectorAll('.sw')];
-  const pick = el => sws.forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  sws.forEach(b => {
-    b.addEventListener('click', () => pick(b));
-    b.addEventListener('focus', () => pick(b));
-    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pick(b); });
-  });
-})();
 </script>
 </body>
 </html>
