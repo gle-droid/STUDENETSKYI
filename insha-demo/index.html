@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ІНША — студія, бренд і школа колористики</title>
+<meta name="claude:search" content="Демо-версія сайту студії колористики та бренду професійної косметики для волосся. Темна преміальна сторінка з каталогом товарів, кошиком і формою замовлення, послугами студії, портфоліо, відгуками та курсами навчання. Схоже на інтернет-магазин бренду краси з лендингом салону.">
+<meta name="description" content="ІНША — професійна доглядова косметика для волосся, студія та школа колористики Марини Тимошенко в Богуславі. Доставка Новою поштою по всій Україні.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:title" content="ІНША — студія · бренд · школа колористики">
+<meta property="og:description" content="Професійна доглядова косметика для волосся «ІНША», запис у студію та курси колористики.">
+<meta property="og:image" content="[посилання на зображення 1200×630]">
+<meta name="theme-color" content="#0e0c0b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихий, дорогий, впевнений; багато повітря, жодного «салонного» декору
+   IDEA: сторінка поводиться як коробка преміальної косметики: темний картон, кремовий друк, бордова печатка
+   PICTURE: флакони бренду, намальовані градієнтами (замість фото), великий шрифтовий знак «ІНША»
+   COLOUR/TYPE: майже чорний #0e0c0b, крем #efe6d8, бордо #7a1626; Cormorant Garamond + Inter
+   LAYOUT: широкі смуги на всю ширину, контент до 1240px, каталог як головна сцена */
+:root{color-scheme:dark;--bg:#0e0c0b;--bg2:#151110;--card:#1a1514;--ink:#efe6d8;--mute:#a7998a;--line:rgba(239,230,216,.12);--wine:#7a1626;--wine2:#9b2335;--serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);font-weight:300;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+a{color:inherit}
+img,svg{display:block;max-width:100%}
+h1,h2,h3,.price,.facts dd,.contacts dd,.item .nm{font-variant-numeric:lining-nums}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(40px,6vw,76px);letter-spacing:-.01em}
+h3{font-size:clamp(24px,2.4vw,30px)}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,20px)}
+.band{padding:clamp(80px,11vw,160px) 0}
+.lead{font-size:clamp(17px,1.4vw,19px);color:var(--mute);max-width:56ch}
+.kick{font-family:var(--serif);font-style:italic;font-size:22px;color:var(--wine2);margin-bottom:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 28px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--sans);text-decoration:none;cursor:pointer;transition:background .3s,border-color .3s,transform .2s;-webkit-tap-highlight-color:transparent}
+.btn:hover{border-color:rgba(239,230,216,.4)}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--wine);border-color:var(--wine)}
+.btn.main:hover{background:var(--wine2);border-color:var(--wine2)}
+.btn.cream{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.block{width:100%}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:40;background:rgba(14,12,11,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
+.hdr.scrolled{border-color:var(--line)}
+.hdr .wrap{display:flex;align-items:center;justify-content:space-between;height:68px;gap:16px}
+.logo{font-family:var(--serif);font-size:28px;font-weight:600;letter-spacing:.06em;text-decoration:none}
+.nav{display:flex;gap:34px}
+.nav a{text-decoration:none;font-size:15px;color:var(--mute);transition:color .2s;padding:10px 0}
+.nav a:hover{color:var(--ink)}
+.tools{display:flex;align-items:center;gap:6px}
+.icon-btn{position:relative;width:46px;height:46px;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:50%}
+.icon-btn:hover{background:rgba(239,230,216,.06)}
+.count{position:absolute;top:4px;right:2px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--wine2);color:#fff;font:500 11px/19px var(--sans);text-align:center;transform:scale(0);transition:transform .3s var(--ease)}
+.count.on{transform:scale(1)}
+.count.bump{animation:bump .4s var(--ease)}
+@keyframes bump{50%{transform:scale(1.35)}}
+.burger{display:none;flex-direction:column;align-items:center;justify-content:center}
+.burger span{display:block;width:22px;height:1.5px;background:currentColor;margin:5px 0;transition:transform .3s,opacity .3s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
+.mnav{position:fixed;inset:68px 0 0;z-index:39;background:var(--bg);padding:32px max(5vw,20px);display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.mnav.open{opacity:1;visibility:visible}
+.mnav a{font-family:var(--serif);font-size:44px;text-decoration:none;padding:10px 0;border-bottom:1px solid var(--line)}
+.mnav .btn{margin-top:32px}
+
+/* hero */
+.hero{position:relative;min-height:calc(100svh - 68px);display:grid;align-content:center;padding:48px 0 64px;overflow:hidden;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:-20% -10% auto;height:120%;background:radial-gradient(ellipse 50% 45% at 50% 55%,rgba(122,22,38,.45),transparent 70%);z-index:-1}
+.hero .wrap{display:grid;justify-items:center;text-align:center}
+.mark{font-family:var(--serif);font-weight:500;font-size:clamp(92px,21vw,300px);line-height:.85;letter-spacing:.02em;margin:0}
+.tag{margin-top:22px;font-size:clamp(15px,1.5vw,18px);color:var(--mute);letter-spacing:.04em}
+.bottles{width:min(520px,86vw);margin:clamp(28px,5vw,48px) auto 0}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:clamp(28px,4vw,44px)}
+.scroll-hint{position:absolute;left:50%;bottom:22px;width:1px;height:44px;background:linear-gradient(var(--ink),transparent);opacity:.35}
+
+/* section heads */
+.head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:end;margin-bottom:clamp(40px,6vw,72px)}
+
+/* brand */
+#brand{background:var(--bg2);border-block:1px solid var(--line)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px}
+.chip{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font:400 15px var(--sans);cursor:pointer;transition:all .25s}
+.chip:hover{color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.prod{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;transition:border-color .3s,opacity .35s,transform .35s var(--ease)}
+.prod:hover{border-color:rgba(239,230,216,.28)}
+.prod.hide{display:none}
+.ph{position:relative;aspect-ratio:4/5;display:grid;place-items:center;overflow:hidden}
+.ph svg{height:72%;width:auto;max-width:62%;transition:transform .6s var(--ease)}
+.prod:hover .ph svg{transform:translateY(-6px) scale(1.03)}
+.ph-l{position:absolute;left:14px;bottom:12px;font-size:12px;color:rgba(239,230,216,.45);letter-spacing:.06em}
+.prod .body{display:flex;flex-direction:column;gap:8px;padding:22px 22px 24px;flex:1}
+.prod .cat{font-size:13px;color:var(--mute)}
+.prod h3{font-size:26px}
+.prod .desc{color:var(--mute);font-size:15px}
+.prod .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.vol{font-size:14px;color:var(--mute);white-space:nowrap}
+.price{font-family:var(--serif);font-size:26px;white-space:nowrap}
+.prod .btn{margin-top:14px}
+.ship{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:clamp(48px,6vw,80px);padding-top:32px;border-top:1px solid var(--line)}
+.ship b{display:block;font-family:var(--serif);font-weight:500;font-size:22px;margin-bottom:4px}
+.ship p{color:var(--mute);font-size:15px}
+
+/* drawer */
+.veil{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.veil.open{opacity:1;visibility:visible}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:51;width:min(460px,100%);background:var(--bg2);border-left:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .45s var(--ease)}
+.drawer.open{transform:none}
+.d-head{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 16px 24px;border-bottom:1px solid var(--line)}
+.d-head h3{font-size:30px}
+.d-body{flex:1;overflow-y:auto;padding:8px 24px 24px;overscroll-behavior:contain}
+.d-foot{padding:20px 24px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+.total .price{font-size:30px}
+.item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.item .thumb{width:64px;height:80px;border-radius:3px;display:grid;place-items:center}
+.item .thumb svg{width:50%}
+.item .nm{font-family:var(--serif);font-size:20px;line-height:1.15}
+.item .sub{font-size:13px;color:var(--mute)}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;margin-top:8px;width:max-content}
+.qty button{width:40px;height:40px;border:0;background:none;color:var(--ink);font-size:18px;cursor:pointer;border-radius:50%}
+.qty span{min-width:24px;text-align:center;font-size:15px}
+.item .rm{border:0;background:none;color:var(--mute);font:13px var(--sans);text-decoration:underline;cursor:pointer;padding:10px 0;align-self:end}
+.empty{text-align:center;padding:64px 0;color:var(--mute)}
+.empty p{font-family:var(--serif);font-size:26px;color:var(--ink);margin-bottom:8px}
+.back{border:0;background:none;color:var(--mute);font:14px var(--sans);cursor:pointer;padding:12px 0;text-decoration:underline}
+
+/* forms */
+.form{display:grid;gap:18px}
+.f label,.f legend{display:block;font-size:14px;color:var(--mute);margin-bottom:8px;padding:0}
+.f input,.f select{width:100%;min-height:52px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:rgba(239,230,216,.03);color:var(--ink);font:400 16px var(--sans);transition:border-color .2s}
+.f select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 22px) 23px,calc(100% - 16px) 23px;background-size:6px 6px;background-repeat:no-repeat}
+.f select option{background:var(--bg2)}
+.f input:focus,.f select:focus{outline:none;border-color:var(--ink)}
+.f [aria-invalid=true]{border-color:#d0475b}
+.err{display:block;min-height:0;font-size:13px;color:#e8798a;margin-top:6px}
+.err:empty{display:none}
+fieldset.f{border:0;margin:0;padding:0}
+.radios{display:grid;gap:8px}
+.radio{display:flex!important;align-items:center;gap:12px;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:4px;cursor:pointer;color:var(--ink)!important;margin:0!important;font-size:15px!important}
+.radio input{width:18px;height:18px;min-height:0;accent-color:var(--wine2);margin:0}
+.radio:has(input:checked){border-color:var(--ink)}
+.done{text-align:center;padding:56px 8px}
+.done .seal{width:72px;height:72px;margin:0 auto 22px;border-radius:50%;background:var(--wine);display:grid;place-items:center;font-family:var(--serif);font-size:30px}
+.done h3{font-size:34px;margin-bottom:10px}
+.done p{color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+
+/* studio */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:center}
+.frame{position:relative;aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:linear-gradient(160deg,#2a1a1a,#120e0d 60%),#1a1514;border:1px solid var(--line)}
+.frame::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 25%,rgba(155,35,53,.35),transparent 55%)}
+.frame .ph-l{z-index:1}
+.services{margin-top:clamp(64px,8vw,112px)}
+.svc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--line)}
+.svc:first-child{border-top:1px solid var(--line)}
+.svc h3{font-size:clamp(22px,2.4vw,30px)}
+.svc .price{font-size:clamp(20px,2vw,26px)}
+.svc p{grid-column:1/-1;color:var(--mute);font-size:15px}
+.sub-h{font-family:var(--serif);font-size:clamp(30px,3.6vw,44px);margin:clamp(64px,8vw,112px) 0 32px}
+.team{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.member .frame{aspect-ratio:3/4}
+.member h3{font-size:24px;margin-top:16px}
+.member p{color:var(--mute);font-size:15px}
+.folio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.2vw,14px)}
+.folio .frame{aspect-ratio:1}
+.folio .frame:nth-child(2n)::after{background:radial-gradient(circle at 30% 70%,rgba(155,35,53,.28),transparent 60%)}
+.reviews{position:relative}
+.track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.track::-webkit-scrollbar{display:none}
+.rev{flex:0 0 100%;scroll-snap-align:start;padding:clamp(28px,5vw,64px);border:1px solid var(--line);border-radius:4px;background:var(--bg2)}
+.rev q{display:block;font-family:var(--serif);font-size:clamp(24px,3.2vw,40px);line-height:1.25;quotes:"«" "»"}
+.rev .who{margin-top:24px;color:var(--mute);font-size:15px}
+.ctrl{display:flex;align-items:center;justify-content:space-between;margin-top:20px;gap:16px}
+.dots{display:flex;gap:4px}
+.dots button{width:30px;height:44px;border:0;background:none;cursor:pointer;padding:0}
+.dots button::after{content:"";display:block;height:2px;background:var(--line);transition:background .3s}
+.dots button[aria-current=true]::after{background:var(--ink)}
+.arrows{display:flex;gap:8px}
+.arrows .btn{width:52px;padding:0}
+.book{margin-top:clamp(64px,8vw,112px);padding:clamp(40px,6vw,80px);border-radius:4px;background:var(--wine);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
+.book h3{font-size:clamp(32px,4vw,52px);max-width:16ch}
+
+/* edu */
+#edu{background:var(--bg2);border-block:1px solid var(--line)}
+.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px);margin-top:clamp(64px,8vw,112px)}
+.course{padding:clamp(28px,4vw,48px);border:1px solid var(--line);border-radius:4px;background:var(--card);display:flex;flex-direction:column}
+.course h3{font-size:clamp(30px,3.4vw,42px)}
+.course .lead{margin-top:12px;font-size:16px}
+.course ol{list-style:none;padding:0;margin:28px 0;counter-reset:m}
+.course li{counter-increment:m;display:grid;grid-template-columns:36px minmax(0,1fr);padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.course li::before{content:counter(m);font-family:var(--serif);font-size:20px;color:var(--wine2);line-height:1.2;font-variant-numeric:lining-nums}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:auto;padding-top:8px}
+.facts dt{font-size:13px;color:var(--mute)}
+.facts dd{margin:2px 0 0;font-family:var(--serif);font-size:21px;white-space:nowrap}
+.course .btn{margin-top:28px}
+.works{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.2vw,14px)}
+.works .frame{aspect-ratio:3/4}
+.apply{margin-top:clamp(64px,8vw,112px)}
+.apply .form{max-width:520px}
+
+/* contacts */
+.contacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:48px}
+.contacts div{padding-top:20px;border-top:1px solid var(--line)}
+.contacts dt{font-size:14px;color:var(--mute);margin-bottom:6px}
+.contacts dd{margin:0;font-family:var(--serif);font-size:clamp(22px,2.4vw,28px);overflow-wrap:anywhere}
+.contacts a{text-decoration:none;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:32px 0 calc(32px + env(safe-area-inset-bottom));font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+footer a{color:var(--ink)}
+.demo{position:fixed;left:16px;bottom:16px;z-index:30;padding:8px 14px;border-radius:999px;background:rgba(122,22,38,.92);font-size:12px;color:#fff;pointer-events:none}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,calc(100% + 40px));visibility:hidden;padding:14px 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:400;white-space:nowrap;transition:transform .4s var(--ease);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:980px){
+  .nav{display:none}.burger{display:flex}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .head,.split{grid-template-columns:minmax(0,1fr)}
+  .courses{grid-template-columns:minmax(0,1fr)}
+  .works{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:600px){
+  .grid,.team,.ship,.contacts{grid-template-columns:minmax(0,1fr)}
+  .folio{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cta{flex-direction:column;width:100%}.cta .btn{width:100%}
+  .book .btn{width:100%}
+  .member .frame{aspect-ratio:4/3}
+  .ph{aspect-ratio:5/4}.ph svg{height:78%}
+  .demo{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Флакони: один раз описані, далі використовуються через <use> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gGlass" x1="0" x2="1"><stop offset="0" stop-color="#3a0f18"/><stop offset=".45" stop-color="#8c1d2e"/><stop offset=".62" stop-color="#b0384a"/><stop offset="1" stop-color="#2a0a10"/></linearGradient>
+    <linearGradient id="gCream" x1="0" x2="1"><stop offset="0" stop-color="#b9ab98"/><stop offset=".5" stop-color="#f3ebdf"/><stop offset="1" stop-color="#8f8271"/></linearGradient>
+    <linearGradient id="gCap" x1="0" x2="1"><stop offset="0" stop-color="#0d0b0a"/><stop offset=".5" stop-color="#3b3430"/><stop offset="1" stop-color="#0d0b0a"/></linearGradient>
+    <symbol id="s-bottle" viewBox="0 0 100 220"><rect x="38" y="0" width="24" height="10" rx="2" fill="url(#gCap)"/><rect x="47" y="10" width="6" height="16" fill="url(#gCap)"/><rect x="33" y="26" width="34" height="22" rx="3" fill="url(#gCap)"/><path d="M14 64q0-16 16-16h40q16 0 16 16v146q0 10-10 10H24q-10 0-10-10z" fill="url(#gGlass)"/><rect x="26" y="110" width="48" height="1" fill="#efe6d8" opacity=".5"/><text x="50" y="136" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-size="17" letter-spacing="2" fill="#efe6d8">ІНША</text><rect x="20" y="58" width="5" height="150" rx="2.5" fill="#fff" opacity=".12"/></symbol>
+    <symbol id="s-jar" viewBox="0 0 140 120"><rect x="16" y="0" width="108" height="34" rx="5" fill="url(#gCap)"/><path d="M8 40q0-6 6-6h112q6 0 6 6v70q0 10-10 10H18q-10 0-10-10z" fill="url(#gCream)"/><text x="70" y="86" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-size="20" letter-spacing="3" fill="#2a1414">ІНША</text><rect x="16" y="44" width="5" height="68" rx="2.5" fill="#fff" opacity=".35"/></symbol>
+    <symbol id="s-tube" viewBox="0 0 80 220"><path d="M10 6h60l-4 150q0 14-12 14H26q-12 0-12-14z" fill="url(#gCream)"/><rect x="22" y="170" width="36" height="46" rx="4" fill="url(#gCap)"/><text x="40" y="92" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-size="15" letter-spacing="2" fill="#2a1414" transform="rotate(-90 40 92)">ІНША</text><rect x="16" y="12" width="4" height="140" rx="2" fill="#fff" opacity=".35"/></symbol>
+  </defs>
+</svg>
+
+<header class="hdr" id="hdr">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="ІНША — на початок">ІНША</a>
+    <nav class="nav" aria-label="Головне меню">
+      <a href="#brand">Бренд</a><a href="#studio">Студія</a><a href="#edu">Навчання</a><a href="#contacts">Контакти</a>
+    </nav>
+    <div class="tools">
+      <button class="icon-btn" id="cartBtn" aria-label="Відкрити кошик" aria-controls="drawer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+        <span class="count" id="count">0</span>
+      </button>
+      <button class="icon-btn burger" id="burger" aria-label="Меню" aria-expanded="false" aria-controls="mnav"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<nav class="mnav" id="mnav" aria-label="Мобільне меню">
+  <a href="#brand">Бренд</a><a href="#studio">Студія</a><a href="#edu">Навчання</a><a href="#contacts">Контакти</a>
+  <a class="btn main" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener" style="font-family:var(--sans);font-size:15px;border:0">Записатися</a>
+</nav>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="mark rv">ІНША</h1>
+      <p class="tag rv">студія · бренд · школа колористики</p>
+      <svg class="bottles rv" viewBox="0 0 520 240" role="img" aria-label="Флакони косметики ІНША">
+        <ellipse cx="260" cy="232" rx="230" ry="8" fill="#000" opacity=".5"/>
+        <use href="#s-tube" x="96" y="40" width="64" height="190"/>
+        <use href="#s-bottle" x="196" y="0" width="128" height="232"/>
+        <use href="#s-jar" x="346" y="120" width="120" height="110"/>
+      </svg>
+      <div class="cta rv">
+        <a class="btn main" href="#brand">Каталог косметики</a>
+        <a class="btn" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися</a>
+      </div>
+    </div>
+    <span class="scroll-hint" aria-hidden="true"></span>
+  </section>
+
+  <section class="band" id="brand" aria-labelledby="brandH">
+    <div class="wrap">
+      <div class="head">
+        <div class="rv"><p class="kick">Бренд «ІНША»</p><h2 id="brandH">Професійний догляд, який працює вдома</h2></div>
+        <p class="lead rv">[Коротко про бренд: філософія, для кого створена косметика, чим відрізняється. 2–3 речення від Марини.]</p>
+      </div>
+      <div class="filters rv" id="filters" role="group" aria-label="Фільтр за категоріями"></div>
+      <div class="grid" id="catalog"></div>
+      <div class="ship rv">
+        <div><b>Нова пошта</b><p>Доставка по всій Україні, [строк] днів.</p></div>
+        <div><b>Оплата</b><p>Накладений платіж або за реквізитами.</p></div>
+        <div><b>Консультація</b><p>Допоможемо підібрати догляд під ваше волосся.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="studio" aria-labelledby="studioH">
+    <div class="wrap">
+      <div class="split">
+        <div class="rv">
+          <p class="kick">Студія</p>
+          <h2 id="studioH">Колір, який звучить саме як ви</h2>
+          <p class="lead" style="margin-top:24px">[Коротко про студію: підхід до роботи з кольором, атмосфера, що отримує клієнтка. 2–3 речення.]</p>
+        </div>
+        <div class="frame rv"><span class="ph-l">фото студії</span></div>
+      </div>
+
+      <div class="services" id="services"></div>
+
+      <h3 class="sub-h rv">Команда</h3>
+      <div class="team" id="team"></div>
+
+      <h3 class="sub-h rv">Портфоліо</h3>
+      <div class="folio" id="folio"></div>
+
+      <h3 class="sub-h rv">Відгуки</h3>
+      <div class="reviews rv" role="region" aria-roledescription="слайдер" aria-label="Відгуки клієнток">
+        <div class="track" id="track" tabindex="0"></div>
+        <div class="ctrl">
+          <div class="dots" id="dots"></div>
+          <div class="arrows">
+            <button class="btn" id="prev" aria-label="Попередній відгук">←</button>
+            <button class="btn" id="next" aria-label="Наступний відгук">→</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="book rv">
+        <h3>Запишіться у студію в Instagram Direct</h3>
+        <a class="btn cream" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Написати в Direct</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="edu" aria-labelledby="eduH">
+    <div class="wrap">
+      <div class="split">
+        <div class="frame rv"><span class="ph-l">фото Марини</span></div>
+        <div class="rv">
+          <p class="kick">Навчання</p>
+          <h2 id="eduH">Марина Тимошенко — наставниця</h2>
+          <p class="lead" style="margin-top:24px">[Про Марину як викладачку: досвід, підхід до навчання, скільки учениць, що вони отримують після курсу.]</p>
+        </div>
+      </div>
+      <div class="courses" id="courses"></div>
+      <h3 class="sub-h rv">Роботи учениць</h3>
+      <div class="works" id="works"></div>
+      <div class="apply split" id="apply">
+        <div class="rv">
+          <h2>Заявка на курс</h2>
+          <p class="lead" style="margin-top:20px">Залиште контакти — Марина зв'яжеться, розповість про найближчий потік і відповість на питання.</p>
+        </div>
+        <div class="rv">
+          <form class="form" id="applyForm" novalidate>
+            <div class="f"><label for="aName">Ім'я</label><input id="aName" name="name" autocomplete="name" required><span class="err" id="aName-e"></span></div>
+            <div class="f"><label for="aPhone">Телефон</label><input id="aPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" required><span class="err" id="aPhone-e"></span></div>
+            <div class="f"><label for="aCourse">Курс</label><select id="aCourse" name="course" required></select><span class="err" id="aCourse-e"></span></div>
+            <button class="btn main block" type="submit">Надіслати заявку</button>
+            <p class="note">Демо: заявка поки нікуди не надсилається.</p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="contacts" aria-labelledby="contH">
+    <div class="wrap">
+      <p class="kick rv">Контакти</p>
+      <h2 id="contH" class="rv">Богуслав, студія «ІНША»</h2>
+      <dl class="contacts" id="contactList"></dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="year"></span> ІНША. Усі права захищені.</span>
+    <span>Сайт — <a href="https://zhukhovskyi.vercel.app" target="_blank" rel="noopener">Гліб Жуховський</a></span>
+  </div>
+</footer>
+
+<div class="demo" aria-hidden="true">Демо-версія · тексти та ціни умовні</div>
+
+<div class="veil" id="veil"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
+  <div class="d-head"><h3 id="dTitle">Кошик</h3><button class="icon-btn" id="closeCart" aria-label="Закрити кошик"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="d-body" id="dBody"></div>
+  <div class="d-foot" id="dFoot"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/* ============================================================
+   ДАНІ САЙТУ. Усе, що Марина змінюватиме сама (товари, ціни,
+   послуги, курси), живе тут. Пізніше цей об'єкт приходитиме з адмінки.
+   Ціни товарів — числа (для підрахунку кошика), решта — текст.
+   ============================================================ */
+const DATA = {
+  currency: 'грн',
+  categories: [
+    { id: 'all', name: 'Усі' },
+    { id: 'shampoo', name: 'Шампуні' },
+    { id: 'mask', name: 'Маски' },
+    { id: 'care', name: 'Догляд' }
+  ],
+  products: [
+    { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#3a1218', name: '[Назва шампуню 1]', desc: '[Короткий опис: для якого волосся, що робить]', volume: '[250] мл', price: 450 },
+    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2a1a14', name: '[Назва шампуню 2]', desc: '[Короткий опис: для якого волосся, що робить]', volume: '[1000] мл', price: 890 },
+    { id: 'p3', cat: 'mask', shape: 'jar', tone: '#2e1b1b', name: '[Назва маски 1]', desc: '[Короткий опис: ефект, як часто використовувати]', volume: '[200] мл', price: 520 },
+    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#3a1420', name: '[Назва маски 2]', desc: '[Короткий опис: ефект, як часто використовувати]', volume: '[500] мл', price: 780 },
+    { id: 'p5', cat: 'care', shape: 'tube', tone: '#241816', name: '[Назва засобу догляду 1]', desc: '[Короткий опис: незмивний догляд, захист кольору]', volume: '[150] мл', price: 410 },
+    { id: 'p6', cat: 'care', shape: 'bottle', tone: '#331317', name: '[Назва засобу догляду 2]', desc: '[Короткий опис: олія / спрей, ефект]', volume: '[100] мл', price: 560 }
+  ],
+  services: [
+    { name: '[Фарбування в один тон]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
+    { name: '[Складне фарбування]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
+    { name: '[Тонування]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
+    { name: '[Стрижка]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
+    { name: '[Доглядова процедура]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' }
+  ],
+  team: [
+    { name: 'Марина Тимошенко', role: 'засновниця, колористка' },
+    { name: '[Ім’я майстрині]', role: '[спеціалізація]' },
+    { name: '[Ім’я майстрині]', role: '[спеціалізація]' }
+  ],
+  portfolio: 6,
+  reviews: [
+    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' },
+    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' },
+    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' }
+  ],
+  courses: [
+    { id: 'zero', title: 'Колористика з нуля', lead: '[Для кого курс і з чим учениця вийде після навчання.]',
+      program: ['[Модуль 1: теорія кольору]', '[Модуль 2: тема]', '[Модуль 3: тема]', '[Модуль 4: практика на моделях]'],
+      duration: '[N] днів', format: '[офлайн]', price: '[ціна] грн' },
+    { id: 'pro', title: 'Підвищення кваліфікації', lead: '[Для практикуючих майстрів: які техніки, які задачі закриває курс.]',
+      program: ['[Модуль 1: тема]', '[Модуль 2: тема]', '[Модуль 3: тема]', '[Модуль 4: розбір робіт]'],
+      duration: '[N] днів', format: '[офлайн]', price: '[ціна] грн' }
+  ],
+  studentWorks: 4,
+  contacts: {
+    address: '[Вулиця, будинок], м. Богуслав',
+    phone: '[+380 XX XXX XX XX]',
+    instagram: 'maryna__tymoshenko'
+  }
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '[' + n.toLocaleString('uk-UA') + '] ' + DATA.currency;
+const byId = id => DATA.products.find(p => p.id === id);
+const shapeSize = { bottle: 'viewBox="0 0 100 220"', jar: 'viewBox="0 0 140 120"', tube: 'viewBox="0 0 80 220"' };
+const pack = p => `<svg ${shapeSize[p.shape]} aria-hidden="true"><use href="#s-${p.shape}"/></svg>`;
+const phBg = tone => `background:radial-gradient(circle at 50% 40%,${tone},#100d0c 75%)`;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- каталог ---------- */
+let filter = 'all';
+$('#filters').innerHTML = DATA.categories.map(c =>
+  `<button class="chip" data-f="${esc(c.id)}" aria-pressed="${c.id === filter}">${esc(c.name)}</button>`).join('');
+$('#catalog').innerHTML = DATA.products.map(p => `
+  <article class="prod rv" data-cat="${esc(p.cat)}">
+    <div class="ph" style="${phBg(p.tone)}">${pack(p)}<span class="ph-l">фото</span></div>
+    <div class="body">
+      <span class="cat">${esc(DATA.categories.find(c => c.id === p.cat).name)}</span>
+      <h3>${esc(p.name)}</h3>
+      <p class="desc">${esc(p.desc)}</p>
+      <div class="row"><span class="vol">${esc(p.volume)}</span><span class="price">${money(p.price)}</span></div>
+      <button class="btn main block" data-add="${esc(p.id)}">В кошик</button>
+    </div>
+  </article>`).join('');
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b));
+  document.querySelectorAll('.prod').forEach(el => el.classList.toggle('hide', filter !== 'all' && el.dataset.cat !== filter));
+});
+
+/* ---------- студія ---------- */
+$('#services').innerHTML = DATA.services.map(s => `
+  <div class="svc rv"><h3>${esc(s.name)}</h3><span class="price">${esc(s.price)}</span><p>${esc(s.note)}</p></div>`).join('');
+$('#team').innerHTML = DATA.team.map(m => `
+  <div class="member rv"><div class="frame"><span class="ph-l">фото</span></div><h3>${esc(m.name)}</h3><p>${esc(m.role)}</p></div>`).join('');
+$('#folio').innerHTML = Array.from({ length: DATA.portfolio }, (_, i) =>
+  `<div class="frame rv"><span class="ph-l">робота ${i + 1}</span></div>`).join('');
+
+/* відгуки: нативний скролер зі snap */
+const track = $('#track');
+track.innerHTML = DATA.reviews.map((r, i) => `
+  <figure class="rev" style="margin:0" aria-label="Відгук ${i + 1} з ${DATA.reviews.length}">
+    <q>${esc(r.text)}</q><figcaption class="who">${esc(r.name)} · ${esc(r.service)}</figcaption></figure>`).join('');
+$('#dots').innerHTML = DATA.reviews.map((_, i) => `<button aria-label="Відгук ${i + 1}" data-i="${i}"></button>`).join('');
+let cur = 0;
+const goTo = i => {
+  cur = (i + DATA.reviews.length) % DATA.reviews.length;
+  track.scrollTo({ left: track.children[cur].offsetLeft - track.offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+};
+const markDot = () => {
+  cur = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+  document.querySelectorAll('#dots button').forEach((d, i) => d.setAttribute('aria-current', i === cur));
+};
+track.addEventListener('scroll', () => requestAnimationFrame(markDot), { passive: true });
+$('#prev').addEventListener('click', () => goTo(cur - 1));
+$('#next').addEventListener('click', () => goTo(cur + 1));
+$('#dots').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) goTo(+b.dataset.i); });
+track.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { e.preventDefault(); goTo(cur + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(cur - 1); }
+});
+markDot();
+
+/* ---------- навчання ---------- */
+$('#courses').innerHTML = DATA.courses.map(c => `
+  <article class="course rv">
+    <h3>${esc(c.title)}</h3>
+    <p class="lead">${esc(c.lead)}</p>
+    <ol>${c.program.map(m => `<li>${esc(m)}</li>`).join('')}</ol>
+    <dl class="facts">
+      <div><dt>Тривалість</dt><dd>${esc(c.duration)}</dd></div>
+      <div><dt>Формат</dt><dd>${esc(c.format)}</dd></div>
+      <div><dt>Вартість</dt><dd>${esc(c.price)}</dd></div>
+    </dl>
+    <a class="btn main block" href="#apply" data-course="${esc(c.id)}">Залишити заявку</a>
+  </article>`).join('');
+$('#works').innerHTML = Array.from({ length: DATA.studentWorks }, (_, i) =>
+  `<div class="frame rv"><span class="ph-l">робота учениці ${i + 1}</span></div>`).join('');
+$('#aCourse').innerHTML = '<option value="">Оберіть курс</option>' +
+  DATA.courses.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
+$('#courses').addEventListener('click', e => {
+  const a = e.target.closest('[data-course]'); if (a) $('#aCourse').value = a.dataset.course;
+});
+
+/* ---------- контакти ---------- */
+const C = DATA.contacts;
+$('#contactList').innerHTML = `
+  <div class="rv"><dt>Адреса</dt><dd>${esc(C.address)}</dd></div>
+  <div class="rv"><dt>Instagram</dt><dd><a href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener">@${esc(C.instagram)}</a></dd></div>
+  <div class="rv"><dt>Телефон</dt><dd>${esc(C.phone)}</dd></div>`;
+$('#year').textContent = new Date().getFullYear();
+
+/* ---------- кошик ---------- */
+const KEY = 'insha-cart-v1';
+let cart = {};
+try { cart = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { cart = {}; }
+for (const id in cart) if (!byId(id)) delete cart[id];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) {} };
+const qtyTotal = () => Object.values(cart).reduce((a, b) => a + b, 0);
+const sum = () => Object.entries(cart).reduce((a, [id, q]) => a + byId(id).price * q, 0);
+let view = 'cart';
+
+const toast = $('#toast'); let tt;
+const say = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 2200); };
+
+function badge(bump) {
+  const n = qtyTotal(), el = $('#count');
+  el.textContent = n; el.classList.toggle('on', n > 0);
+  $('#cartBtn').setAttribute('aria-label', `Відкрити кошик, товарів: ${n}`);
+  if (bump && !reduce) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+
+function renderDrawer() {
+  const body = $('#dBody'), foot = $('#dFoot'), ids = Object.keys(cart);
+  if (view === 'done') {
+    $('#dTitle').textContent = 'Замовлення';
+    body.innerHTML = `<div class="done"><div class="seal">І</div><h3>Дякуємо!</h3><p>Ми зв'яжемося з вами найближчим часом, щоб підтвердити замовлення.</p></div>`;
+    foot.innerHTML = `<button class="btn block" data-act="close">Повернутися до сайту</button>`;
+    return;
+  }
+  if (!ids.length) { view = 'cart'; }
+  if (view === 'cart') {
+    $('#dTitle').textContent = 'Кошик';
+    if (!ids.length) {
+      body.innerHTML = `<div class="empty"><p>Кошик порожній</p>Оберіть догляд у каталозі бренду.</div>`;
+      foot.innerHTML = `<button class="btn main block" data-act="shop">До каталогу</button>`;
+      return;
+    }
+    body.innerHTML = ids.map(id => { const p = byId(id); return `
+      <div class="item">
+        <div class="thumb" style="${phBg(p.tone)}">${pack(p)}</div>
+        <div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(p.volume)} · ${money(p.price)}</div>
+          <div class="qty"><button data-dec="${esc(id)}" aria-label="Менше">−</button><span aria-live="polite">${cart[id]}</span><button data-inc="${esc(id)}" aria-label="Більше">+</button></div></div>
+        <button class="rm" data-rm="${esc(id)}">Видалити</button>
+      </div>`; }).join('');
+    foot.innerHTML = `<div class="total"><span>Разом</span><span class="price" id="sum">${money(sum())}</span></div>
+      <button class="btn main block" data-act="checkout">Оформити замовлення</button>`;
+    return;
+  }
+  // view === 'order'
+  $('#dTitle').textContent = 'Оформлення';
+  body.innerHTML = `
+    <button class="back" data-act="cart">← Назад до кошика</button>
+    <form class="form" id="orderForm" novalidate>
+      <div class="f"><label for="oName">Ім'я та прізвище</label><input id="oName" name="name" autocomplete="name" required><span class="err" id="oName-e"></span></div>
+      <div class="f"><label for="oPhone">Телефон</label><input id="oPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" required><span class="err" id="oPhone-e"></span></div>
+      <div class="f"><label for="oCity">Місто</label><input id="oCity" name="city" autocomplete="address-level2" required><span class="err" id="oCity-e"></span></div>
+      <div class="f"><label for="oNp">Відділення Нової пошти</label><input id="oNp" name="np" inputmode="numeric" placeholder="Наприклад, 1" required><span class="err" id="oNp-e"></span></div>
+      <fieldset class="f"><legend>Оплата</legend><div class="radios">
+        <label class="radio"><input type="radio" name="pay" value="cod" checked> Накладений платіж</label>
+        <label class="radio"><input type="radio" name="pay" value="iban"> За реквізитами</label>
+      </div></fieldset>
+    </form>`;
+  foot.innerHTML = `<div class="total"><span>До сплати</span><span class="price">${money(sum())}</span></div>
+    <button class="btn main block" type="submit" form="orderForm">Підтвердити замовлення</button>
+    <p class="note" style="margin-top:10px;text-align:center">Демо: замовлення поки нікуди не надсилається.</p>`;
+  $('#orderForm').addEventListener('submit', submitOrder);
+}
+
+let lastFocus = null;
+function openCart() {
+  lastFocus = document.activeElement;
+  if (view === 'done') view = 'cart';
+  toast.classList.remove('on');
+  renderDrawer();
+  $('#drawer').classList.add('open'); $('#veil').classList.add('open');
+  $('#drawer').setAttribute('aria-hidden', 'false'); document.body.classList.add('lock');
+  setTimeout(() => $('#closeCart').focus(), 50);
+}
+function closeCart() {
+  $('#drawer').classList.remove('open'); $('#veil').classList.remove('open');
+  $('#drawer').setAttribute('aria-hidden', 'true'); document.body.classList.remove('lock');
+  if (view === 'done') view = 'cart';
+  if (lastFocus) lastFocus.focus();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-add],[data-inc],[data-dec],[data-rm],[data-act]'); if (!t) return;
+  if (t.dataset.add) { const id = t.dataset.add; cart[id] = (cart[id] || 0) + 1; save(); badge(true); say(`Додано: ${byId(id).name}`); return; }
+  if (t.dataset.inc) { cart[t.dataset.inc]++; }
+  if (t.dataset.dec) { const id = t.dataset.dec; if (--cart[id] < 1) delete cart[id]; }
+  if (t.dataset.rm) { delete cart[t.dataset.rm]; }
+  const a = t.dataset.act;
+  if (a === 'checkout') view = 'order';
+  if (a === 'cart') view = 'cart';
+  if (a === 'close') { closeCart(); return; }
+  if (a === 'shop') { closeCart(); $('#brand').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); return; }
+  save(); badge(); renderDrawer();
+});
+$('#cartBtn').addEventListener('click', openCart);
+$('#closeCart').addEventListener('click', closeCart);
+$('#veil').addEventListener('click', closeCart);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('#drawer').classList.contains('open')) closeCart();
+  if ($('#mnav').classList.contains('open')) toggleMenu(false);
+});
+
+/* ---------- валідація ---------- */
+const phoneOk = v => /^(\+?38)?0\d{9}$/.test(v.replace(/[\s()-]/g, ''));
+const RULES = {
+  name: v => v.trim().length >= 2 || 'Вкажіть ім’я',
+  phone: v => phoneOk(v) || 'Вкажіть номер у форматі +380 XX XXX XX XX',
+  city: v => v.trim().length >= 2 || 'Вкажіть місто',
+  np: v => /^\d{1,5}$/.test(v.trim()) || 'Вкажіть номер відділення (лише цифри)',
+  course: v => !!v || 'Оберіть курс'
+};
+function validate(form) {
+  let first = null;
+  form.querySelectorAll('[required]').forEach(el => {
+    const r = RULES[el.name](el.value), err = $('#' + el.id + '-e');
+    const bad = r !== true;
+    el.setAttribute('aria-invalid', bad);
+    el.setAttribute('aria-describedby', el.id + '-e');
+    err.textContent = bad ? r : '';
+    if (bad && !first) first = el;
+  });
+  if (first) first.focus();
+  return !first;
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.getAttribute('aria-invalid') === 'true' && RULES[el.name] && RULES[el.name](el.value) === true) {
+    el.setAttribute('aria-invalid', 'false'); $('#' + el.id + '-e').textContent = '';
+  }
+});
+const data = form => Object.fromEntries(new FormData(form));
+
+function submitOrder(e) {
+  e.preventDefault();
+  if (!validate(e.target)) return;
+  const order = {
+    customer: data(e.target),
+    items: Object.entries(cart).map(([id, qty]) => ({ id, name: byId(id).name, qty, price: byId(id).price })),
+    total: sum(),
+    createdAt: new Date().toString()
+  };
+  console.log('Нове замовлення (демо):', order);
+  /* TODO: ПІДКЛЮЧИТИ ВІДПРАВКУ В TELEGRAM-БОТ.
+     Не кладіть токен бота у фронтенд. Зробіть серверну функцію
+     (напр. Vercel /api/order), яка приймає order і викликає
+     https://api.telegram.org/bot<TOKEN>/sendMessage з chat_id Марини:
+     await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) }); */
+  cart = {}; save(); badge(); view = 'done'; renderDrawer();
+}
+
+$('#applyForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  if (!validate(f)) return;
+  console.log('Нова заявка на курс (демо):', data(f));
+  /* TODO: ПІДКЛЮЧИТИ ВІДПРАВКУ В TELEGRAM-БОТ — так само через серверну функцію (напр. /api/apply). */
+  f.innerHTML = `<div class="done" style="padding:24px 0;text-align:left"><div class="seal" style="margin:0 0 22px">І</div><h3>Дякуємо, ми зв'яжемося з вами</h3><p>Марина напише вам найближчим часом.</p></div>`;
+});
+
+/* ---------- шапка, меню ---------- */
+const hdr = $('#hdr');
+addEventListener('scroll', () => hdr.classList.toggle('scrolled', scrollY > 8), { passive: true });
+const burger = $('#burger'), mnav = $('#mnav');
+function toggleMenu(open) {
+  burger.setAttribute('aria-expanded', open); mnav.classList.toggle('open', open);
+  document.body.classList.toggle('lock', open);
+}
+burger.addEventListener('click', () => toggleMenu(burger.getAttribute('aria-expanded') !== 'true'));
+mnav.addEventListener('click', e => { if (e.target.closest('a')) toggleMenu(false); });
+addEventListener('resize', () => { if (innerWidth > 980 && mnav.classList.contains('open')) toggleMenu(false); });
+
+/* ---------- плавні появи ---------- */
+const items = document.querySelectorAll('.rv');
+if (reduce || !('IntersectionObserver' in window)) items.forEach(el => el.classList.add('in'));
+else {
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+  }), { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+  items.forEach(el => io.observe(el));
+}
+
+badge();
+}
+</script>
+</body>
+</html>
