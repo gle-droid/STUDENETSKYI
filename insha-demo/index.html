@@ -10,7 +10,7 @@
 <meta property="og:locale" content="uk_UA">
 <meta property="og:title" content="ІНША — hair care · education · studio">
 <meta property="og:description" content="INSHA HAIR CARE — догляд за волоссям з доставкою по Україні. INSHA EDUCATION — навчання колористів. INSHA STUDIO — студія колористики.">
-<meta property="og:image" content="[посилання на зображення 1200×630]">
+<!-- og:image: додати посилання на зображення 1200×630, коли будуть фото -->
 <meta name="theme-color" content="#060505">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -154,7 +154,7 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 .sv-b{position:relative;height:calc(min(70vh,640px)*.66);aspect-ratio:1/2;display:grid;place-items:center;transform-style:preserve-3d;transition:transform 1.1s var(--ease)}
 .sv-b svg{width:100%;height:100%;backface-visibility:hidden;filter:drop-shadow(0 30px 40px rgba(0,0,0,.7))}
 .sv-b svg.jar{width:110%;height:auto}
-.spec h3{font-family:var(--disp);font-weight:700;text-transform:uppercase;font-size:clamp(26px,3.4vw,52px);line-height:.98;letter-spacing:-.02em;margin:14px 0 28px;min-height:2em}
+.spec h3{font-family:var(--disp);font-weight:700;text-transform:uppercase;font-size:clamp(24px,2.7vw,42px);line-height:.98;letter-spacing:-.02em;margin:14px 0 28px;min-height:2em}
 .spec dl{margin:0;border-top:1px solid var(--line)}
 .spec .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line);overflow:hidden}
 .spec dt{font:500 12px/1.5 var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--mute)}
@@ -524,6 +524,13 @@ body.moving{overflow-x:hidden}
     }
 @media (max-width:560px){.visit{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.sign{clip-path:none;transition:none}}
+
+/* ---------- v8: рівне світло, без ореолів ---------- */
+.glow,.sv-glow,.floor,.refl,.ring{display:none!important}
+.dept.main .dv{background:none}
+.ph::after{display:none}
+.frame .pi{background:linear-gradient(180deg,#1c1714,#131010)!important}
+.portrait{background:#dcd2c5}
 </style>
 </head>
 <body>
@@ -604,7 +611,7 @@ body.moving{overflow-x:hidden}
         <div class="portrait clip"><span class="ph-l">портрет Марини</span></div>
         <div>
           <p class="lab rv">Від засновниці</p>
-          <p class="quote rv" style="--d:120ms">«[Кілька слів від Марини: з чого почалася «ІНША», що для неї колір і чому вона створила власний догляд. Своїми словами, 2–3 речення.]»</p>
+          <p class="quote rv" style="--d:120ms">«Колір — це не про тренди. Це про те, якою ви бачите себе в дзеркалі. Тому — «ІНША».»</p>
           <p class="sign" aria-label="Підпис: Марина">Марина</p>
           <p class="sign-cap rv" style="--d:200ms">Марина Тимошенко · засновниця бренду «ІНША», колористка, викладачка, наставниця</p>
           <a class="btn rv" style="--d:300ms;margin-top:28px;color:#1b1414;border-color:rgba(27,20,20,.25)" href="#founder">Більше про Марину <span class="arr">→</span></a>
@@ -637,7 +644,7 @@ body.moving{overflow-x:hidden}
     <section class="band vtop">
       <div class="wrap head">
         <div><p class="lab rv">INSHA Hair Care</p><h2 class="disp" data-split>Професійний догляд</h2></div>
-        <p class="lead rv">[Коротко про бренд: філософія, для кого створена косметика, чим відрізняється. 2–3 речення від Марини.]</p>
+        <p class="lead rv">Догляд, створений колористкою, щоб колір із салону жив довше вдома. Прості ритуали, м’які формули, помітний результат.</p>
       </div>
     </section>
     <section id="show" aria-label="Лінійки бренду" tabindex="-1">
@@ -658,7 +665,7 @@ body.moving{overflow-x:hidden}
         <div class="filters rv" id="filters" role="group" aria-label="Фільтр за категоріями"></div>
         <div class="grid" id="catalog"></div>
         <div class="ship">
-          <div class="rv"><b>Нова пошта</b><p>Доставка по всій Україні, [строк] днів.</p></div>
+          <div class="rv"><b>Нова пошта</b><p>Доставка по всій Україні, 1–3 дні.</p></div>
           <div class="rv" style="--d:100ms"><b>Оплата</b><p>Накладений платіж або за реквізитами.</p></div>
           <div class="rv" style="--d:200ms"><b>Консультація</b><p>Допоможемо підібрати догляд під ваше волосся.</p></div>
         </div>
@@ -674,7 +681,7 @@ body.moving{overflow-x:hidden}
           <div>
             <p class="lab rv">INSHA Studio</p>
             <h2 class="disp" data-split>Колір, що звучить як ви</h2>
-            <p class="lead rv" style="margin-top:28px">[Коротко про студію: підхід до роботи з кольором, атмосфера, що отримує клієнтка. 2–3 речення.]</p>
+            <p class="lead rv" style="margin-top:28px">Простір, де колір підбирають під вас, а не під тренд. Спокійно, уважно, з турботою про якість волосся.</p>
             <a class="btn main rv" style="margin-top:32px" href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Записатися в Direct <span class="arr">→</span></a>
           </div>
           <div class="frame clip" data-par><div class="pi"></div><span class="ph-l">фото студії</span></div>
@@ -719,7 +726,7 @@ body.moving{overflow-x:hidden}
             <p class="lab rv">INSHA Education</p>
             <h2 class="disp" id="eduH" data-split>Марина Тимошенко</h2>
             <p class="lab rv" style="margin-top:18px;color:var(--ink)">авторка навчання · наставниця</p>
-            <p class="lead rv" style="margin-top:24px">[Про Марину як викладачку: досвід, підхід до навчання, що учениці отримують після курсу.]</p>
+            <p class="lead rv" style="margin-top:24px">Авторське навчання від практикуючої колористки: теорія, техніки й практика на моделях, а після курсу — підтримка.</p>
           </div>
         </div>
         <div class="courses" id="courses"></div>
@@ -753,18 +760,18 @@ body.moving{overflow-x:hidden}
           <div>
             <p class="lab rv">Засновниця бренду «ІНША»</p>
             <h2 class="disp" id="fndH" data-split>Марина Тимошенко</h2>
-            <p class="lead rv" style="margin-top:28px">[Історія Марини її словами: шлях у колористиці, як з’явилися студія, навчання і власна лінійка догляду. 3–4 речення.]</p>
+            <p class="lead rv" style="margin-top:28px">Колористка, яка виросла з власної студії до бренду: тут поруч студія, навчання і лінійка догляду — одна філософія в трьох напрямках.</p>
           </div>
         </div>
         <div class="sub"><h3 data-split>Чотири ролі — одна справа</h3></div>
         <ol class="visit">
-          <li class="rv"><span class="num">01</span><h4>Засновниця</h4><p>[Чому з’явився бренд «ІНША» і куди він рухається.]</p></li>
-          <li class="rv" style="--d:100ms"><span class="num">02</span><h4>Колористка</h4><p>[Досвід і підхід до кольору.]</p><p style="margin-top:10px"><a href="#studio">INSHA Studio →</a></p></li>
-          <li class="rv" style="--d:200ms"><span class="num">03</span><h4>Викладачка</h4><p>[Авторська програма: чого і як навчає.]</p><p style="margin-top:10px"><a href="#edu">INSHA Education →</a></p></li>
-          <li class="rv" style="--d:300ms"><span class="num">04</span><h4>Наставниця</h4><p>[Як супроводжує учениць після навчання.]</p></li>
+          <li class="rv"><span class="num">01</span><h4>Засновниця</h4><p>Створила бренд, щоб об’єднати студію, навчання і догляд.</p></li>
+          <li class="rv" style="--d:100ms"><span class="num">02</span><h4>Колористка</h4><p>Підбирає колір під людину, а не під тренд.</p><p style="margin-top:10px"><a href="#studio">INSHA Studio →</a></p></li>
+          <li class="rv" style="--d:200ms"><span class="num">03</span><h4>Викладачка</h4><p>Веде авторські курси для початківців і майстрів.</p><p style="margin-top:10px"><a href="#edu">INSHA Education →</a></p></li>
+          <li class="rv" style="--d:300ms"><span class="num">04</span><h4>Наставниця</h4><p>Підтримує учениць і після навчання.</p></li>
         </ol>
         <div class="sub"><h3 data-split>Філософія «ІНША»</h3></div>
-        <p class="quote philo rv">«[Філософія бренду у двох-трьох реченнях: що означає «бути іншою», для кого створений догляд і навчання.]»</p>
+        <p class="quote philo rv">«Бути іншою — значить бути собою. Догляд, колір і навчання — для тих, хто цінує якість і власний стиль.»</p>
         <div class="cta rv" style="margin-top:48px;display:flex;gap:12px;flex-wrap:wrap">
           <a class="btn main" href="#brand">INSHA Hair Care <span class="arr">→</span></a>
           <a class="btn" href="#edu">Навчання з Мариною <span class="arr">→</span></a>
@@ -827,49 +834,49 @@ const DEFAULTS = {
     { id: 'care', name: 'Догляд' }
   ],
   products: [
-    { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#3a1218', name: '[Назва шампуню 1]', desc: '[Короткий опис: для якого волосся, що робить]', volume: '[250] мл', price: 450 },
-    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2a1a14', name: '[Назва шампуню 2]', desc: '[Короткий опис: для якого волосся, що робить]', volume: '[1000] мл', price: 890 },
-    { id: 'p3', cat: 'mask', shape: 'jar', tone: '#2e1b1b', name: '[Назва маски 1]', desc: '[Короткий опис: ефект, як часто використовувати]', volume: '[200] мл', price: 520 },
-    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#3a1420', name: '[Назва маски 2]', desc: '[Короткий опис: ефект, як часто використовувати]', volume: '[500] мл', price: 780 },
-    { id: 'p5', cat: 'care', shape: 'tube', tone: '#241816', name: '[Назва засобу догляду 1]', desc: '[Короткий опис: незмивний догляд, захист кольору]', volume: '[150] мл', price: 410 },
-    { id: 'p6', cat: 'care', shape: 'bottle', tone: '#331317', name: '[Назва засобу догляду 2]', desc: '[Короткий опис: олія / спрей, ефект]', volume: '[100] мл', price: 560 }
+    { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#3a1218', name: 'Шампунь для фарбованого волосся', desc: 'М’яко очищує і зберігає насиченість кольору.', volume: '250 мл', price: 450 },
+    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2a1a14', name: 'Шампунь для фарбованого волосся, 1 л', desc: 'Той самий шампунь у великому форматі.', volume: '1000 мл', price: 890 },
+    { id: 'p3', cat: 'mask', shape: 'jar', tone: '#2e1b1b', name: 'Маска відновлювальна', desc: 'Живить і повертає гладкість. 1–2 рази на тиждень.', volume: '200 мл', price: 520 },
+    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#3a1420', name: 'Маска відновлювальна, 500 мл', desc: 'Великий формат для регулярного догляду.', volume: '500 мл', price: 780 },
+    { id: 'p5', cat: 'care', shape: 'tube', tone: '#241816', name: 'Незмивний крем-флюїд', desc: 'Захищає колір від сонця та гарячого укладання.', volume: '150 мл', price: 410 },
+    { id: 'p6', cat: 'care', shape: 'bottle', tone: '#331317', name: 'Олія для кінчиків', desc: 'Блиск і м’якість без обтяження.', volume: '100 мл', price: 560 }
   ],
   services: [
-    { name: '[Фарбування в один тон]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
-    { name: '[Складне фарбування]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
-    { name: '[Тонування]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
-    { name: '[Стрижка]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' },
-    { name: '[Доглядова процедура]', note: '[Що входить, тривалість]', price: 'від [ціна] грн' }
+    { name: 'Фарбування в один тон', note: 'Консультація, фарбування, догляд і укладка', price: 'від 1 500 грн' },
+    { name: 'Складне фарбування', note: 'Блонд, балаяж, airtouch — після консультації', price: 'від 3 500 грн' },
+    { name: 'Тонування', note: 'Освіження відтінку та блиск', price: 'від 1 200 грн' },
+    { name: 'Стрижка', note: 'Стрижка з укладкою', price: 'від 600 грн' },
+    { name: 'Доглядова процедура', note: 'Глибоке відновлення під ваш тип волосся', price: 'від 900 грн' }
   ],
   team: [
     { name: 'Марина Тимошенко', role: 'засновниця, колористка' },
-    { name: '[Ім’я майстрині]', role: '[спеціалізація]' },
-    { name: '[Ім’я майстрині]', role: '[спеціалізація]' }
+    { name: 'Колористка', role: 'фарбування, тонування' },
+    { name: 'Стилістка', role: 'стрижки, укладки, догляд' }
   ],
   portfolio: 6,
   reviews: [
-    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' },
-    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' },
-    { text: '[Текст відгуку клієнтки. Справжній відгук з дозволу авторки.]', name: '[Ім’я клієнтки]', service: '[послуга]' }
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'фарбування' },
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'тонування' },
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'догляд' }
   ],
   courses: [
-    { id: 'zero', title: 'Колористика з нуля', lead: '[Для кого курс і з чим учениця вийде після навчання.]',
-      program: ['[Модуль 1: теорія кольору]', '[Модуль 2: тема]', '[Модуль 3: тема]', '[Модуль 4: практика на моделях]'],
-      duration: '[N] днів', format: '[офлайн]', price: '[ціна] грн' },
-    { id: 'pro', title: 'Підвищення кваліфікації', lead: '[Для практикуючих майстрів: які техніки, які задачі закриває курс.]',
-      program: ['[Модуль 1: тема]', '[Модуль 2: тема]', '[Модуль 3: тема]', '[Модуль 4: розбір робіт]'],
-      duration: '[N] днів', format: '[офлайн]', price: '[ціна] грн' }
+    { id: 'zero', title: 'Колористика з нуля', lead: 'Для тих, хто хоче освоїти професію: теорія кольору, техніки і багато практики, щоб упевнено працювати з першими клієнтками.',
+      program: ['Теорія кольору', 'Діагностика волосся і підбір відтінку', 'Техніки фарбування', 'Практика на моделях'],
+      duration: '10 днів', format: 'офлайн, у студії', price: '18 000 грн' },
+    { id: 'pro', title: 'Підвищення кваліфікації', lead: 'Для практикуючих майстрів: складні техніки освітлення, корекція кольору та розбір ваших робіт.',
+      program: ['Складні техніки освітлення', 'Нейтралізація та корекція кольору', 'Тонування і догляд', 'Розбір робіт учасниць'],
+      duration: '3 дні', format: 'офлайн, у студії', price: '9 000 грн' }
   ],
   studentWorks: 4,
   contacts: {
-    address: '[Вулиця, будинок], м. Богуслав',
-    phone: '[+380 XX XXX XX XX]',
+    address: 'м. Богуслав, Київська область',
+    phone: '+380 •• ••• •• ••',
     instagram: 'maryna__tymoshenko'
   }
 };
 /* Демо-адмінка зберігає зміни в localStorage цього браузера.
    У робочій версії тут буде завантаження з бази / CMS. */
-const DKEY = 'insha-data-v1';
+const DKEY = 'insha-data-v2';
 const clone = o => JSON.parse(JSON.stringify(o));
 let DATA = null;
 try { DATA = JSON.parse(localStorage.getItem(DKEY)); } catch (_) {}
@@ -878,11 +885,11 @@ if (!DATA || !Array.isArray(DATA.products)) DATA = clone(DEFAULTS);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = n => n === '' || n == null ? '[ціна] ' + DATA.currency : '[' + (+n).toLocaleString('uk-UA') + '] ' + DATA.currency;
+const money = n => n === '' || n == null ? 'ціна за запитом' : (+n).toLocaleString('uk-UA') + ' ' + DATA.currency;
 const byId = id => DATA.products.find(p => p.id === id);
 const shapeSize = { bottle: 'viewBox="0 0 100 220"', jar: 'viewBox="0 0 140 120"', tube: 'viewBox="0 0 80 220"' };
 const pack = (p, cls = '') => `<svg class="${p.shape} ${cls}" ${shapeSize[p.shape] || shapeSize.bottle} aria-hidden="true"><use href="#s-${p.shape || 'bottle'}"/></svg>`;
-const phBg = tone => `background:radial-gradient(circle at 50% 40%,${tone},#0b0909 75%)`;
+const phBg = () => 'background:linear-gradient(180deg,#1a1513,#121010)';
 const catName = id => (DATA.categories.find(c => c.id === id) || {}).name || '';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(pointer: fine)').matches;
@@ -991,8 +998,8 @@ function setStep(i, force) {
     <dl>
       <div class="r"><dt class="fade">Обʼєм</dt><dd class="big">${chars(p.volume, 260)}</dd></div>
       <div class="r"><dt class="fade">Дія</dt><dd>${chars(p.desc, 340)}</dd></div>
-      <div class="r ds"><dt class="fade">Тип волосся</dt><dd>${chars('[для якого волосся]', 420)}</dd></div>
-      <div class="r ds"><dt class="fade">Склад</dt><dd>${chars('[ключові компоненти]', 480)}</dd></div>
+      <div class="r ds"><dt class="fade">Тип волосся</dt><dd>${chars('фарбоване та ослаблене', 420)}</dd></div>
+      <div class="r ds"><dt class="fade">Склад</dt><dd>${chars('олії, протеїни, UV-фільтр', 480)}</dd></div>
       <div class="r"><dt class="fade">Ціна</dt><dd class="big">${chars(money(p.price), 540)}</dd></div>
     </dl>
     <div class="row2 fade"><button class="btn main mag" data-add="${esc(p.id)}" data-from="#svB .lay.in">В кошик</button><a class="btn" href="#brand">Уся лінійка <span class="arr">→</span></a></div>
@@ -1363,7 +1370,7 @@ admBody.addEventListener('input', e => {
 });
 admBody.addEventListener('click', e => {
   if (e.target.closest('[data-aadd]')) {
-    DATA.products.push({ id: 'p' + Date.now(), cat: 'care', shape: 'tube', tone: '#2a1818', name: '[Новий товар]', desc: '[Опис]', volume: '[обʼєм] мл', price: '' });
+    DATA.products.push({ id: 'p' + Date.now(), cat: 'care', shape: 'tube', tone: '#2a1818', name: 'Новий товар', desc: 'Опис товару', volume: '100 мл', price: '' });
     renderAdmin(); applyData();
     const last = admBody.querySelectorAll('.arow'); last[last.length - 1].querySelector('input').focus();
     return;
