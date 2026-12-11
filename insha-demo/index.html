@@ -56,10 +56,10 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 /* loader */
 #loader{position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-items:center;transition:clip-path 1s var(--ease) .1s;clip-path:inset(0 0 0 0)}
 #loader.done{clip-path:inset(0 0 100% 0);pointer-events:none}
-.ld-w{display:flex;overflow:hidden;font-family:var(--disp);font-weight:700;font-size:clamp(48px,10vw,120px);letter-spacing:-.02em}
-.ld-w span{display:block;transform:translateY(105%);animation:ldIn .9s var(--ease) forwards}
-.ld-w span:nth-child(2){animation-delay:.08s}.ld-w span:nth-child(3){animation-delay:.16s}.ld-w span:nth-child(4){animation-delay:.24s}
-@keyframes ldIn{to{transform:none}}
+.ld-w{display:flex;font-family:var(--disp);font-weight:700;font-size:clamp(48px,10vw,120px);letter-spacing:-.02em}
+.ld-w span{display:block;opacity:0;filter:blur(18px);transform:scale(1.25);animation:ldIn 1.2s var(--ease) forwards}
+.ld-w span:nth-child(2){animation-delay:.12s}.ld-w span:nth-child(3){animation-delay:.24s}.ld-w span:nth-child(4){animation-delay:.36s}
+@keyframes ldIn{to{opacity:1;filter:blur(0);transform:none}}
 .ld-bar{position:absolute;left:50%;bottom:12vh;width:min(240px,50vw);height:1px;background:var(--line);transform:translateX(-50%);overflow:hidden}
 .ld-bar i{position:absolute;inset:0;background:var(--ink);transform-origin:left;animation:ldBar 1.1s var(--ease) forwards}
 @keyframes ldBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -115,9 +115,6 @@ h2.disp{font-size:clamp(40px,8.4vw,136px)}
 .glow{position:absolute;inset:-10%;background:radial-gradient(ellipse 38% 42% at 50% 52%,rgba(142,27,46,.55),transparent 70%);transform:scale(var(--g,1));opacity:var(--go,1)}
 .hw{position:absolute;left:0;right:0;top:47%;display:flex;justify-content:center;font-family:var(--disp);font-weight:800;font-size:24.5vw;line-height:.8;letter-spacing:-.04em;color:var(--ink);transform:translateY(-50%);pointer-events:none;white-space:nowrap}
 .hw .h{display:block;will-change:transform}
-.hw .h>span{display:block;transform:translateY(60%);opacity:0;transition:transform 1.4s var(--ease) .15s,opacity 1.2s .15s}
-.ready .hw .h>span{transform:none;opacity:1}
-.hw .h.r>span{transition-delay:.25s}
 .hbottle{position:relative;z-index:2;height:min(66vh,600px);aspect-ratio:200/440;will-change:transform}
 .hbottle svg{width:100%;height:100%;filter:drop-shadow(0 40px 60px rgba(0,0,0,.8));transform:translateY(30%) scale(.9);opacity:0;transition:transform 1.6s var(--ease) .3s,opacity 1.2s .3s}
 .ready .hbottle svg{transform:none;opacity:1}
@@ -355,12 +352,68 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 .toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,calc(100% + 40px));visibility:hidden;padding:14px 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:400;white-space:nowrap;transition:transform .5s var(--ease);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
 .toast.on{transform:translate(-50%,0);visibility:visible}
 
-/* cursor */
-.cur,.cring{position:fixed;left:0;top:0;z-index:300;pointer-events:none;border-radius:50%;mix-blend-mode:difference;display:none}
+/* (власний курсор прибрано — звичайний системний) */
+/* літери проявляються з розмиття */
+.wd{display:inline-block;white-space:nowrap}
+.ch{display:inline-block;opacity:0;filter:blur(14px);transform:translateY(.35em) scale(1.12);transition:opacity .9s var(--ease),filter 1.1s var(--ease),transform 1.2s var(--ease);transition-delay:calc(var(--i)*32ms + var(--d0,0ms))}
+.in .ch,.in.ch{opacity:1;filter:blur(0);transform:none}
+.chs{display:inline}
+/* плівкове зерно */
+body::after{content:"";position:fixed;inset:-50%;z-index:90;pointer-events:none;opacity:.075;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .9s steps(5) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}}
+/* hero: повільне сяйво й кільце тексту */
+.aur{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.5;pointer-events:none}
+.aur.a1{left:-8%;top:10%;background:#7d1828;animation:drift 16s ease-in-out infinite alternate}
+.aur.a2{right:-10%;bottom:-20%;background:#3d1a12;animation:drift 20s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(18vw,-8vh) scale(1.2)}}
+.orbit{position:absolute;left:50%;top:50%;width:min(86vh,760px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:1;pointer-events:none;opacity:0;transition:opacity 2s 1s}
+.ready .orbit{opacity:1}
+.orbit svg{width:100%;height:100%;animation:spin 70s linear infinite}
+.orbit text{font:500 12px var(--sans);letter-spacing:.3em;fill:rgba(242,236,228,.45)}
+.hw .ch{transition-duration:1.4s,1.6s,1.8s;transition-delay:calc(var(--i)*120ms + .15s)}
+.ready .hw .ch{opacity:1;filter:blur(0);transform:none}
+/* сцена продуктів */
+#show{--tint:rgba(176,38,61,.55)}
+.sv-glow{background:var(--tint)!important;filter:blur(70px)!important;transition:background-color 1.4s var(--ease)}
+.sv-b{display:grid!important;transform:none!important}
+.lay{grid-area:1/1;position:relative;height:100%;display:grid;place-items:center;opacity:0;filter:blur(16px);transform:translateY(60px) scale(.9);transition:opacity 1s var(--ease),filter 1.2s var(--ease),transform 1.4s var(--ease)}
+.lay.in{opacity:1;filter:blur(0);transform:none}
+.lay.out{opacity:0;filter:blur(12px);transform:translateY(-50px) scale(1.04);transition-duration:.6s}
+.bob{height:100%;display:grid;place-items:center;animation:bob 6s ease-in-out infinite}
+.bob svg{height:100%;width:auto;filter:drop-shadow(0 30px 40px rgba(0,0,0,.7))}
+.bob svg.jar{height:auto;width:150%;max-width:none}
+@keyframes bob{50%{transform:translateY(-12px)}}
+.refl{position:absolute;left:0;right:0;top:100%;height:100%;display:grid;place-items:start center;transform:scaleY(-1);opacity:.16;-webkit-mask-image:linear-gradient(to top,#000,transparent 40%);mask-image:linear-gradient(to top,#000,transparent 40%);pointer-events:none}
+.refl svg{height:100%;width:auto}.refl svg.jar{height:auto;width:150%;max-width:none;align-self:end}
+.refl:has(svg.jar){display:none}
+.floor{position:absolute;bottom:12%;width:60%;height:14%;border-radius:50%;background:radial-gradient(closest-side,rgba(242,236,228,.08),transparent)}
+.ring.pulse{animation:spin 40s linear infinite,pulse 1.2s var(--ease)}
+@keyframes pulse{30%{border-color:rgba(242,236,228,.4);scale:1.03}}
+#spec{display:grid}
+.spec-in{grid-area:1/1;min-width:0}
+.spec-in.out{opacity:0;filter:blur(8px);transform:translateY(-18px);transition:opacity .5s,filter .5s,transform .6s var(--ease);pointer-events:none}
+.spec-in .fade{opacity:0;transform:translateY(10px);transition:opacity .8s .35s,transform .9s var(--ease) .35s}
+.spec-in.in .fade{opacity:1;transform:none}
+.spec-in dd{line-height:1.5}
+.steps{display:flex!important;align-items:center;gap:14px}
+.step-list{flex:1;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:12px}
+.step-list button{display:grid;gap:10px;text-align:left;border:0;background:none;color:var(--mute);font:500 12px var(--sans);text-transform:uppercase;letter-spacing:.14em;cursor:pointer;padding:10px 0;min-height:44px;transition:color .4s}
+.step-list button[aria-current=true]{color:var(--ink)}
+.step-list .bar{height:2px;background:var(--line);overflow:hidden}
+.step-list .bar i{display:block;height:100%;background:var(--wine2);transform-origin:left;transform:scaleX(var(--f,0))}
+.steps .nav-arr{display:grid;place-items:center;padding:0;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font-size:16px;cursor:pointer;transition:background .3s,border-color .3s}
+.steps .nav-arr:hover{background:var(--ink);color:var(--bg)}
+.show-hint{position:absolute;right:max(4vw,20px);top:92px;text-align:right}
+@media (max-width:600px){.orbit{width:94vw;top:40%}.step-list button{letter-spacing:.06em;font-size:11px}.steps{gap:8px}}
+@media (max-width:1020px){.refl,.floor{display:none}.show-hint{display:none}.bob svg.jar{width:120%}}
+@media (prefers-reduced-motion:reduce){.ch,.lay,.spec-in .fade{opacity:1!important;filter:none!important;transform:none!important}body::after{animation:none}.aur,.orbit svg,.bob{animation:none!important}}
+
+/* old cursor */
+.cur,.cring{display:none!important;position:fixed;left:0;top:0;z-index:300;pointer-events:none;border-radius:50%;mix-blend-mode:difference;display:none}
 .cur{width:6px;height:6px;margin:-3px 0 0 -3px;background:#fff}
 .cring{width:38px;height:38px;margin:-19px 0 0 -19px;border:1px solid #fff;transition:width .35s var(--ease),height .35s var(--ease),margin .35s var(--ease),background .35s}
 .cring.big{width:72px;height:72px;margin:-36px 0 0 -36px;background:#fff}
-@media (pointer:fine){.cur,.cring{display:block}}
+
 
 @media (max-width:1020px){
   .nav,.tools .btn{display:none}.burger{display:flex}
@@ -397,7 +450,7 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0ms!important}
   #loader{display:none}
-  .rv,.w>i,.hw .h>span,.hbottle svg,.hmeta>*{opacity:1!important;transform:none!important}
+  .rv,.w>i,.hbottle svg,.hmeta>*{opacity:1!important;transform:none!important}
   .clip{clip-path:none}
   #hero,#show,#folio{height:auto!important}
   .stage{position:relative;height:auto;min-height:var(--vh)}
@@ -426,7 +479,6 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
 </defs></svg>
 
 <div id="loader" aria-hidden="true"><div class="ld-w"><span>І</span><span>Н</span><span>Ш</span><span>А</span></div><div class="ld-bar"><i></i></div></div>
-<div class="cur" aria-hidden="true"></div><div class="cring" aria-hidden="true"></div>
 
 <header class="hdr" id="hdr">
   <div class="wrap">
@@ -455,7 +507,9 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   <section class="scene" id="hero" data-scene="hero" aria-label="ІНША">
     <div class="stage">
       <div class="glow" aria-hidden="true"></div>
-      <h1 class="hw" aria-label="ІНША"><span class="h l"><span>ІН</span></span><span class="h r"><span>ША</span></span></h1>
+      <div class="aur a1" aria-hidden="true"></div><div class="aur a2" aria-hidden="true"></div>
+      <div class="orbit" aria-hidden="true"><svg viewBox="0 0 600 600"><defs><path id="oc" d="M300,300 m-270,0 a270,270 0 1,1 540,0 a270,270 0 1,1 -540,0"/></defs><text><textPath href="#oc" textLength="1690" lengthAdjust="spacing">ПРОФЕСІЙНИЙ ДОГЛЯД · СТУДІЯ · ШКОЛА КОЛОРИСТИКИ · ІНША · ПРОФЕСІЙНИЙ ДОГЛЯД · СТУДІЯ · ШКОЛА КОЛОРИСТИКИ · ІНША ·</textPath></text></svg></div>
+      <h1 class="hw" aria-label="ІНША"><span class="h l" aria-hidden="true"><span class="ch" style="--i:0">І</span><span class="ch" style="--i:1">Н</span></span><span class="h r" aria-hidden="true"><span class="ch" style="--i:2">Ш</span><span class="ch" style="--i:3">А</span></span></h1>
       <div class="hbottle" aria-hidden="true">
         <svg viewBox="0 0 200 440">
           <rect x="74" y="0" width="52" height="16" rx="3" fill="#141110"/>
@@ -495,11 +549,16 @@ footer{position:relative;overflow:hidden;border-top:1px solid var(--line);paddin
   <section class="scene" id="show" data-scene="show" aria-label="Лінійки бренду">
     <div class="stage">
       <div class="sv" aria-hidden="true">
-        <div class="ring a"></div><div class="ring b"></div><div class="sv-glow"></div>
+        <div class="sv-glow"></div><div class="ring a"></div><div class="ring b"></div><div class="floor"></div>
         <div class="sv-b" id="svB"></div>
       </div>
       <div class="spec" id="spec"></div>
-      <div class="steps" id="steps"></div>
+      <div class="steps" id="steps">
+        <button class="nav-arr" data-nav="-1" aria-label="Попередня лінійка">←</button>
+        <div class="step-list" id="stepList"></div>
+        <button class="nav-arr" data-nav="1" aria-label="Наступна лінійка">→</button>
+      </div>
+      <p class="lab show-hint"><span id="stepCount">1 / 3</span> · гортайте або перемикайте стрілками</p>
     </div>
   </section>
 
@@ -707,9 +766,9 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /* ---------- розбиття заголовків на слова для появи ---------- */
 function split(el) {
-  const words = el.textContent.trim().split(/\s+/);
-  el.setAttribute('aria-label', el.textContent.trim());
-  el.innerHTML = words.map((w, i) => `<span class="w" aria-hidden="true"><i style="--i:${i}">${esc(w)}</i></span>`).join(' ');
+  const t = el.textContent.trim(); let i = 0;
+  el.setAttribute('aria-label', t);
+  el.innerHTML = t.split(/\s+/).map(w => `<span class="wd" aria-hidden="true">${[...w].map(c => `<span class="ch" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`).join(' ');
   el.classList.add('rvs');
 }
 $$('[data-split]').forEach(split);
@@ -783,39 +842,64 @@ let steps = [], step = -1;
 function renderShowcase() {
   steps = DATA.categories.filter(c => c.id !== 'all')
     .map(c => ({ cat: c, p: DATA.products.find(x => x.cat === c.id) })).filter(s => s.p);
-  $('#steps').style.setProperty('--n', steps.length || 1);
-  $('#steps').innerHTML = steps.map((s, i) => `<button data-step="${i}"><span>${esc(s.cat.name)}</span><span class="bar"><i></i></span></button>`).join('');
+  $('#stepList').style.setProperty('--n', steps.length || 1);
+  $('#stepList').innerHTML = steps.map((s, i) => `<button data-step="${i}"><span>${esc(s.cat.name)}</span><span class="bar"><i></i></span></button>`).join('');
   const keep = step; step = -1; setStep(clamp(keep, 0, Math.max(0, steps.length - 1)), true);
 }
-let flips = 0, swapT;
+/* текст, що проявляється з розмиття по літерах */
+const chars = (text, d0 = 0) => {
+  let i = 0;
+  return `<span class="chs" style="--d0:${d0}ms" aria-hidden="true">` + String(text).split(/(\s+)/).map(part => /^\s+$/.test(part) ? ' '
+    : `<span class="wd">${[...part].map(c => `<span class="ch" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`).join('') + '</span>';
+};
+const TINT = ['rgba(176,38,61,.55)', 'rgba(214,180,140,.38)', 'rgba(120,36,70,.55)', 'rgba(176,38,61,.45)'];
+const leave = el => { if (!el) return; if (reduce) { el.remove(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 700); };
+const enter = el => requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
 function setStep(i, force) {
   if (!steps.length) { $('#spec').innerHTML = ''; $('#svB').innerHTML = ''; return; }
   if (i === step && !force) return;
-  const s = steps[i], p = s.p, first = step === -1;
+  const s = steps[i], p = s.p;
   step = i;
-  $$('#steps button').forEach((b, k) => b.setAttribute('aria-current', k === i));
-  $('#spec').innerHTML = `
-    <p class="lab swap">Лінійка · ${esc(s.cat.name)}</p>
-    <h3 class="swap">${esc(p.name)}</h3>
+  $$('#stepList button').forEach((b, k) => b.setAttribute('aria-current', k === i));
+  $('#show').style.setProperty('--tint', TINT[i % TINT.length]);
+  $('#stepCount').textContent = `${i + 1} / ${steps.length}`;
+  /* текст: старий іде в розмиття, новий проявляється літерами */
+  const spec = $('#spec');
+  $$('.spec-in', spec).forEach(leave);
+  const box = document.createElement('div');
+  box.className = 'spec-in';
+  box.innerHTML = `
+    <p class="lab fade">Лінійка · ${esc(s.cat.name)}</p>
+    <h3 aria-label="${esc(p.name)}">${chars(p.name, 80)}</h3>
     <dl>
-      <div class="r"><dt>Обʼєм</dt><dd class="big swap">${esc(p.volume)}</dd></div>
-      <div class="r"><dt>Дія</dt><dd class="swap" style="animation-delay:.06s">${esc(p.desc)}</dd></div>
-      <div class="r ds"><dt>Тип волосся</dt><dd class="swap" style="animation-delay:.12s">[для якого волосся]</dd></div>
-      <div class="r ds"><dt>Склад</dt><dd class="swap" style="animation-delay:.18s">[ключові компоненти]</dd></div>
-      <div class="r"><dt>Ціна</dt><dd class="big swap" style="animation-delay:.24s">${money(p.price)}</dd></div>
+      <div class="r"><dt class="fade">Обʼєм</dt><dd class="big">${chars(p.volume, 260)}</dd></div>
+      <div class="r"><dt class="fade">Дія</dt><dd>${chars(p.desc, 340)}</dd></div>
+      <div class="r ds"><dt class="fade">Тип волосся</dt><dd>${chars('[для якого волосся]', 420)}</dd></div>
+      <div class="r ds"><dt class="fade">Склад</dt><dd>${chars('[ключові компоненти]', 480)}</dd></div>
+      <div class="r"><dt class="fade">Ціна</dt><dd class="big">${chars(money(p.price), 540)}</dd></div>
     </dl>
-    <div class="row2"><button class="btn main mag" data-add="${esc(p.id)}" data-from="#svB">В кошик</button><a class="btn" href="#brand">Уся лінійка <span class="arr">→</span></a></div>`;
-  const box = $('#svB');
-  if (first || reduce) { box.innerHTML = pack(p); return; }
-  flips++; box.style.transform = `rotateY(${flips * 360}deg)`;
-  clearTimeout(swapT); swapT = setTimeout(() => { box.innerHTML = pack(p); }, 300);
+    <div class="row2 fade"><button class="btn main mag" data-add="${esc(p.id)}" data-from="#svB .lay.in">В кошик</button><a class="btn" href="#brand">Уся лінійка <span class="arr">→</span></a></div>
+    <p class="sr">${esc(p.volume)}, ${esc(p.desc)}, ${money(p.price)}</p>`;
+  spec.appendChild(box); enter(box);
+  /* флакон: старий спливає вгору й тане, новий піднімається з глибини */
+  const svB = $('#svB');
+  $$('.lay', svB).forEach(leave);
+  const lay = document.createElement('div');
+  lay.className = 'lay';
+  lay.innerHTML = `<div class="bob">${pack(p)}</div><div class="refl">${pack(p)}</div>`;
+  svB.appendChild(lay); enter(lay);
+  const ring = $('.ring.a'); ring.classList.remove('pulse'); void ring.offsetWidth; ring.classList.add('pulse');
 }
-$('#steps').addEventListener('click', e => {
-  const b = e.target.closest('[data-step]'); if (!b) return;
-  const i = +b.dataset.step, sc = $('#show');
+const goStep = i => {
+  i = (i + steps.length) % steps.length;
+  const sc = $('#show');
   if (reduce) { setStep(i); return; }
   const top = sc.getBoundingClientRect().top + scrollY, len = sc.offsetHeight - innerHeight;
   scrollTo({ top: top + len * (i + .5) / steps.length, behavior: 'smooth' });
+};
+$('#steps').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]'); if (b) { goStep(+b.dataset.step); return; }
+  const n = e.target.closest('[data-nav]'); if (n) goStep(step + +n.dataset.nav);
 });
 
 /* ---------- студія ---------- */
@@ -1183,7 +1267,7 @@ mnav.addEventListener('click', e => { if (e.target.closest('a')) toggleMenu(fals
 
 /* ---------- СЦЕНИ ПІД СКРОЛ (один цикл на кадр) ---------- */
 const hero = $('#hero'), show = $('#show'), folio = $('#folio'), hzTrack = $('#hzTrack');
-const hl = $('.hw .l'), hr = $('.hw .r'), hb = $('.hbottle'), hm = $('.hmeta'), glow = $('.glow');
+const orbit = $('.orbit'), hl = $('.hw .l'), hr = $('.hw .r'), hb = $('.hbottle'), hm = $('.hmeta'), glow = $('.glow');
 const words = $$('#stmt .sw'), giant = $('#giant'), prog = $('.prog'), pars = $$('[data-par]');
 const navLinks = $$('.nav a'), secs = ['brand', 'studio', 'edu', 'contacts'].map(id => $('#' + id));
 let hzDist = 0, vh = innerHeight, lastY = scrollY, ticking = false;
@@ -1215,6 +1299,7 @@ function frame() {
   hl.style.transform = `translateX(${-e * 55}vw)`;
   hr.style.transform = `translateX(${e * 55}vw)`;
   hb.style.transform = `translateY(${-e * 6}vh) scale(${1 + e * .55}) rotate(${-e * 9}deg)`;
+  orbit.style.transform = `translate(-50%,-50%) scale(${1 + e * .9}) rotate(${e * 60}deg)`; orbit.style.opacity = 1 - clamp(p * 1.6);
   hm.style.opacity = 1 - clamp(p * 3); hm.style.transform = `translateY(${p * 60}px)`;
   glow.style.setProperty('--g', 1 + e * .8); glow.style.setProperty('--go', 1 - clamp((p - .7) / .3) * .6);
   /* слова філософії засвічуються по черзі */
@@ -1224,7 +1309,7 @@ function frame() {
   if (steps.length) {
     const sp = sceneP(show), n = steps.length, f = sp * n;
     setStep(Math.min(n - 1, Math.floor(f)));
-    $$('#steps .bar i').forEach((b, i) => b.style.setProperty('--f', clamp(f - i)));
+    $$('#stepList .bar i').forEach((b, i) => b.style.setProperty('--f', clamp(f - i)));
   }
   /* горизонтальна галерея */
   const hp = sceneP(folio);
@@ -1241,27 +1326,23 @@ addEventListener('resize', () => { layout(); if (innerWidth > 1020 && mnav.class
 
 /* ---------- біжучий рядок + курсор (rAF) ---------- */
 const mq = $('#mq'); let mqX = 0, vel = 0, prevY = scrollY;
-const dot = $('.cur'), ring = $('.cring'); let mx = -100, my = -100, rx = -100, ry = -100;
 function loop() {
   const dy = scrollY - prevY; prevY = scrollY;
   vel += (Math.abs(dy) - vel) * .1;
   mqX -= .6 + vel * .25;
   const half = mq.scrollWidth / 2; if (-mqX > half) mqX += half;
   mq.style.transform = `translateX(${mqX}px)`;
-  if (fine) { rx += (mx - rx) * .18; ry += (my - ry) * .18; ring.style.transform = `translate(${rx}px,${ry}px)`; }
   requestAnimationFrame(loop);
 }
 if (!reduce) requestAnimationFrame(loop);
 if (fine && !reduce) {
-  addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx}px,${my}px)`; }, { passive: true });
-  document.addEventListener('pointerover', e => ring.classList.toggle('big', !!e.target.closest('a,button,select,input,label,.card')));
   /* магнітні кнопки */
   document.addEventListener('pointermove', e => {
     const m = e.target.closest('.mag');
     $$('.mag.pull').forEach(x => { if (x !== m) { x.classList.remove('pull'); x.style.translate = ''; } });
     if (!m) return;
     const r = m.getBoundingClientRect();
-    m.classList.add('pull'); m.style.translate = `${(e.clientX - r.left - r.width / 2) * .25}px ${(e.clientY - r.top - r.height / 2) * .3}px`;
+    m.classList.add('pull'); m.style.translate = `${(e.clientX - r.left - r.width / 2) * .14}px ${(e.clientY - r.top - r.height / 2) * .18}px`;
   });
 }
 
