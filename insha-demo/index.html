@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ІНША — догляд, навчання, студія</title>
+<meta name="claude:search" content="Демо-сайт бренду догляду за волоссям, студії колористики та школи «ІНША». Темна сторінка з кремовим текстом і бордовими кнопками: каталог з об’ємами й сортуванням, картка товару, кошик з прогресом безкоштовної доставки, оформлення замовлення Новою поштою, прайс студії із записом онлайн, курси із заявкою, підбір догляду та демо-адмінка цін. Схоже на інтернет-магазин професійної косметики.">
+<meta name="description" content="ІНША — бренд колористки Марини Тимошенко: догляд для фарбованого волосся з доставкою Новою поштою по Україні, студія колористики в Богуславі та авторське навчання для майстрів.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="ІНША">
+<meta property="og:title" content="ІНША — догляд для фарбованого волосся від колористки">
+<meta property="og:description" content="Шампуні, маски й олія «ІНША» з доставкою по Україні. Студія колористики в Богуславі та навчання з Мариною Тимошенко.">
+<!-- og:image: додати фото упаковки 1200×630, коли Марина надішле знімки -->
+<meta name="theme-color" content="#0c0b0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Onest:wght@400;500;600&family=Marck+Script&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0b0a;--s1:#131110;--s2:#1b1816;--s3:#26211d;--line:rgba(237,231,222,.12);--line2:rgba(237,231,222,.26);--ink:#ede7de;--ink2:#b4aba0;--ink3:#8f867c;--acc:#8c1d2f;--acc2:#a5283c;--ok:#9cc7a4;--err:#f2a0a0;--font:'Onest','Helvetica Neue',Arial,sans-serif;--w:1240px;--g:max(5vw,16px);--r:2px;--sh:0 24px 64px rgba(0,0,0,.55);--e:cubic-bezier(.2,.7,.2,1);--hh:64px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:calc(var(--hh) + 20px);-webkit-text-size-adjust:100%;background:var(--bg)}
+html.lock{overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--font);overflow-x:clip;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+img,svg{max-width:100%}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,blockquote,fieldset{margin:0}
+ul,ol{padding:0;list-style:none}
+h1,h2,h3{font-weight:500;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(44px,5.4vw,72px)}
+h2{font-size:clamp(38px,4vw,56px)}
+:root{--serif:'Cormorant Garamond',Cormorant,Georgia,'Times New Roman',serif}
+h1,h2,.quote{font-family:var(--serif);font-weight:500;letter-spacing:-.005em;line-height:1.02}
+h1 em,h2 em{font-style:italic;font-weight:500}
+h2.eyebrow,.dh h2{font-family:var(--font);letter-spacing:-.01em;line-height:1.2}
+h3,.h3{font-size:clamp(22px,2vw,26px);line-height:1.2;letter-spacing:-.01em;font-weight:500}
+h4,.h4{font-size:17px;font-weight:500;line-height:1.35}
+p{text-wrap:pretty}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+[hidden]{display:none!important}
+.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:var(--w);margin-inline:auto}
+.band{padding:clamp(56px,8vw,112px) var(--g)}
+.band.top{padding-top:clamp(20px,3vw,40px)}
+.s1{background:var(--s1)}
+.mb{margin-bottom:clamp(28px,4vw,48px)}
+.lead{font-size:clamp(17px,1.35vw,19px);color:var(--ink2);max-width:56ch;line-height:1.55}
+.small{font-size:14px;color:var(--ink2)}
+.muted{color:var(--ink3)}
+.eyebrow{display:block;font-size:14px;color:var(--ink2);margin-bottom:18px}
+.num{font-variant-numeric:tabular-nums}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--ink);color:#141110;padding:12px 16px;border-radius:var(--r)}
+.skip:focus{top:12px}
+
+/* кнопки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 22px;border:1px solid var(--line2);border-radius:var(--r);background:transparent;font-size:15px;font-weight:500;line-height:1.2;text-decoration:none;text-align:center;transition:background-color .2s,border-color .2s,color .2s}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#f6efe6}
+.btn.light{background:var(--ink);border-color:var(--ink);color:#141110}
+.btn.block{display:flex;width:100%}
+.btn[disabled]{opacity:.4;cursor:default}
+.btn svg,.link svg{flex:none}
+.link{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-size:15px;font-weight:500;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:6px;text-decoration-thickness:1px}
+.ibtn{position:relative;display:inline-grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:var(--r);background:none}
+@media(hover:hover){.btn:hover{border-color:var(--ink)}.btn.pri:hover{background:var(--acc2);border-color:var(--acc2)}.btn.light:hover{background:#fff;border-color:#fff}.link:hover{text-decoration-color:currentColor}.ibtn:hover{background:var(--s2)}}
+
+/* демо-смуга і шапка */
+.demo{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 14px;padding:0 var(--g);background:#1d0d12;color:#e7d8d3;font-size:13px;text-align:center}
+.demo button{min-height:44px;padding:0 4px;border:0;background:none;color:#fff;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+.hdr{position:sticky;top:0;z-index:40;padding:0 var(--g);background:rgba(12,11,10,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
+.hdr.sc{border-bottom-color:var(--line)}
+.hin{display:flex;align-items:center;gap:20px;max-width:var(--w);height:var(--hh);margin:0 auto}
+.logo{display:inline-flex;align-items:center;min-height:44px;font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:.06em;text-decoration:none}
+.nav{display:flex;gap:2px;margin-left:12px}
+.nav a{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink2);font-size:15px;text-decoration:none;transition:color .2s}
+.nav a:hover,.nav a[aria-current]{color:var(--ink)}
+.nav a[aria-current]::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:1px;background:var(--ink)}
+.hr{display:flex;align-items:center;gap:8px;margin-left:auto}
+.cnt{position:absolute;top:3px;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:#fff;font-size:13px;font-weight:500;line-height:20px;text-align:center}
+.cnt.bump{animation:bump .4s var(--e)}
+@keyframes bump{40%{transform:scale(1.3)}}
+.burger{display:none;margin-left:-10px}
+@media(max-width:959px){.nav,.hbook{display:none}.burger{display:inline-grid}}
+
+/* мобільне меню */
+.mnav{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--hh) + 64px) var(--g) calc(28px + env(safe-area-inset-bottom));background:var(--bg);visibility:hidden;opacity:0;transition:opacity .3s,visibility 0s .3s}
+.mnav.open{visibility:visible;opacity:1;transition:opacity .3s}
+.mnav nav a{display:flex;align-items:center;justify-content:space-between;min-height:60px;border-bottom:1px solid var(--line);font-size:clamp(26px,7vw,34px);font-weight:500;letter-spacing:-.01em;text-decoration:none}
+.mnav nav a[aria-current]{color:var(--ink2)}
+.mfoot{display:grid;gap:8px;margin-top:32px}
+
+/* вигляди та просторові переходи */
+main{position:relative;perspective:1800px;perspective-origin:50% 40vh}
+.view{display:none}
+.view.on{display:block}
+.view.leave{position:absolute;left:0;right:0;z-index:1;pointer-events:none;animation:vLeave .55s var(--e) both}
+.view.enter{animation:vEnter .75s var(--e) .06s both}
+@keyframes vLeave{to{opacity:0;transform:translate3d(calc(var(--dir,1) * -9%),0,-320px) rotateY(calc(var(--dir,1) * 6deg))}}
+@keyframes vEnter{from{opacity:0;transform:translate3d(calc(var(--dir,1) * 9%),0,-320px) rotateY(calc(var(--dir,1) * -6deg))}}
+
+/* хлібні крихти, заголовки секцій */
+.crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;margin-bottom:20px;font-size:14px;color:var(--ink3)}
+.crumbs a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink2);text-decoration:none}
+.crumbs a:hover{color:var(--ink)}
+.sh{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px 40px;margin-bottom:clamp(28px,4vw,48px)}
+.sh>p{max-width:46ch;color:var(--ink2)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,80px);align-items:center}
+@media(max-width:899px){.split{grid-template-columns:minmax(0,1fr)}}
+
+/* сцени з упаковками */
+.stage{position:relative;overflow:hidden;background:radial-gradient(120% 95% at 28% 8%,#25201c 0%,#191614 50%,#100e0d 100%)}
+.stage svg{display:block}
+.ph-img{position:relative;display:flex;align-items:flex-end;padding:16px;background:linear-gradient(160deg,#1f1b18,#131110);color:var(--ink3);font-size:13px;overflow:hidden}
+.ph-img::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(237,231,222,.035) 0 1px,transparent 1px 14px)}
+.ph-img span{position:relative}
+.portrait{aspect-ratio:4/5}
+
+/* перший екран */
+.hero{padding:clamp(20px,3.5vw,48px) var(--g) clamp(40px,5vw,72px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center}
+.hero h1{margin-bottom:22px}
+.hstage{aspect-ratio:7/5}
+.hstage svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:899px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero .cta{margin-top:24px}.hstage{order:-1;aspect-ratio:16/10;margin-inline:calc(-1 * var(--g))}}
+@media(max-width:599px){.hero .cta .btn{flex:1 1 100%}}
+.facts{border-block:1px solid var(--line);padding:0 var(--g)}
+.facts ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.facts li{display:flex;align-items:flex-start;gap:14px;padding:22px 0;color:var(--ink2);font-size:15px;line-height:1.45}
+.facts li+li{padding-left:24px;border-left:1px solid var(--line)}
+.facts b{display:block;margin-bottom:2px;color:var(--ink);font-weight:500}
+.facts svg{flex:none;margin-top:1px;color:var(--ink)}
+@media(max-width:899px){.facts ul{grid-template-columns:minmax(0,1fr)}.facts li{padding:16px 0}.facts li+li{padding-left:0;border-left:0;border-top:1px solid var(--line)}}
+
+/* картки товарів */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 24px}
+.card{display:flex;flex-direction:column}
+.card .ph{position:relative;display:block;width:100%;aspect-ratio:4/5;padding:0;border:0;cursor:pointer}
+.card .ph svg{position:absolute;top:15%;left:50%;height:68%;width:auto;transform:translateX(-50%);transition:transform .6s var(--e)}
+@media(hover:hover){.card .ph:hover svg{transform:translateX(-50%) scale(1.035)}}
+.tag{position:absolute;top:12px;left:12px;padding:3px 9px;border-radius:var(--r);background:rgba(12,11,10,.72);color:var(--ink2);font-size:13px}
+.card .info{display:flex;flex-direction:column;flex:1;gap:6px;padding-top:16px}
+.card .step{font-size:13px;color:var(--ink3)}
+.card .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.card .nm{padding:11px 0;margin:-11px 0;border:0;background:none;font-size:17px;font-weight:500;line-height:1.3;text-align:left;text-decoration:none}
+@media(hover:hover){.card .nm:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}}
+.card .pr{flex:none;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.card .meta{font-size:14px;color:var(--ink3)}
+.card .ds{font-size:15px;color:var(--ink2);line-height:1.5}
+.card .act{display:grid;gap:10px;margin-top:auto;padding-top:12px}
+.vars{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:var(--r);background:none;font-size:14px;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s,border-color .2s}
+.chip[aria-checked=true],.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#141110}
+@media(hover:hover){.chip:hover{border-color:var(--ink)}}
+.addb{width:100%}
+@media(max-width:1023px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 16px}}
+@media(max-width:599px){.card .ds{display:none}.card .top{flex-direction:column;gap:4px}.card .nm,.card .pr{font-size:16px}.chip{padding:0 10px}.addb{padding-inline:10px}}
+
+/* догляд-набір на головній */
+.rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+@media(max-width:1023px){.rail{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(220px,42%);overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1 * var(--g));padding:0 var(--g) 8px;scroll-padding-inline:var(--g);scrollbar-width:none}.rail::-webkit-scrollbar{display:none}.rail>*{scroll-snap-align:start}}
+@media(max-width:599px){.rail{grid-auto-columns:68%}}
+.bundle{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px 32px;margin-top:40px;padding:24px clamp(20px,3vw,32px);background:var(--s1)}
+.bundle b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.bundle p{color:var(--ink2)}
+
+/* напрямки */
+.dirs{border-top:1px solid var(--line2)}
+.dir{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,2fr) 44px;gap:16px 32px;align-items:center;padding:28px 0;border-bottom:1px solid var(--line2);text-decoration:none}
+.dir small{display:block;margin-bottom:6px;font-size:14px;color:var(--ink3)}
+.dir h3{font-family:var(--serif);font-weight:500;letter-spacing:0;font-size:clamp(30px,2.8vw,38px)}
+.dir p{color:var(--ink2)}
+.dir .fr{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dir .fr span{display:block;font-size:13px;font-weight:400;color:var(--ink3)}
+.dir .go{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line2);border-radius:50%;transition:background-color .3s,color .3s,transform .3s var(--e)}
+@media(hover:hover){.dir:hover .go{background:var(--ink);color:#141110;transform:translateX(4px)}}
+@media(max-width:899px){.dir{grid-template-columns:minmax(0,1fr) 44px;gap:10px 16px}.dir>div:first-child{grid-column:1}.dir p{grid-column:1}.dir .fr{grid-column:1}.dir .go{grid-column:2;grid-row:1}}
+
+/* лист засновниці */
+.letter{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(28px,6vw,96px);align-items:center}
+.quote{font-size:clamp(30px,3.2vw,44px);line-height:1.16;font-style:italic;max-width:24ch}
+.sign{margin:28px 0 6px;font-family:'Marck Script','Segoe Script',cursive;font-size:clamp(44px,4.4vw,60px);line-height:1;color:var(--ink)}
+.letter .small{max-width:46ch}
+@media(max-width:899px){.letter{grid-template-columns:minmax(0,1fr)}.letter .portrait{max-width:420px;aspect-ratio:1/1}}
+.hk{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px clamp(28px,5vw,80px);align-items:end}
+.hk h2{font-size:clamp(40px,5vw,72px);max-width:15ch}
+@media(max-width:899px){.hk{grid-template-columns:minmax(0,1fr)}}
+
+/* каталог */
+.cats{margin-bottom:20px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ctab{position:relative;display:flex;align-items:center;gap:14px;min-height:88px;padding:12px 16px 12px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);color:var(--ink2);text-align:left;overflow:hidden;transition:border-color .3s,background .3s,color .3s}
+.ctab::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--acc2);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e)}
+.ctab[aria-pressed=true]{border-color:rgba(237,231,222,.55);background:var(--s2);color:var(--ink)}
+.ctab[aria-pressed=true]::before{transform:none}
+@media(hover:hover){.ctab:hover{border-color:var(--line2);color:var(--ink)}}
+.ctab .tpk{flex:none;display:flex;align-items:flex-end;justify-content:center;width:56px;height:64px}
+.ctab .tpk svg{height:100%;width:auto;flex:none;transition:transform .5s var(--e)}
+.ctab .tpk.trio svg{height:82%;margin-inline:-9px}
+.ctab .tpk.trio svg:nth-child(2){height:100%;position:relative;z-index:1}
+.ctab[aria-pressed=true] .tpk svg{transform:translateY(-3px)}
+.ctab b{display:block;font-size:16px;font-weight:500;color:inherit;line-height:1.25}
+.ctab small{display:block;margin-top:3px;font-size:13px;color:var(--ink3)}
+.cbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 24px;margin-bottom:32px;padding-block:6px;border-bottom:1px solid var(--line)}
+.cinfo{color:var(--ink2);font-size:15px;max-width:70ch}
+.cinfo b{color:var(--ink);font-weight:500}
+.gridwrap{position:relative}
+.ghosts{position:absolute;inset:0;pointer-events:none}
+.ghosts>*{position:absolute;margin:0}
+@media(max-width:899px){.tabs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:calc(-1 * var(--g));padding-inline:var(--g);scroll-padding-inline:var(--g)}.tabs::-webkit-scrollbar{display:none}.ctab{flex:none;width:214px;scroll-snap-align:start;min-height:80px}.ctab .tpk{width:44px;height:56px}}
+.tab{position:relative;flex:none;min-height:52px;padding:0 10px;border:0;background:none;color:var(--ink2);font-size:15px;white-space:nowrap}
+.tab sup{margin-left:3px;font-size:13px;color:var(--ink3);vertical-align:4px;line-height:0}
+.tab[aria-pressed=true],.tab[aria-selected=true]{color:var(--ink)}
+.tab[aria-pressed=true]::after,.tab[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--acc)}
+.sel{min-height:44px;padding:0 30px 0 10px;border:0;border-radius:var(--r);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b4aba0' stroke-width='1.5'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 8px center;color:var(--ink2);font-size:15px;-webkit-appearance:none;appearance:none}
+select option{background:#1b1816;color:#ede7de}
+.empty{grid-column:1/-1;padding:48px 0;color:var(--ink2)}
+
+/* підбір догляду */
+.quiz{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px)}
+.qg{margin-bottom:24px}
+.qg .lbl{display:block;margin-bottom:10px}
+.qres{margin-top:8px;padding-top:24px;border-top:1px solid var(--line2)}
+.qres ul{display:grid;gap:10px;margin:14px 0 18px}
+.qres li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center}
+.th{display:grid;place-items:center;width:56px;height:64px;background:radial-gradient(120% 95% at 28% 8%,#25201c,#100e0d)}
+.th svg{height:54px;width:auto}
+button.th{border:0;padding:0;cursor:pointer}
+.qres .tot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+@media(max-width:899px){.quiz{grid-template-columns:minmax(0,1fr)}}
+
+.dinfo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px;margin-top:28px}
+.dinfo div{padding-top:20px;border-top:1px solid var(--line2)}
+.dinfo svg{margin-bottom:14px}
+.dinfo h3{font-size:18px;margin-bottom:6px}
+.dinfo p{color:var(--ink2)}
+@media(max-width:899px){.dinfo{grid-template-columns:minmax(0,1fr)}}
+
+/* студія */
+.tall{aspect-ratio:5/6}
+.band.top .split{align-items:start}
+.band.top .split>.portrait,.band.top .tall{aspect-ratio:auto;height:clamp(320px,42vw,540px)}
+.tall svg{width:100%;height:100%}
+.addr{display:flex;gap:10px;align-items:flex-start;margin-top:20px;color:var(--ink2)}
+.addr svg{flex:none;margin-top:3px}
+.svc{border-top:1px solid var(--line2)}
+.svc li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 32px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line2)}
+.svc h3{font-size:19px}
+.svc p{font-size:15px;color:var(--ink2)}
+.svc .pr{font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:699px){.svc li{grid-template-columns:minmax(0,1fr) auto}.svc li>div:first-child{grid-column:1/-1}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.steps li{position:relative;padding-top:24px;border-top:1px solid var(--line2)}
+.steps li::before{content:"";position:absolute;top:-5px;left:0;width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.steps h3{font-size:19px;margin-bottom:8px}
+.steps p{color:var(--ink2);font-size:15px}
+@media(max-width:899px){.steps{grid-template-columns:minmax(0,1fr);gap:0;border-left:1px solid var(--line2);margin-left:4px}.steps li{padding:0 0 28px 24px;border-top:0}.steps li::before{top:6px;left:-5px}}
+.ba{position:relative;aspect-ratio:16/8;overflow:hidden;margin-bottom:24px;background:var(--s2);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize;--x:50%}
+.ba .lay{position:absolute;inset:0}
+.ba .lay svg{display:block;width:100%;height:100%}
+.ba .af{clip-path:inset(0 0 0 var(--x))}
+.ba .hd{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:var(--ink)}
+.ba .kn{position:absolute;top:50%;left:50%;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:var(--ink);color:#141110}
+.ba .lb{position:absolute;top:14px;padding:4px 10px;border-radius:var(--r);background:rgba(12,11,10,.75);font-size:13px}
+.ba .lb.l{left:14px}.ba .lb.r{right:14px}
+.ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.ba:has(input:focus-visible) .kn{outline:2px solid var(--ink);outline-offset:3px}
+@media(max-width:599px){.ba{aspect-ratio:4/3}}
+.works{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.works.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.works figure>div{aspect-ratio:4/5;overflow:hidden;background:var(--s2)}
+.works svg{display:block;width:100%;height:100%}
+.works figcaption{padding-top:12px;font-size:15px}
+.works figcaption span{display:block;font-size:14px;color:var(--ink3)}
+@media(max-width:899px){.works,.works.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+.team{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.team .av{display:grid;place-items:center;aspect-ratio:1/1;margin-bottom:14px;background:var(--s1);color:var(--ink3);font-size:clamp(28px,3vw,40px);font-weight:500;letter-spacing:.04em}
+.team p{color:var(--ink2);font-size:15px}
+@media(max-width:699px){.team{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+.arrows{display:flex;gap:8px}
+.arrows .btn{width:48px;padding:0}
+.rev{overflow:hidden;touch-action:pan-y}
+.rtrack{display:flex;transition:transform .6s var(--e)}
+.rslide{flex:0 0 100%;padding-right:2px}
+.rslide blockquote{max-width:30ch;font-size:clamp(24px,2.8vw,36px);line-height:1.3;letter-spacing:-.01em}
+.rslide cite{display:block;margin-top:24px;font-style:normal;color:var(--ink2)}
+.dots{display:flex;gap:0;margin-top:20px;margin-left:-13px}
+.dots button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none}
+.dots button::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--line2);transition:background-color .3s}
+.dots button[aria-current=true]::after{background:var(--ink)}
+
+/* форми */
+.form{display:grid;gap:4px}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+@media(max-width:599px){.f2{grid-template-columns:minmax(0,1fr)}}
+.lbl,.f label,.f>span{font-size:14px;color:var(--ink2)}
+.inp{display:block;width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--line2);border-radius:var(--r);background:var(--s1);color:var(--ink);font-size:16px;line-height:1.4;transition:border-color .2s,box-shadow .2s}
+textarea.inp{resize:vertical;min-height:96px}
+select.inp{-webkit-appearance:none;appearance:none;padding-right:40px;background:var(--s1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b4aba0' stroke-width='1.5'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center}
+input[type=date].inp{color-scheme:dark}
+.inp::placeholder{color:var(--ink3)}
+.inp:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.inp[aria-invalid=true]{border-color:var(--err)}
+.er{font-size:14px;color:var(--err)}
+.er:empty{display:none}
+.band.s1 .inp{background:var(--bg)}
+.fs{min-width:0;margin:0 0 28px;padding:0;border:0}
+.fs legend{margin-bottom:16px;padding:0;font-size:20px;font-weight:500}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--line2);border-radius:var(--r)}
+.seg label{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--r);color:var(--ink2);font-size:15px;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:#141110}
+.seg label:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.days label{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;min-height:68px;padding:8px 0;border:1px solid var(--line2);border-radius:var(--r);color:var(--ink3);font-size:13px;line-height:1.25;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.days b{font-size:19px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.days input{position:absolute;opacity:0;pointer-events:none}
+.days label:has(input:checked){background:var(--ink);border-color:var(--ink);color:#4a423b}
+.days label:has(input:checked) b{color:#141110}
+.days label:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+@media(hover:hover){.days label:hover{border-color:var(--ink3)}}
+.f:has(#bkDate[aria-invalid=true]) .days label{border-color:rgba(242,160,160,.45)}
+.rc{display:grid;gap:10px}
+.rc label{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line2);border-radius:var(--r);cursor:pointer;transition:border-color .2s,background-color .2s}
+.rc input{display:grid;place-items:center;flex:none;width:20px;height:20px;margin:1px 0 0;border:1.5px solid var(--ink2);border-radius:50%;-webkit-appearance:none;appearance:none}
+.rc input:checked{border-color:var(--ink)}
+.rc input:checked::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.rc label:has(input:checked){border-color:var(--ink);background:var(--s1)}
+.rc b{display:block;margin-bottom:2px;font-weight:500}
+.rc span{display:block;font-size:14px;color:var(--ink2);line-height:1.45}
+.cb{position:relative}
+.cbl{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:5;display:none;max-height:244px;overflow:auto;padding:4px 0;border:1px solid var(--line2);border-radius:var(--r);background:var(--s2);box-shadow:var(--sh)}
+.cbl.on{display:block}
+.cbl li{display:flex;align-items:center;min-height:44px;padding:0 14px;cursor:pointer}
+.cbl li[aria-selected=true],.cbl li:hover{background:var(--s3)}
+.cbl li small{margin-left:8px;color:var(--ink3);font-size:13px}
+.done{padding:28px;border:1px solid var(--line2);border-radius:var(--r)}
+.done svg{margin-bottom:14px;color:var(--ok)}
+.done h3{margin-bottom:8px}
+.done p{color:var(--ink2)}
+.note{font-size:13px;color:var(--ink3);margin-top:10px}
+
+/* курси */
+.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.course{display:flex;flex-direction:column;padding:clamp(24px,3vw,40px);background:var(--bg);border:1px solid var(--line)}
+.course h3{font-family:var(--serif);font-weight:500;letter-spacing:0;font-size:clamp(32px,3vw,40px);margin-bottom:12px}
+.course>p{color:var(--ink2)}
+.course dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:28px 0;padding:20px 0;border-block:1px solid var(--line)}
+.course dt{font-size:13px;color:var(--ink3);margin-bottom:4px}
+.course dd{font-size:17px;font-weight:500}
+.course dd.big{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.course h4{margin-bottom:12px}
+.course ul{display:grid;gap:10px;margin-bottom:32px}
+.course li{display:flex;gap:12px;color:var(--ink2)}
+.course li svg{flex:none;margin-top:4px;color:var(--ink)}
+.course .btn{margin-top:auto}
+@media(min-width:900px){.courses{row-gap:0}.course{display:grid;grid-row:span 6;grid-template-rows:subgrid;row-gap:0}}
+@media(max-width:899px){.courses{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.course dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.roles li{padding-top:20px;border-top:1px solid var(--line2)}
+.roles h3{font-size:20px;margin-bottom:8px}
+.roles p{color:var(--ink2);font-size:15px}
+@media(max-width:899px){.roles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:499px){.roles{grid-template-columns:minmax(0,1fr)}}
+.tm{margin-top:24px;padding-left:16px;border-left:2px solid var(--acc);color:var(--ink2);font-size:15px;max-width:52ch}
+.phil .quote{max-width:26ch;font-size:clamp(34px,4.4vw,62px);line-height:1.1}
+
+/* контакти */
+.cgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);margin-top:clamp(24px,4vw,48px)}
+.cgrid .big{font-size:clamp(24px,2.6vw,34px);line-height:1.25;letter-spacing:-.01em;font-weight:500;margin-bottom:20px}
+.clist{border-top:1px solid var(--line2)}
+.clist div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 24px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line2)}
+.clist dt{color:var(--ink3);font-size:15px}
+.clist dd a{display:inline-flex;align-items:center;min-height:44px;font-size:clamp(17px,1.6vw,20px);font-weight:500;text-decoration:none}
+.clist dd a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+@media(max-width:899px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:499px){.clist div{grid-template-columns:minmax(0,1fr);gap:0}}
+
+/* підвал */
+footer{padding:clamp(48px,6vw,80px) var(--g) 0;border-top:1px solid var(--line)}
+.fcols{display:grid;grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,2fr));gap:32px}
+.fcols .logo{margin-bottom:8px}
+.fcols>div>p{color:var(--ink2);font-size:15px;max-width:34ch}
+.fcols h3{margin-bottom:8px;font-size:14px;font-weight:400;color:var(--ink3);letter-spacing:0}
+.fcols a:not(.logo),.fcols button{display:flex;align-items:center;min-height:40px;padding:0;border:0;background:none;color:var(--ink2);font-size:15px;text-align:left;text-decoration:none}
+.fcols a:not(.logo):hover,.fcols button:hover{color:var(--ink)}
+@media(max-width:899px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}.fcols>div:first-child{grid-column:1/-1}.fcols a:not(.logo),.fcols button{min-height:44px}}
+.giant{--fill:0%;margin:clamp(40px,6vw,80px) 0 0;font-family:var(--serif);font-size:min(31vw,430px);font-weight:600;line-height:.8;letter-spacing:.01em;text-align:center;white-space:nowrap;color:transparent;background:linear-gradient(to top,var(--acc) var(--fill),rgba(237,231,222,.07) var(--fill));-webkit-background-clip:text;background-clip:text;user-select:none;-webkit-user-select:none;padding-bottom:.06em}
+.fbar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 24px;padding:18px 0 calc(22px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:13px;color:var(--ink3)}
+.fbar a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink2)}
+
+/* шари: тло, кошик, картка, оформлення, адмінка */
+.veil{position:fixed;inset:0;z-index:55;background:rgba(5,4,4,.66);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.veil.on{opacity:1;visibility:visible;transition:opacity .35s}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:60;display:flex;flex-direction:column;width:min(440px,100%);background:var(--bg);border-left:1px solid var(--line);transform:translateX(100%);visibility:hidden;transition:transform .45s var(--e),visibility 0s .45s}
+.drawer.wide{width:min(600px,100%)}
+.drawer.open{transform:none;visibility:visible;transition:transform .45s var(--e)}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:10px 12px 10px 24px;border-bottom:1px solid var(--line)}
+.dh h2{font-size:22px;letter-spacing:-.01em}
+.dh .small{margin-top:4px}
+.db{flex:1;overflow:auto;padding:4px 24px 24px;overscroll-behavior:contain}
+.df{padding:20px 24px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.ship{padding:14px 24px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.ship .tr{height:3px;margin-top:10px;background:var(--s3)}
+.ship .tr i{display:block;height:100%;width:var(--p,0%);background:var(--acc);transition:width .5s var(--e)}
+.ship b{color:var(--ink);font-weight:500}
+.ln{display:grid;grid-template-columns:76px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.ln .th{width:76px;height:92px}
+.ln .th svg{height:78px}
+.ln h3{font-size:16px;line-height:1.35}
+.ln .meta{font-size:14px;color:var(--ink3);margin:2px 0 10px}
+.ln .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ln .lsum{font-weight:500;font-variant-numeric:tabular-nums}
+.ln .rm{min-height:44px;padding:0;border:0;background:none;color:var(--ink3);font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.ln .rm:hover{color:var(--ink)}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:var(--r)}
+.qty button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none}
+.qty output{min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+.tline{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--ink2);font-size:15px}
+.tline.big{margin:12px 0 16px;color:var(--ink);font-size:20px;font-weight:500}
+.tline .num{color:var(--ink)}
+.dlinks{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 16px;margin-top:6px}
+.dlinks .link{color:var(--ink2);font-size:14px;font-weight:400}
+.cempty{padding:40px 0;text-align:center}
+.cempty svg{color:var(--ink3);margin-bottom:14px}
+.cempty p{margin-bottom:22px;color:var(--ink2)}
+.undo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px 16px;background:var(--s1);font-size:15px}
+
+.sheet{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;visibility:hidden;pointer-events:none;transition:visibility 0s .4s}
+.sheet.open{visibility:visible;transition:none}
+.panel{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(1080px,100%);max-height:calc(100dvh - 48px);overflow:auto;background:var(--bg);box-shadow:var(--sh);opacity:0;transform:translateY(20px) scale(.985);transition:opacity .35s var(--e),transform .45s var(--e);pointer-events:auto;overscroll-behavior:contain}
+.sheet.open .panel{opacity:1;transform:none}
+.panel>.x{position:absolute;top:10px;right:10px;z-index:3;background:rgba(12,11,10,.6)}
+.pstage{position:sticky;top:0;align-self:start;min-height:520px;height:calc(100dvh - 48px);max-height:760px;touch-action:pan-y}
+.pstage .part{position:absolute;inset:8% 10% 14%;display:grid;place-items:center}
+.pstage .part svg{height:100%;width:auto}
+.pnav{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:4px}
+.pnav .small{margin:0 6px;font-variant-numeric:tabular-nums}
+.pinfo{display:flex;flex-direction:column;gap:18px;padding:clamp(24px,3.4vw,48px)}
+.pinfo h2{font-size:clamp(34px,3.4vw,46px);padding-right:36px}
+.pprice{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.pprice span{margin-left:8px;font-size:15px;font-weight:400;color:var(--ink3)}
+.buy{display:flex;gap:10px;align-items:stretch}
+.buy .btn{flex:1;padding-inline:16px;white-space:nowrap}
+.buy .qty{flex:none}
+.pinfo details{border-top:1px solid var(--line)}
+.pinfo details:last-of-type{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;font-weight:500;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;font-weight:300;color:var(--ink2)}
+details[open]>summary::after{content:"−"}
+details>p,details>div{padding-bottom:18px;color:var(--ink2);font-size:15px}
+.added{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:-6px;color:var(--ok);font-size:15px}
+.added:empty{display:none}
+.added .link{color:var(--ink)}
+.more h3{font-size:17px;margin-bottom:12px}
+.more ul{display:grid;gap:10px}
+.more li{display:grid;grid-template-columns:56px minmax(0,1fr) 44px;gap:14px;align-items:center}
+.more .nm{min-height:44px;padding:0;border:0;background:none;font-size:15px;line-height:1.35;text-align:left}
+.more .nm span{display:block;color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
+.more .ibtn{border:1px solid var(--line2)}
+@media(max-width:799px){
+  .sheet{place-items:end stretch;padding:0}
+  .panel{grid-template-columns:minmax(0,1fr);max-height:94dvh;border-radius:14px 14px 0 0;transform:translateY(100%);opacity:1;transition:transform .45s var(--e)}
+  .pstage{position:relative;min-height:0;height:min(64vw,340px)}
+  .pstage .part{inset:8% 10% 18%}
+  .pinfo{padding:20px 20px 0}
+  .buy{position:sticky;bottom:0;z-index:2;margin:0 -20px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+  .pinfo>:last-child{padding-bottom:24px}
+}
+
+.co{position:fixed;inset:0;z-index:70;overflow:auto;background:var(--bg);visibility:hidden;opacity:0;transform:translateY(16px);transition:opacity .35s,transform .45s var(--e),visibility 0s .45s;overscroll-behavior:contain}
+.co.open{visibility:visible;opacity:1;transform:none;transition:opacity .35s,transform .45s var(--e)}
+.cohd{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:16px;height:var(--hh);padding:0 var(--g);background:rgba(12,11,10,.94);border-bottom:1px solid var(--line)}
+.cohd .link{margin-left:auto;color:var(--ink2);font-weight:400}
+.cowrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,72px);max-width:var(--w);margin:0 auto;padding:clamp(24px,4vw,48px) var(--g) 80px}
+.cowrap h2{margin-bottom:28px;font-size:clamp(30px,3vw,40px)}
+.sum{align-self:start;position:sticky;top:calc(var(--hh) + 24px);padding:24px;background:var(--s1)}
+.sum h3{font-size:19px;margin-bottom:8px}
+.sum .ln{grid-template-columns:56px minmax(0,1fr) auto;gap:14px;padding:14px 0;align-items:center}
+.sum .ln .th{width:56px;height:64px}
+.sum .ln .th svg{height:54px}
+.sum .ln h4{font-size:15px;font-weight:400}
+.sum .ln .meta{margin:0}
+@media(max-width:899px){.cowrap{grid-template-columns:minmax(0,1fr)}.sum{position:static;order:-1}}
+.okbox{max-width:640px;margin:0 auto;padding:clamp(40px,8vw,96px) var(--g) 80px}
+.okbox svg{color:var(--ok);margin-bottom:20px}
+.okbox h2{margin-bottom:12px}
+.okbox .lead{margin-bottom:28px}
+.okbox dl{margin-bottom:32px;border-top:1px solid var(--line2)}
+.okbox dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line2)}
+.okbox dt{color:var(--ink3)}
+
+.pop{position:fixed;top:120px;right:var(--g);z-index:50;width:min(380px,calc(100% - 2 * var(--g)));padding:18px;background:var(--s2);border:1px solid var(--line);box-shadow:var(--sh);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .25s,transform .3s var(--e),visibility 0s .3s}
+.pop.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .3s var(--e)}
+.pop .ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -8px 10px 0;font-size:15px;font-weight:500}
+.pop .ph svg{color:var(--ok)}
+.pop .ph span{display:inline-flex;align-items:center;gap:8px}
+.pop .it{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:16px}
+.pop .it p{font-size:15px;line-height:1.35}
+.pop .it .small{display:block;margin-top:2px;font-size:14px}
+.pop .bt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pop .bt .btn{padding-inline:10px;font-size:14px}
+
+/* адмінка */
+.atabs{display:flex;gap:2px;overflow-x:auto;padding:0 14px;border-bottom:1px solid var(--line)}
+.ap{margin-top:16px;border:1px solid var(--line);background:var(--s1)}
+.ap>summary{padding:0 16px}
+.ap>div{padding:0 16px 16px}
+.ap .inp{min-height:44px;padding:9px 12px;background:var(--bg)}
+.ap textarea.inp{min-height:72px}
+.vr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.adel{margin-top:8px;color:var(--err)}
+.anew{margin-top:16px}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}.view.leave{display:none}}
+
+/* ---------- рух: заставка, поява літер, живий текст ---------- */
+#intro{display:none}
+.intro #intro{position:fixed;inset:0;z-index:300;display:grid;place-content:center;justify-items:center;gap:22px;background:var(--bg);clip-path:inset(0 0 0 0);transition:clip-path 1.05s cubic-bezier(.76,0,.24,1);cursor:pointer}
+.intro #intro.out{clip-path:inset(0 0 100% 0);pointer-events:none}
+.intro body{overflow:hidden}
+.in-w{display:flex;font:600 clamp(80px,15vw,180px)/.9 var(--serif);letter-spacing:.04em;color:var(--ink)}
+.in-w span{display:block;opacity:0;filter:blur(18px);transform:translateY(.12em) scale(1.1);animation:inL 1.2s var(--e) forwards;animation-delay:calc(var(--i) * 120ms + 100ms)}
+.in-l{position:relative;width:min(220px,44vw);height:1px;background:var(--line);overflow:hidden}
+.in-l i{position:absolute;inset:0;background:var(--acc2);transform:scaleX(0);transform-origin:left;animation:inB 1.3s var(--e) .35s forwards}
+.in-t{font-size:15px;color:var(--ink2);letter-spacing:.02em;opacity:0;animation:inT 1s var(--e) .8s forwards}
+@keyframes inL{to{opacity:1;filter:blur(0);transform:none}}
+@keyframes inB{to{transform:none}}
+@keyframes inT{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sp .wd{display:inline-block;white-space:nowrap}
+.sp .it{font-style:italic}
+@media(prefers-reduced-motion:no-preference){
+  .js .view h1:not(.sp){opacity:0}
+  .sp .ch{display:inline-block;opacity:0;filter:blur(10px);transform:translateY(.3em);transition:opacity .8s var(--e),filter 1s var(--e),transform 1.1s var(--e);transition-delay:min(calc(var(--i) * 26ms), 1.2s)}
+  .sp.in .ch{opacity:1;filter:blur(0);transform:none}
+  .js .hero .eyebrow,.js .hero .lead,.js .hero .cta,.js .facts li{opacity:0;transform:translateY(16px);transition:opacity 1s var(--e),transform 1.1s var(--e)}
+  .ready .hero .eyebrow{opacity:1;transform:none}
+  .ready .hero .lead{opacity:1;transform:none;transition-delay:.55s}
+  .ready .hero .cta{opacity:1;transform:none;transition-delay:.75s}
+  .ready .facts li{opacity:1;transform:none;transition-delay:calc(.9s + var(--i, 0) * 90ms)}
+  .js .hstage .hp{opacity:0;transform:translateY(40px);transition:opacity 1.1s var(--e),transform 1.4s var(--e);transition-delay:calc(var(--i) * 110ms + .2s)}
+  .ready .hstage .hp{opacity:1;transform:none}
+  .lit .lw{color:rgba(237,231,222,.2);transition:color .45s}
+  .lit .lw.on{color:var(--ink)}
+  .sign.wr{clip-path:inset(-20% 100% -20% 0);transition:clip-path 1.9s cubic-bezier(.55,.1,.3,1) .2s}
+  .sign.wr.in{clip-path:inset(-20% -10% -20% 0)}
+}
+</style>
+<script>
+(function(){var d=document.documentElement;d.classList.add('js');
+var rm=matchMedia('(prefers-reduced-motion: reduce)').matches,seen=false;try{seen=!!sessionStorage.getItem('insha-intro')}catch(e){}
+var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.add('intro');})();
+</script>
+</head>
+<body>
+<div id="intro" aria-hidden="true"><div class="in-w"><span style="--i:0">І</span><span style="--i:1">Н</span><span style="--i:2">Ш</span><span style="--i:3">А</span></div><div class="in-l"><i></i></div><p class="in-t">догляд · навчання · студія</p></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gS" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".13" stop-color="#fff" stop-opacity=".15"/><stop offset=".3" stop-color="#fff" stop-opacity=".03"/><stop offset=".62" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+    <linearGradient id="gT" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+    <radialGradient id="gC"><stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gSheen" x1="0" x2="0" y1="0" y2="1"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity=".02"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gRoot" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+  </defs>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-ar" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-al" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="M15 24.5l6 6 12-13"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h11"/><path d="M15 12.5h5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M9 7l-4 5 4 5M15 7l4 5-4 5"/></symbol>
+</svg>
+<a class="skip" href="#main">Перейти до змісту</a>
+
+<div class="demo" role="note"><span>Демо: тексти, ціни й фото тимчасові</span><button type="button" id="admOpen">Адмінка</button></div>
+
+<header class="hdr" id="hdr">
+  <div class="hin">
+    <button class="ibtn burger" id="burger" type="button" aria-label="Відкрити меню" aria-expanded="false" aria-controls="mnav"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <!-- Тут буде SVG-логотип «ІНША» від Марини -->
+    <a class="logo" href="#home" aria-label="ІНША, на головну">ІНША</a>
+    <nav class="nav" aria-label="Головне меню">
+      <a href="#brand" data-v="brand">Догляд</a><a href="#edu" data-v="edu">Навчання</a><a href="#studio" data-v="studio">Студія</a><a href="#founder" data-v="founder">Засновниця</a><a href="#contacts" data-v="contacts">Контакти</a>
+    </nav>
+    <div class="hr">
+      <a class="link hbook" href="#booking">Записатися у студію</a>
+      <button class="ibtn" id="cartBtn" type="button" aria-label="Кошик" aria-controls="cart"><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-bag"/></svg><span class="cnt" id="cnt" hidden>0</span></button>
+    </div>
+  </div>
+</header>
+
+<div class="mnav" id="mnav" aria-hidden="true">
+  <nav aria-label="Мобільне меню">
+    <a href="#brand" data-v="brand">Догляд</a><a href="#edu" data-v="edu">Навчання</a><a href="#studio" data-v="studio">Студія</a><a href="#founder" data-v="founder">Засновниця</a><a href="#contacts" data-v="contacts">Контакти</a>
+  </nav>
+  <div class="mfoot">
+    <a class="btn pri block" href="#booking">Записатися у студію</a>
+    <a class="btn block" href="#brand">Каталог догляду</a>
+  </div>
+</div>
+
+<main id="main">
+  <!-- ГОЛОВНА -->
+  <div class="view" id="home">
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <p class="eyebrow">Colorist · але трохи ІНША</p>
+          <h1 tabindex="-1">Догляд для фарбованого волосся <em>від колористки</em></h1>
+          <p class="lead">Шампуні, маски й олія бренду «ІНША». Марина Тимошенко створила їх для клієнток своєї студії, щоб колір після фарбування довше лишався чистим і глибоким.</p>
+          <div class="cta"><a class="btn pri" href="#brand">Перейти до каталогу</a><a class="btn" href="#booking">Записатися у студію</a></div>
+        </div>
+        <div class="stage hstage" id="heroArt" role="img" aria-label="Засоби «ІНША»: шампунь, маска, крем-флюїд і олія"></div>
+      </div>
+    </section>
+    <section class="facts" aria-label="Доставка, оплата, консультація">
+      <ul class="wrap">
+        <li><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-truck"/></svg><div><b>Доставка Новою поштою</b>По всій Україні, у відділення чи поштомат</div></li>
+        <li><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-wallet"/></svg><div><b>Оплата при отриманні</b>Або переказом за реквізитами</div></li>
+        <li><svg class="i" width="24" height="24" aria-hidden="true"><use href="#i-chat"/></svg><div><b>Порада колористки</b>Підкажемо догляд у Viber</div></li>
+      </ul>
+    </section>
+    <section class="band" aria-labelledby="rtH">
+      <div class="wrap">
+        <div class="sh"><h2 id="rtH">Догляд <em>після фарбування</em></h2><p>Чотири кроки, які Марина радить клієнткам після салону. Беріть окремо або одразу набором.</p></div>
+        <div class="rail" id="routine"></div>
+        <div class="bundle" id="bundle"></div>
+      </div>
+    </section>
+    <section class="band s1" aria-labelledby="dirH">
+      <div class="wrap">
+        <div class="sh"><h2 id="dirH">Бренд, студія і школа</h2><p>Під назвою «ІНША» працюють лінійка догляду, студія колористики в Богуславі та авторське навчання для майстрів.</p></div>
+        <div class="dirs" id="dirs"></div>
+      </div>
+    </section>
+    <section class="band" aria-label="Слово засновниці">
+      <div class="wrap letter">
+        <div class="portrait ph-img"><span>Тут буде фото Марини</span></div>
+        <div>
+          <span class="eyebrow">Від засновниці</span>
+          <blockquote class="quote lit">«Колір — це не про тренди. Це про те, якою ви бачите себе в дзеркалі. Тому — «ІНША».»</blockquote>
+          <p class="sign wr" aria-hidden="true">Марина</p>
+          <p class="small">Марина Тимошенко — засновниця бренду «ІНША», колористка, викладачка і наставниця</p>
+          <a class="link" href="#founder" style="margin-top:14px">Більше про Марину <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-ar"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <section class="band s1" aria-labelledby="hkH">
+      <div class="wrap hk">
+        <h2 id="hkH">Шатуш і AirTouch — <em>за 4 години, без фольги</em></h2>
+        <div>
+          <p class="lead">Студія «ІНША» в Богуславі: фарбування, тонування, стрижки й відновлення волосся.</p>
+          <div class="cta"><a class="btn light" href="#booking">Записатися</a><a class="btn" href="#services">Ціни на послуги</a></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ДОГЛЯД / КАТАЛОГ -->
+  <div class="view" id="brand">
+    <section class="band top">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Догляд</span></nav>
+        <div class="sh"><h1 tabindex="-1">Догляд для волосся <em>«ІНША»</em></h1><p>Професійні засоби для дому. Відправляємо Новою поштою по всій Україні, оплата при отриманні.</p></div>
+        <div class="cats" id="catalog">
+          <div class="tabs" id="tabs" role="group" aria-label="Категорії"></div>
+        </div>
+        <div class="cbar">
+          <p class="cinfo" id="cinfo" aria-live="polite"></p>
+          <label><span class="sr">Сортування</span><select class="sel" id="sort"><option value="">Спочатку рекомендовані</option><option value="asc">Спочатку дешевші</option><option value="desc">Спочатку дорожчі</option></select></label>
+        </div>
+        <div class="gridwrap"><div class="grid" id="grid"></div><div class="ghosts" id="ghosts" aria-hidden="true" inert></div></div>
+      </div>
+    </section>
+    <section class="band s1" id="quiz" aria-labelledby="qzH">
+      <div class="wrap quiz">
+        <div><h2 id="qzH">Підберемо догляд за двома питаннями</h2><p class="lead" style="margin-top:20px">Оберіть відповіді — і побачите набір, який Марина радить у такому випадку.</p></div>
+        <div id="qz"></div>
+      </div>
+    </section>
+    <section class="band" aria-labelledby="dlH">
+      <div class="wrap">
+        <h2 id="dlH">Доставка й оплата</h2>
+        <div class="dinfo">
+          <div><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-truck"/></svg><h3>Нова пошта</h3><p>Відправляємо по всій Україні у відділення або поштомат. Доставка зазвичай 1–3 дні.</p></div>
+          <div><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-wallet"/></svg><h3>Оплата</h3><p>Накладений платіж при отриманні або переказ за реквізитами після підтвердження.</p></div>
+          <div><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-chat"/></svg><h3>Консультація</h3><p>Не знаєте, що обрати? Напишіть у Viber — Марина підкаже догляд під ваше волосся.</p></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- НАВЧАННЯ -->
+  <div class="view" id="edu">
+    <section class="band top">
+      <div class="wrap split">
+        <div>
+          <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Навчання</span></nav>
+          <h1 tabindex="-1">Навчання колористики <em>з Мариною Тимошенко</em></h1>
+          <p class="lead" style="margin-top:22px">Авторські курси від практикуючої колористки: теорія кольору, техніки фарбування і практика на моделях. Для початківців і майстрів.</p>
+          <div class="cta"><a class="btn pri" href="#courses">Обрати курс</a><a class="btn" data-tg href="https://t.me/insha_school" target="_blank" rel="noopener">Канал школи в Telegram</a></div>
+        </div>
+        <div class="portrait ph-img"><span>Тут буде фото з навчання</span></div>
+      </div>
+    </section>
+    <section class="band s1" id="courses" aria-labelledby="crH">
+      <div class="wrap"><h2 id="crH" class="mb">Курси</h2><div class="courses" id="crs"></div></div>
+    </section>
+    <section class="band" aria-labelledby="mtH">
+      <div class="wrap split">
+        <h2 id="mtH">Як навчає Марина</h2>
+        <div>
+          <p class="lead">Так, як працює сама: від діагностики волосся до догляду після фарбування. Мало теорії заради теорії — багато практики на моделях і розбору ваших робіт.</p>
+          <p class="lead" style="margin-top:16px">Після курсу учениці можуть звертатися з питаннями щодо своїх перших робіт.</p>
+        </div>
+      </div>
+    </section>
+    <section class="band s1" aria-labelledby="swH">
+      <div class="wrap"><div class="sh"><h2 id="swH">Роботи учениць</h2><p>Поки що ілюстрації відтінків. Тут будуть фото робіт учениць — з їхнього дозволу.</p></div><div class="works four" id="sw"></div></div>
+    </section>
+    <section class="band" id="apply" aria-labelledby="apH">
+      <div class="wrap split" style="align-items:start">
+        <div><h2 id="apH">Заявка на навчання</h2><p class="lead" style="margin-top:20px">Залиште контакти — Марина розповість про найближчий потік, програму й умови.</p></div>
+        <div id="apBox">
+          <form class="form" id="apForm" novalidate>
+            <div class="f"><label for="apName">Ім’я</label><input class="inp" id="apName" name="name" autocomplete="name" required><span class="er" id="apName-e"></span></div>
+            <div class="f"><label for="apPhone">Телефон</label><input class="inp" id="apPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 00 000 00 00" required><span class="er" id="apPhone-e"></span></div>
+            <div class="f"><label for="apCourse">Курс</label><select class="inp" id="apCourse" name="course" required></select><span class="er" id="apCourse-e"></span></div>
+            <button class="btn pri block" type="submit">Надіслати заявку</button>
+            <p class="note">Демо: заявка поки нікуди не надсилається.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- СТУДІЯ -->
+  <div class="view" id="studio">
+    <section class="band top">
+      <div class="wrap split">
+        <div>
+          <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Студія</span></nav>
+          <h1 tabindex="-1">Студія колористики <em>«ІНША»</em> в Богуславі</h1>
+          <p class="lead" style="margin-top:22px">Фарбування, шатуш і AirTouch, тонування, стрижки та відновлення волосся. Колір підбираємо під вас, а не під тренд.</p>
+          <p class="addr"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-pin"/></svg><span id="stAddr"></span></p>
+          <div class="cta"><a class="btn pri" href="#booking">Записатися онлайн</a><a class="btn" data-viber href="https://viber.click/380636991157" target="_blank" rel="noopener">Написати у Viber</a></div>
+        </div>
+        <div class="stage tall" id="stArt" role="img" aria-label="Ілюстрація: пасмо волосся після фарбування AirTouch"></div>
+      </div>
+    </section>
+    <section class="band s1" id="services" aria-labelledby="svH">
+      <div class="wrap"><div class="sh"><h2 id="svH">Послуги і ціни</h2><p>Точну вартість Марина назве після консультації: вона залежить від довжини й стану волосся.</p></div><ul class="svc" id="svc"></ul></div>
+    </section>
+    <section class="band" aria-labelledby="vsH">
+      <div class="wrap">
+        <h2 id="vsH" class="mb">Як проходить візит</h2>
+        <ol class="steps">
+          <li><h3>Знайомство</h3><p>Говоримо про те, чого ви хочете, і дивимось на стан волосся. Без поспіху.</p></li>
+          <li><h3>Підбір відтінку</h3><p>Шукаємо колір, який пасує саме вам, з урахуванням тону шкіри й вашого стилю.</p></li>
+          <li><h3>Фарбування</h3><p>Делікатна робота з кольором і доглядом у процесі, щоб волосся лишалося живим.</p></li>
+          <li><h3>Догляд удома</h3><p>Підкажемо, як зберегти колір, і підберемо <a href="#brand">засоби «ІНША»</a>.</p></li>
+        </ol>
+      </div>
+    </section>
+    <section class="band s1" id="works" aria-labelledby="wkH">
+      <div class="wrap">
+        <div class="sh"><h2 id="wkH">Роботи</h2><p>Поки що це ілюстрації відтінків. Фото робіт «до» і «після» Марина додасть сама — повзунок нижче вже працює.</p></div>
+        <div class="ba" id="ba">
+          <div class="lay" id="baB"></div>
+          <div class="lay af" id="baA"></div>
+          <span class="lb l">До</span><span class="lb r">Після</span>
+          <div class="hd" aria-hidden="true"><span class="kn"><svg class="i" width="22" height="22"><use href="#i-swap"/></svg></span></div>
+          <input type="range" id="baR" min="0" max="100" value="50" aria-label="Порівняння до і після, положення розділювача">
+        </div>
+        <div class="works" id="wk"></div>
+      </div>
+    </section>
+    <section class="band" aria-labelledby="tmH">
+      <div class="wrap"><h2 id="tmH" class="mb">Команда</h2><div class="team" id="team"></div></div>
+    </section>
+    <section class="band s1" aria-labelledby="rvH">
+      <div class="wrap">
+        <div class="sh"><h2 id="rvH">Відгуки</h2><div class="arrows"><button class="btn" type="button" id="rPrev" aria-label="Попередній відгук"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-al"/></svg></button><button class="btn" type="button" id="rNext" aria-label="Наступний відгук"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-ar"/></svg></button></div></div>
+        <div class="rev" role="region" aria-roledescription="слайдер" aria-label="Відгуки клієнток"><div class="rtrack" id="rTrack" tabindex="0"></div></div>
+        <div class="dots" id="rDots"></div>
+      </div>
+    </section>
+    <section class="band" id="booking" aria-labelledby="bkH">
+      <div class="wrap split" style="align-items:start">
+        <div>
+          <h2 id="bkH">Запис у студію</h2>
+          <p class="lead" style="margin-top:20px">Залиште заявку — Марина зв’яжеться з вами, щоб узгодити день і час.</p>
+          <p class="small" style="margin-top:28px">Або напишіть напряму:</p>
+          <div class="cta" style="margin-top:12px"><a class="btn" data-viber href="https://viber.click/380636991157" target="_blank" rel="noopener">Viber</a><a class="btn" data-ig href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Direct в Instagram</a></div>
+        </div>
+        <div id="bkBox">
+          <form class="form" id="bkForm" novalidate>
+            <div class="f"><label for="bkSvc">Послуга</label><select class="inp" id="bkSvc" required></select><span class="er" id="bkSvc-e"></span></div>
+            <div class="f"><span class="lbl" id="bkDateL">Бажаний день</span><div class="days" id="bkDays" role="radiogroup" aria-labelledby="bkDateL" aria-describedby="bkDate-e bkDateN"></div><input class="inp" id="bkDate" type="text" hidden data-focus="#bkDays input"><span class="er" id="bkDate-e"></span><p class="note" id="bkDateN">Потрібен пізніший день — напишіть про це в коментарі.</p></div>
+            <div class="f"><span class="lbl" id="bkTimeL">Зручний час</span><div class="seg" role="radiogroup" aria-labelledby="bkTimeL"><label><input type="radio" name="bkTime" value="Зранку" checked>Зранку</label><label><input type="radio" name="bkTime" value="Вдень">Вдень</label><label><input type="radio" name="bkTime" value="Увечері">Увечері</label></div></div>
+            <div class="f2">
+              <div class="f"><label for="bkName">Ім’я</label><input class="inp" id="bkName" autocomplete="name" required><span class="er" id="bkName-e"></span></div>
+              <div class="f"><label for="bkPhone">Телефон</label><input class="inp" id="bkPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 00 000 00 00" required><span class="er" id="bkPhone-e"></span></div>
+            </div>
+            <div class="f"><label for="bkNote">Коментар <span class="muted">(необов’язково)</span></label><textarea class="inp" id="bkNote" rows="3" placeholder="Наприклад: хочу освітлити кінчики"></textarea></div>
+            <button class="btn pri block" type="submit">Надіслати заявку на запис</button>
+            <p class="note">Демо: заявка поки нікуди не надсилається.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ЗАСНОВНИЦЯ -->
+  <div class="view" id="founder">
+    <section class="band top">
+      <div class="wrap split">
+        <div class="portrait ph-img"><span>Тут буде портрет Марини</span></div>
+        <div>
+          <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Засновниця</span></nav>
+          <h1 tabindex="-1">Марина Тимошенко</h1>
+          <p class="lead" style="margin-top:22px">Колористка, засновниця бренду «ІНША», викладачка і наставниця. Під однією назвою в неї працюють студія, школа і власна лінійка догляду — одна філософія в трьох напрямках.</p>
+          <p class="tm">Права на бренд «ІНША» документально закріплені за Мариною Тимошенко: є свідоцтво на торговельну марку та власний логотип.</p>
+          <div class="cta"><a class="btn pri" href="#booking">Записатися до Марини</a><a class="btn" href="#courses">Курси навчання</a></div>
+        </div>
+      </div>
+    </section>
+    <section class="band s1" aria-labelledby="rlH">
+      <div class="wrap">
+        <h2 id="rlH" class="mb">Чотири ролі — одна справа</h2>
+        <ul class="roles">
+          <li><h3>Засновниця</h3><p>Створила бренд, щоб об’єднати студію, навчання і догляд.</p><a class="link" href="#brand">Догляд «ІНША»</a></li>
+          <li><h3>Колористка</h3><p>Підбирає колір під людину, а не під тренд.</p><a class="link" href="#studio">Студія</a></li>
+          <li><h3>Викладачка</h3><p>Веде авторські курси для початківців і майстрів.</p><a class="link" href="#edu">Навчання</a></li>
+          <li><h3>Наставниця</h3><p>Підтримує учениць і після навчання.</p><a class="link" href="#apply">Заявка на курс</a></li>
+        </ul>
+      </div>
+    </section>
+    <section class="band" aria-labelledby="phH">
+      <div class="wrap phil">
+        <h2 id="phH" class="eyebrow" style="font-size:14px;font-weight:400;letter-spacing:0">Філософія «ІНША»</h2>
+        <blockquote class="quote lit">«Бути іншою — значить бути собою. Догляд, колір і навчання — для тих, хто цінує якість і власний стиль.»</blockquote>
+        <div class="cta"><a class="btn pri" href="#brand">Каталог догляду</a><a class="btn" href="#edu">Навчання з Мариною</a></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- КОНТАКТИ -->
+  <div class="view" id="contacts">
+    <section class="band top">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Контакти</span></nav>
+        <h1 tabindex="-1">Контакти</h1>
+        <div class="cgrid">
+          <div>
+            <p class="big" id="cAddr"></p>
+            <p class="small">Студія колористики та школа «ІНША». Час візиту узгоджуємо під час запису.</p>
+            <div class="cta"><a class="btn" id="cMap" href="#" target="_blank" rel="noopener"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-pin"/></svg>Відкрити в Google Maps</a><a class="btn pri" href="#booking">Записатися</a></div>
+          </div>
+          <dl class="clist" id="cList"></dl>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fcols">
+      <div><a class="logo" href="#home">ІНША</a><p>Догляд для фарбованого волосся, студія колористики та навчання Марини Тимошенко. Богуслав.</p></div>
+      <div><h3>Магазин</h3><a href="#catalog" data-cat="all">Увесь каталог</a><a href="#catalog" data-cat="shampoo">Шампуні</a><a href="#catalog" data-cat="mask">Маски</a><a href="#catalog" data-cat="care">Незмивний догляд</a></div>
+      <div><h3>Студія і школа</h3><a href="#services">Послуги і ціни</a><a href="#booking">Запис онлайн</a><a href="#courses">Курси</a><a href="#apply">Заявка на навчання</a></div>
+      <div><h3>Зв’язок</h3><a id="fPhone" href="tel:+380636991157">+380 63 699 11 57</a><a data-ig2 href="https://instagram.com/maryna__tymoshenko" target="_blank" rel="noopener">Instagram</a><a data-tg href="https://t.me/insha_school" target="_blank" rel="noopener">Telegram школи</a><button type="button" id="admOpen2">Адмінка (демо)</button></div>
+    </div>
+    <div class="giant" id="giant" aria-hidden="true">ІНША</div>
+    <div class="fbar">
+      <span>© <span id="year"></span> ІНША. Торговельна марка «ІНША» належить Марині Тимошенко. Усі права захищені.</span>
+      <span>Сайт — <a href="https://zhukhovskyi.vercel.app" target="_blank" rel="noopener">Гліб Жуховський</a></span>
+    </div>
+  </div>
+</footer>
+
+<div class="veil" id="veil"></div>
+<div class="pop" id="pop" role="status" aria-live="polite"></div>
+
+<aside class="drawer" id="cart" role="dialog" aria-modal="true" aria-labelledby="cartT" aria-hidden="true">
+  <div class="dh"><h2 id="cartT">Кошик <span class="muted num" id="cartN"></span></h2><button class="ibtn" type="button" data-close aria-label="Закрити кошик"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="ship" id="ship"></div>
+  <div class="db" id="cartBody"></div>
+  <div class="df" id="cartFoot"></div>
+</aside>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pName" aria-hidden="true">
+  <div class="panel" id="panel"></div>
+</div>
+
+<div class="co" id="co" role="dialog" aria-modal="true" aria-labelledby="coH" aria-hidden="true">
+  <div class="cohd"><span class="logo" aria-hidden="true">ІНША</span><button class="link" type="button" id="coBack"><svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-al"/></svg>До кошика</button><button class="ibtn" type="button" data-close aria-label="Закрити оформлення"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="cowrap" id="coMain">
+    <form id="coForm" novalidate>
+      <h2 id="coH" tabindex="-1">Оформлення замовлення</h2>
+      <fieldset class="fs"><legend>Контактні дані</legend>
+        <div class="f2">
+          <div class="f"><label for="coName">Ім’я та прізвище</label><input class="inp" id="coName" autocomplete="name" required><span class="er" id="coName-e"></span></div>
+          <div class="f"><label for="coPhone">Телефон</label><input class="inp" id="coPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 00 000 00 00" required><span class="er" id="coPhone-e"></span></div>
+        </div>
+      </fieldset>
+      <fieldset class="fs"><legend>Доставка Новою поштою</legend>
+        <div class="f cb"><label for="coCity">Місто</label><input class="inp" id="coCity" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="coCityL" autocomplete="off" placeholder="Почніть вводити назву" required><ul class="cbl" id="coCityL" role="listbox" aria-label="Міста"></ul><span class="er" id="coCity-e"></span></div>
+        <div class="f"><span class="lbl" id="coTypeL">Куди доставити</span><div class="seg" role="radiogroup" aria-labelledby="coTypeL"><label><input type="radio" name="coType" value="Відділення" checked>Відділення</label><label><input type="radio" name="coType" value="Поштомат">Поштомат</label></div></div>
+        <div class="f"><label for="coBranch" id="coBranchL">Номер відділення</label><input class="inp" id="coBranch" inputmode="numeric" placeholder="Наприклад, 1" required><span class="er" id="coBranch-e"></span></div>
+      </fieldset>
+      <fieldset class="fs"><legend>Оплата</legend>
+        <div class="rc">
+          <label><input type="radio" name="coPay" value="Накладений платіж" checked><span><b>Накладений платіж</b>Оплата при отриманні у відділенні. Нова пошта бере невелику комісію за переказ.</span></label>
+          <label><input type="radio" name="coPay" value="За реквізитами"><span><b>Оплата за реквізитами</b>Надішлемо реквізити після підтвердження замовлення.</span></label>
+        </div>
+      </fieldset>
+      <div class="f"><label for="coNote">Коментар до замовлення <span class="muted">(необов’язково)</span></label><textarea class="inp" id="coNote" rows="3"></textarea></div>
+      <button class="btn pri block" type="submit" id="coSubmit">Підтвердити замовлення</button>
+      <p class="note">Демо: замовлення поки нікуди не надсилається.</p>
+    </form>
+    <aside class="sum" id="coSum" aria-label="Ваше замовлення"></aside>
+  </div>
+  <div class="okbox" id="coOk" hidden></div>
+</div>
+
+<aside class="drawer wide" id="admin" role="dialog" aria-modal="true" aria-labelledby="admT" aria-hidden="true">
+  <div class="dh"><div><h2 id="admT">Адмінка</h2><p class="small">Демо: так Марина змінює товари, ціни, послуги й курси.</p></div><button class="ibtn" type="button" data-close aria-label="Закрити адмінку"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="atabs" role="tablist" aria-label="Розділи адмінки"><button class="tab" type="button" role="tab" data-tab="products">Товари</button><button class="tab" type="button" role="tab" data-tab="services">Послуги</button><button class="tab" type="button" role="tab" data-tab="courses">Курси</button><button class="tab" type="button" role="tab" data-tab="settings">Налаштування</button></div>
+  <div class="db" id="admBody"></div>
+  <div class="df"><p class="small" style="margin-bottom:12px">Зміни одразу видно на сайті. У демо вони зберігаються лише у вашому браузері.</p><button class="btn block" type="button" id="admReset">Повернути початкові дані</button></div>
+</aside>
+<script>
+{
+/* ============================================================
+   ДАНІ САЙТУ. Усе, що Марина змінюватиме сама (товари, об’єми,
+   ціни, послуги, курси, контакти), живе тут. Пізніше цей об’єкт
+   приходитиме з адмінки / бази. Ціни — числа (для кошика).
+   ============================================================ */
+const DEFAULTS = {
+  currency: 'грн',
+  freeShipping: 1500, // безкоштовна доставка від цієї суми; 0 — вимкнути
+  categories: [
+    { id: 'all', name: 'Усі засоби', short: 'Повний догляд', desc: 'Повний догляд після фарбування: очищення, відновлення і захист довжини.' },
+    { id: 'shampoo', name: 'Шампуні', short: 'Очищення', desc: 'М’яко очищують і не вимивають колір. Для щоденного миття.' },
+    { id: 'mask', name: 'Маски', short: 'Відновлення', desc: 'Живлять і повертають гладкість. Після шампуню, 1–2 рази на тиждень.' },
+    { id: 'care', name: 'Незмивний догляд', short: 'Захист', desc: 'Крем-флюїд і олія після миття: захищають довжину й запаковують кінчики.' }
+  ],
+  products: [
+    { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#4a1420', step: 'Очищення',
+      name: 'Шампунь для фарбованого волосся', desc: 'М’яко очищує і зберігає насиченість кольору. Підходить для щоденного миття.',
+      use: 'Нанесіть на вологе волосся, спіньте масажними рухами і змийте. За потреби повторіть.', inci: '',
+      variants: [{ v: '250 мл', price: 450 }, { v: '1000 мл', price: 890 }] },
+    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2d2433', step: 'Очищення',
+      name: 'Шампунь для освітленого волосся', desc: 'З фіолетовим пігментом: прибирає жовтизну і підтримує холодний відтінок блонду.',
+      use: 'Нанесіть на вологе волосся на 1–3 хвилини і змийте. Використовуйте 1–2 рази на тиждень.', inci: '',
+      variants: [{ v: '250 мл', price: 470 }, { v: '1000 мл', price: 920 }] },
+    { id: 'p3', cat: 'mask', shape: 'jar', tone: '#e7dfd3', step: 'Відновлення',
+      name: 'Маска відновлювальна', desc: 'Живить і повертає гладкість волоссю після фарбування та освітлення.',
+      use: 'Після шампуню нанесіть на довжину на 5–10 хвилин і змийте. 1–2 рази на тиждень.', inci: '',
+      variants: [{ v: '200 мл', price: 520 }, { v: '500 мл', price: 780 }] },
+    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#d9d0df', step: 'Відновлення',
+      name: 'Маска для блонду', desc: 'Нейтралізує жовтизну і робить освітлене волосся м’якшим.',
+      use: 'Нанесіть на вимите волосся на 3–5 хвилин і змийте. Чергуйте з відновлювальною маскою.', inci: '',
+      variants: [{ v: '200 мл', price: 540 }] },
+    { id: 'p5', cat: 'care', shape: 'tube', tone: '#ebe3d8', step: 'Захист',
+      name: 'Незмивний крем-флюїд', desc: 'Захищає колір від сонця та гарячого укладання, полегшує розчісування.',
+      use: 'Розподіліть 1–2 порції по вологому волоссю, не змивайте. Далі — укладання.', inci: '',
+      variants: [{ v: '150 мл', price: 410 }] },
+    { id: 'p6', cat: 'care', shape: 'dropper', tone: '#5a2a10', step: 'Фініш',
+      name: 'Олія для кінчиків', desc: 'Блиск і м’якість без обтяження. Запечатує кінчики після укладання.',
+      use: 'Розітріть 2–3 краплі в долонях і нанесіть на кінчики сухого або вологого волосся.', inci: '',
+      variants: [{ v: '100 мл', price: 560 }] }
+  ],
+  routine: ['p1', 'p3', 'p5', 'p6'], // «Догляд після фарбування» на головній
+  services: [
+    { name: 'Фарбування в один тон', note: 'Консультація, фарбування, догляд і укладання', price: 1500 },
+    { name: 'Шатуш і AirTouch', note: 'За 4 години, без фольги', price: 3500 },
+    { name: 'Тонування', note: 'Освіження відтінку та блиск', price: 1200 },
+    { name: 'Стрижка', note: 'Стрижка з укладанням', price: 600 },
+    { name: 'Відновлення волосся', note: 'Глибоке відновлення під ваш тип волосся', price: 900 }
+  ],
+  team: [
+    { name: 'Марина Тимошенко', role: 'Засновниця, колористка' },
+    { name: 'Колористка', role: 'Фарбування і тонування' },
+    { name: 'Стилістка', role: 'Стрижки, укладання, догляд' }
+  ],
+  reviews: [
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'фарбування' },
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'AirTouch' },
+    { text: 'Тут буде справжній відгук клієнтки — з її дозволу та з фото результату.', name: 'Відгук клієнтки', service: 'догляд «ІНША»' }
+  ],
+  courses: [
+    { id: 'zero', title: 'Колористика з нуля', lead: 'Для тих, хто хоче освоїти професію: теорія кольору, техніки і багато практики, щоб упевнено працювати з першими клієнтками.',
+      program: ['Теорія кольору', 'Діагностика волосся і підбір відтінку', 'Техніки фарбування', 'Практика на моделях'],
+      duration: '10 днів', format: 'Офлайн, у студії', price: 18000 },
+    { id: 'pro', title: 'Підвищення кваліфікації', lead: 'Для практикуючих майстрів: складні техніки освітлення, корекція кольору та розбір ваших робіт.',
+      program: ['Складні техніки освітлення', 'Нейтралізація та корекція кольору', 'Тонування і догляд', 'Розбір робіт учасниць'],
+      duration: '3 дні', format: 'Офлайн, у студії', price: 9000 }
+  ],
+  // Ілюстрації відтінків, поки немає фото (корінь → середина → кінчики)
+  works: [
+    { t: 'AirTouch', s: 'холодний блонд', c: ['#3b2c22', '#9c8268', '#e4d6bf'] },
+    { t: 'Шатуш', s: 'на темно-русявому', c: ['#2a1d16', '#6e4c33', '#c49a6c'] },
+    { t: 'Фарбування в один тон', s: 'мідний', c: ['#4a1f10', '#9a4a22', '#c8703a'] },
+    { t: 'Тонування', s: 'перлинний блонд', c: ['#5b4c44', '#b6a89c', '#e9e2da'] },
+    { t: 'Шатуш', s: 'шоколад і карамель', c: ['#24160f', '#4f3020', '#9a6a42'] },
+    { t: 'Відновлення і тонування', s: 'холодний русявий', c: ['#2e2019', '#6b5040', '#a8896d'] }
+  ],
+  studentWorks: [['#33241b', '#8a6c52', '#d7c2a4'], ['#3a1712', '#7d2f22', '#b5523a'], ['#2b211c', '#5e4a3e', '#9e8672'], ['#40332b', '#a3907e', '#ddd0c0']],
+  beforeAfter: { before: ['#3a2616', '#8a5a2a', '#c9944e'], after: ['#3a2d25', '#a08a74', '#e3d5c1'] },
+  contacts: {
+    address: 'м. Богуслав, вул. Миколаївська, 68/2',
+    phone: '+380 63 699 11 57',
+    viber: '380636991157',
+    telegram: 'insha_school',
+    instagram: 'maryna__tymoshenko'
+  }
+};
+
+/* Демо-адмінка зберігає зміни в localStorage цього браузера.
+   У робочій версії тут буде завантаження з бази / CMS. */
+const DKEY = 'insha-data-v6', CKEY = 'insha-cart-v2';
+const clone = o => JSON.parse(JSON.stringify(o));
+const valid = d => d && Array.isArray(d.products) && d.products.every(p => p && Array.isArray(p.variants) && p.variants.length) && Array.isArray(d.services) && Array.isArray(d.courses);
+let DATA = null;
+try { DATA = JSON.parse(localStorage.getItem(DKEY)); } catch (_) {}
+if (!valid(DATA)) DATA = clone(DEFAULTS);
+for (const k in DEFAULTS) if (!(k in DATA)) DATA[k] = clone(DEFAULTS[k]);
+const saveData = () => { try { localStorage.setItem(DKEY, JSON.stringify(DATA)); } catch (_) {} };
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = n => Math.round(+n || 0).toLocaleString('uk-UA');
+const money = n => fmt(n) + ' ' + DATA.currency;
+const pl = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+const I = (n, s = 20) => `<svg class="i" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const digits = s => String(s ?? '').replace(/\D/g, '');
+const prod = id => DATA.products.find(p => p.id === id);
+const vnt = (p, i) => (p && p.variants[Math.max(0, Math.min(i | 0, p.variants.length - 1))]) || { v: '', price: 0 };
+const minPrice = p => Math.min(...p.variants.map(v => +v.price || 0));
+const catName = id => (DATA.categories.find(c => c.id === id) || {}).name || '';
+const todayISO = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+
+/* ---------- упаковки (SVG, світло зліва згори) ---------- */
+const isLight = hex => { const n = parseInt(String(hex).replace('#', ''), 16) || 0; return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+const volOf = s => parseInt(digits(s), 10) || 0;
+function art(p, vi) {
+  const v = vnt(p, vi), big = volOf(v.v) >= 500, t = /^#[0-9a-f]{6}$/i.test(p.tone) ? p.tone : '#4a1420', lt = isLight(t);
+  const ink = lt ? '#2a1d1a' : '#efe7dc', cap = '#151210';
+  const words = String(p.name || '').trim().split(/\s+/), l1 = esc((words[0] || '').toUpperCase()), l2 = esc(words.slice(1).join(' ').toLowerCase());
+  const T = (x, y, s, txt, o, wt, c, ls) => `<text x="${x}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Onest,Arial,sans-serif" font-size="${s.toFixed(1)}" font-weight="${wt || 400}"${ls ? ` letter-spacing="${ls}"` : ''} fill="${c || ink}" opacity="${o || 1}">${txt}</text>`;
+  const label = (y, k, c) => T(100, y, 15 * k, 'ІНША', 1, 600, c, (2 * k).toFixed(1)) + `<rect x="${(100 - 13 * k).toFixed(1)}" y="${(y + 6 * k).toFixed(1)}" width="${(26 * k).toFixed(1)}" height=".7" fill="${c || ink}" opacity=".5"/>` + T(100, y + 18 * k, 6.2 * k, l1, .9, 500, c) + T(100, y + 26.5 * k, 5 * k, l2, .72, 400, c);
+  const sh = d => `<path d="${d}" fill="url(#gS)"/><path d="${d}" fill="url(#gT)"/>`;
+  const shadow = rx => `<ellipse cx="100" cy="292" rx="${rx + 18}" ry="8" fill="url(#gC)"/><ellipse cx="100" cy="292" rx="${rx - 2}" ry="2.4" fill="#000" opacity=".6"/>`;
+  const stripe = (x, y, h, o) => `<rect x="${x}" y="${y}" width="3.2" height="${h}" rx="1.6" fill="#fff" opacity="${o}"/>`;
+  if (p.shape === 'jar') {
+    const W = big ? 60 : 48, top = big ? 180 : 200, lh = big ? 32 : 28, b0 = top + lh;
+    const body = `M${100 - W} ${b0}H${100 + W}V284Q${100 + W} 292 ${100 + W - 8} 292H${108 - W}Q${100 - W} 292 ${100 - W} 284Z`;
+    const lid = `M${96 - W} ${top + 6}Q${96 - W} ${top} ${102 - W} ${top}H${98 + W}Q${104 + W} ${top} ${104 + W} ${top + 6}V${b0}H${96 - W}Z`;
+    return shadow(W) + `<path d="${body}" fill="${t}"/>` + sh(body) + `<path d="${lid}" fill="${cap}"/>` + sh(lid)
+      + `<rect x="${99 - W}" y="${top + .9}" width="${2 * W + 2}" height=".9" rx=".45" fill="#fff" opacity=".16"/>`
+      + `<rect x="${96 - W}" y="${b0 - 1.5}" width="${2 * W + 8}" height="1.5" fill="#000" opacity=".4"/>`
+      + label(b0 + (big ? 30 : 22), big ? 1 : .9) + T(100, 286, 5, esc(v.v), .65);
+  }
+  if (p.shape === 'tube') {
+    const body = 'M58 80H142C140 130 134 196 131 244Q130 256 120 258H80Q70 256 69 244C66 196 60 130 58 80Z';
+    const crimp = 'M55 62H145V82H55Z', capd = 'M80 256H120V286Q120 292 114 292H86Q80 292 80 286Z';
+    let ridges = ''; for (let x = 59; x < 143; x += 5) ridges += `M${x} 64V80`;
+    return shadow(22) + `<path d="${capd}" fill="${cap}"/>` + sh(capd) + `<path d="${body}" fill="${t}"/>` + sh(body)
+      + `<path d="${crimp}" fill="${t}"/><path d="${crimp}" fill="url(#gS)"/><path d="${ridges}" stroke="${lt ? '#000' : '#fff'}" stroke-opacity=".12" stroke-width="1"/>`
+      + `<path d="M66 92C68 140 72 196 75 236" stroke="#fff" stroke-opacity=".12" stroke-width="3" fill="none" stroke-linecap="round"/>`
+      + label(150, 1.08) + T(100, 232, 5.4, esc(v.v), .65);
+  }
+  if (p.shape === 'dropper') {
+    const body = 'M72 178Q72 160 90 158H110Q128 160 128 178V284Q128 292 120 292H80Q72 292 72 284Z';
+    const neck = 'M90 146H110V160H90Z', collar = 'M83 112Q83 106 89 106H111Q117 106 117 112V148H83Z', bulb = 'M89 108V80Q89 56 100 56Q111 56 111 80V108Z';
+    let rib = ''; for (let x = 87; x < 115; x += 4) rib += `M${x} 116V144`;
+    const lc = '#2a1d1a';
+    return shadow(28) + `<path d="${bulb}" fill="#100d0c"/>` + sh(bulb) + `<path d="${neck}" fill="${t}"/>` + `<path d="${collar}" fill="${cap}"/>` + sh(collar)
+      + `<path d="${rib}" stroke="#fff" stroke-opacity=".08"/>` + `<path d="${body}" fill="${t}"/>` + sh(body) + stripe(79, 170, 108, .26)
+      + `<rect x="76" y="198" width="48" height="66" fill="#ece5da"/><rect x="76" y="198" width="48" height="66" fill="url(#gS)" opacity=".7"/>`
+      + label(219, .78, lc) + T(100, 258, 4.6, esc(v.v), .7, 400, lc);
+  }
+  const W = big ? 44 : 36, top = big ? 120 : 104, r = big ? 24 : 20;
+  const body = `M${100 - W} ${top + r}Q${100 - W} ${top} ${100 - W + r} ${top}H${100 + W - r}Q${100 + W} ${top} ${100 + W} ${top + r}V286Q${100 + W} 292 ${100 + W - 6} 292H${106 - W}Q${100 - W} 292 ${100 - W} 286Z`;
+  let head;
+  if (big) {
+    const collar = `M84 ${top + 2}V102H116V${top + 2}Z`, act = 'M76 64Q76 58 82 58H118V72H82Q76 72 76 66Z', spout = 'M118 61H140Q144 61 144 65V67H118Z';
+    head = `<path d="M96 102V72H104V102Z" fill="#2a2522"/>` + [collar, act, spout].map(d => `<path d="${d}" fill="${cap}"/>` + sh(d)).join('');
+  } else {
+    const c = `M72 ${top + 2}V66Q72 60 78 60H122Q128 60 128 66V${top + 2}Z`;
+    head = `<path d="${c}" fill="${cap}"/>` + sh(c) + `<rect x="72" y="74" width="56" height="1" fill="#fff" opacity=".1"/>`;
+  }
+  return shadow(W) + head + `<path d="${body}" fill="${t}"/>` + sh(body) + stripe(100 - W + 8, top + r + 6, 292 - top - r - 22, .16)
+    + label(big ? 196 : 184, big ? 1.12 : 1) + T(100, 280, 5.4, esc(v.v), .65);
+}
+const VB = (p, vi) => p.shape === 'jar' ? (volOf(vnt(p, vi).v) >= 500 ? '18 54 164 246' : '30 92 140 208') : '13 36 174 264';
+const pack = (p, vi = 0) => `<svg viewBox="${VB(p, vi)}" aria-hidden="true" focusable="false">${art(p, vi)}</svg>`;
+function heroArt() {
+  const items = [['p1', 1, 268, 352, 1.1], ['p2', 0, 367, 352, .98], ['p6', 0, 465, 378, 1], ['p5', 0, 165, 384, 1.02], ['p3', 1, 315, 392, .98]];
+  return `<svg viewBox="50 66 500 357" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">${items.map(([id, vi, cx, fy, s]) => {
+    const p = prod(id); return p ? `<g class="hp" style="--i:${[3, 0, 4, 1, 2][items.findIndex(x => x[0] === id)]}"><g transform="translate(${(cx - 100 * s).toFixed(1)} ${(fy - 292 * s).toFixed(1)}) scale(${s})">${art(p, Math.min(vi, p.variants.length - 1))}</g></g>` : '';
+  }).join('')}</svg>`;
+}
+/* пасмо волосся: ілюстрація відтінку, поки немає фото */
+let uid = 0;
+function hair(c, seed, w = 400, h = 500) {
+  let s = (seed * 7919) % 233280 || 1;
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, g = 'hg' + (++uid), n = Math.round(w / 4.2);
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const x = (i / n) * w * 1.08 - w * .04 + (r() - .5) * 10, a = (r() - .5) * 70, b = (r() - .5) * 70, e = (r() - .5) * 50;
+    d += `<path d="M${x.toFixed(1)} -8C${(x + a).toFixed(1)} ${Math.round(h * .32)} ${(x + b).toFixed(1)} ${Math.round(h * .68)} ${(x + e).toFixed(1)} ${h + 8}" stroke-width="${(1.2 + r() * 4.6).toFixed(1)}" stroke-opacity="${(.3 + r() * .7).toFixed(2)}"/>`;
+  }
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${h}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${g})" opacity=".55"/><g fill="none" stroke="url(#${g})" stroke-linecap="round">${d}</g><rect width="${w}" height="${h}" fill="url(#gSheen)"/><rect width="${w}" height="${h}" fill="url(#gRoot)"/></svg>`;
+}
+
+/* ---------- кошик: стан ---------- */
+let CART = [];
+try { CART = JSON.parse(localStorage.getItem(CKEY)) || []; } catch (_) {}
+const cleanCart = () => { CART = (Array.isArray(CART) ? CART : []).filter(l => l && prod(l.id) && l.qty > 0).map(l => ({ id: l.id, vi: Math.min(l.vi | 0, prod(l.id).variants.length - 1), qty: Math.min(99, l.qty | 0) })); };
+cleanCart();
+const saveCart = () => { try { localStorage.setItem(CKEY, JSON.stringify(CART)); } catch (_) {} };
+const count = () => CART.reduce((s, l) => s + l.qty, 0);
+const total = () => CART.reduce((s, l) => s + (+vnt(prod(l.id), l.vi).price || 0) * l.qty, 0);
+let cleared = null;
+
+const hdr = $('#hdr'), main = $('#main'), veil = $('#veil'), cart = $('#cart'), sheet = $('#sheet'), panel = $('#panel'), co = $('#co'), adm = $('#admin'), mnav = $('#mnav'), popEl = $('#pop'), giant = $('#giant');
+const cntEl = $('#cnt'), cartBtn = $('#cartBtn');
+
+/* ---------- шари (кошик, картка товару, оформлення, адмінка, меню) ---------- */
+const stack = [];
+const isOpen = el => stack.includes(el);
+const bg = [$('.demo'), main, $('footer')];
+function openL(el, o = {}) {
+  if (isOpen(el)) return;
+  hidePop();
+  stack.push(el);
+  el._ret = o.ret || document.activeElement;
+  el.classList.add('open'); el.setAttribute('aria-hidden', 'false');
+  if (!o.noVeil) veil.classList.add('on');
+  document.documentElement.classList.add('lock');
+  bg.forEach(x => { x.inert = true; });
+  hdr.inert = el !== mnav;
+  requestAnimationFrame(() => (o.focus || el.querySelector('[data-close]') || el).focus({ preventScroll: true }));
+}
+function closeL(el, keepFocus) {
+  const i = stack.indexOf(el);
+  if (i < 0) return;
+  stack.splice(i, 1);
+  el.classList.remove('open'); el.setAttribute('aria-hidden', 'true');
+  if (!stack.some(x => x !== mnav && x !== co)) veil.classList.remove('on');
+  if (!stack.length) { document.documentElement.classList.remove('lock'); bg.forEach(x => { x.inert = false; }); hdr.inert = false; }
+  else hdr.inert = stack[stack.length - 1] !== mnav;
+  if (!keepFocus && el._ret && document.contains(el._ret) && el._ret.offsetParent !== null) el._ret.focus({ preventScroll: true });
+}
+const closeTop = el => el === sheet ? closeSheet() : el === mnav ? menu(false) : closeL(el);
+veil.addEventListener('click', () => { const t = stack[stack.length - 1]; if (t && t !== mnav) closeTop(t); });
+
+function menu(on, keepFocus) {
+  const b = $('#burger');
+  b.setAttribute('aria-expanded', String(on));
+  b.setAttribute('aria-label', on ? 'Закрити меню' : 'Відкрити меню');
+  b.innerHTML = I(on ? 'x' : 'menu', 24);
+  on ? openL(mnav, { noVeil: true, focus: $('a', mnav), ret: b }) : closeL(mnav, keepFocus);
+}
+
+/* ---------- вигляди та маршрути ---------- */
+const ORDER = ['home', 'brand', 'edu', 'studio', 'founder', 'contacts'];
+const TITLES = { home: 'ІНША — догляд, навчання і студія Марини Тимошенко', brand: 'Догляд для волосся — ІНША', edu: 'Навчання колористики — ІНША', studio: 'Студія колористики в Богуславі — ІНША', founder: 'Марина Тимошенко — ІНША', contacts: 'Контакти — ІНША' };
+let cur = null, tt = 0, sheetPushed = false;
+const viewOf = el => el ? (el.classList.contains('view') ? el : el.closest('.view')) : null;
+function showView(id, target) {
+  const next = document.getElementById(id);
+  if (cur === next) {
+    if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    return;
+  }
+  $$('.view.leave').forEach(v => { v.classList.remove('leave', 'on'); v.style.top = ''; });
+  $$('.view.enter').forEach(v => v.classList.remove('enter'));
+  const prev = cur, y = window.scrollY;
+  cur = next;
+  next.classList.add('on');
+  if (prev) {
+    if (reduce) prev.classList.remove('on');
+    else { const dir = ORDER.indexOf(id) >= ORDER.indexOf(prev.id) ? 1 : -1; prev.style.setProperty('--dir', dir); next.style.setProperty('--dir', dir); prev.classList.add('leave'); }
+  }
+  const y2 = target ? Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - hdr.offsetHeight - 20)) : 0;
+  if (prev && !reduce) {
+    prev.style.top = (y2 - y) + 'px';
+    next.classList.add('enter');
+    clearTimeout(tt);
+    tt = setTimeout(() => { $$('.view.leave').forEach(v => { v.classList.remove('leave', 'on'); v.style.top = ''; }); $$('.view.enter').forEach(v => v.classList.remove('enter')); fill(); }, 900);
+  }
+  window.scrollTo({ top: y2, behavior: 'auto' });
+  document.title = TITLES[id] || TITLES.home;
+  $$('.nav a, .mnav a[data-v]').forEach(a => a.dataset.v === id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (prev && !target) $('h1', next)?.focus({ preventScroll: true });
+  fill();
+  motionView(next);
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'admin') { if (!cur) showView('home'); history.replaceState(null, '', '#' + cur.id); openAdmin(); return; }
+  if (h.startsWith('product-')) {
+    const p = prod(h.slice(8));
+    if (!cur) showView('brand');
+    if (p) showSheet(p.id); else history.replaceState(null, '', '#' + cur.id);
+    return;
+  }
+  const el = h ? document.getElementById(h) : null, view = viewOf(el);
+  if (isOpen(sheet)) { closeL(sheet); sheetPushed = false; if (!view || view === cur) return; }
+  [cart, co].forEach(x => closeL(x, true));
+  if (isOpen(mnav)) menu(false, true);
+  if (!view) { showView('home'); return; }
+  showView(view.id, el === view ? null : el);
+}
+const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
+addEventListener('hashchange', route);
+
+/* ---------- рендер: картки товарів ---------- */
+let filt = 'all', sortBy = '';
+const cardVi = {};
+function card(p, step) {
+  const vi = Math.min(cardVi[p.id] || 0, p.variants.length - 1), v = vnt(p, vi), many = p.variants.length > 1, id = esc(p.id);
+  return `<article class="card" data-id="${id}">
+    <button class="ph stage" type="button" data-open="${id}" aria-label="Детальніше: ${esc(p.name)}">${pack(p, vi)}${many ? `<span class="tag">${p.variants.length} ${pl(p.variants.length, 'об’єм', 'об’єми', 'об’ємів')}</span>` : ''}</button>
+    <div class="info">
+      ${step ? `<span class="step">${esc(p.step || catName(p.cat))}</span>` : ''}
+      <div class="top"><button class="nm" type="button" data-open="${id}">${esc(p.name)}</button><span class="pr">${money(v.price)}</span></div>
+      <p class="meta">${esc(catName(p.cat))}${many ? '' : ' · ' + esc(v.v)}</p>
+      <p class="ds">${esc(p.desc)}</p>
+      <div class="act">
+        ${many ? `<div class="vars" role="group" aria-label="Об’єм">${p.variants.map((x, j) => `<button class="chip" type="button" aria-pressed="${j === vi}" data-cv="${j}">${esc(x.v)}</button>`).join('')}</div>` : ''}
+        <button class="btn addb" type="button" data-add="${id}">Додати в кошик</button>
+      </div>
+    </div>
+  </article>`;
+}
+const inCat = id => DATA.products.filter(p => id === 'all' || p.cat === id);
+const nProd = n => `${n} ${pl(n, 'засіб', 'засоби', 'засобів')}`;
+function renderTabs() {
+  $('#tabs').innerHTML = DATA.categories.map(c => {
+    const ps = inCat(c.id), pk = c.id === 'all' ? [ps[0], ps[2], ps[5]].filter(Boolean) : ps.slice(0, 1);
+    return `<button class="ctab" type="button" aria-pressed="${c.id === filt}" data-cat="${esc(c.id)}"><span class="tpk${pk.length > 1 ? ' trio' : ''}" aria-hidden="true">${pk.map(p => pack(p)).join('')}</span><span><b>${esc(c.name)}</b><small>${esc(c.short || '')}${c.short ? ' · ' : ''}${nProd(ps.length)}</small></span></button>`;
+  }).join('');
+}
+function renderInfo() {
+  const c = DATA.categories.find(x => x.id === filt) || DATA.categories[0];
+  $('#cinfo').innerHTML = `<b>${esc(c.name)}</b> · ${nProd(inCat(filt).length)}${c.desc ? ` — ${esc(c.desc)}` : ''}`;
+}
+function renderGrid() {
+  let list = inCat(filt);
+  if (sortBy) list = [...list].sort((a, b) => (minPrice(a) - minPrice(b)) * (sortBy === 'asc' ? 1 : -1));
+  $('#grid').innerHTML = list.map(p => card(p)).join('') || '<p class="empty">У цій категорії поки немає товарів.</p>';
+}
+function renderCatalog() { renderTabs(); renderInfo(); renderGrid(); }
+/* плавне перемикання: ті, що лишаються, переїжджають; нові з’являються по черзі; зайві тануть */
+function switchCatalog() {
+  $$('#tabs [data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === filt)));
+  renderInfo();
+  const grid = $('#grid'), gh = $('#ghosts');
+  if (reduce || !grid.animate) { renderGrid(); return; }
+  const base = grid.getBoundingClientRect(), old = new Map();
+  $$('.card', grid).forEach(c => old.set(c.dataset.id, { r: c.getBoundingClientRect(), el: c }));
+  renderGrid();
+  const keep = new Set();
+  let k = 0;
+  $$('.card', grid).forEach(c => {
+    const o = old.get(c.dataset.id), r = c.getBoundingClientRect();
+    if (o) {
+      keep.add(c.dataset.id);
+      const dx = o.r.left - r.left, dy = o.r.top - r.top;
+      if (dx || dy) c.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    } else {
+      c.animate([{ opacity: 0, transform: 'translateY(28px) scale(.98)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 700, delay: 170 + k++ * 70, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    }
+  });
+  gh.textContent = '';
+  old.forEach((o, id) => {
+    if (keep.has(id)) return;
+    const g = o.el.cloneNode(true);
+    g.removeAttribute('data-id');
+    Object.assign(g.style, { left: (o.r.left - base.left) + 'px', top: (o.r.top - base.top) + 'px', width: o.r.width + 'px' });
+    gh.appendChild(g);
+    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)', filter: 'blur(4px)' }], { duration: 230, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.parentNode && gh.removeChild(g);
+  });
+}
+function renderHome() {
+  const r = DATA.routine.map(prod).filter(Boolean);
+  $('#routine').innerHTML = r.map(p => card(p, true)).join('');
+  const sum = r.reduce((s, p) => s + (+vnt(p, cardVi[p.id] || 0).price || 0), 0);
+  $('#bundle').innerHTML = r.length ? `<div><p>Увесь догляд разом: ${r.length} ${pl(r.length, 'засіб', 'засоби', 'засобів')}</p><b>${money(sum)}</b></div><button class="btn pri" type="button" data-bundle>Додати набір у кошик</button>` : '';
+  const mn = a => { const x = Math.min(...a.map(Number).filter(n => n > 0)); return isFinite(x) ? 'від ' + money(x) : ''; };
+  const D = [
+    ['#brand', 'INSHA Hair Care', 'Догляд для дому', 'Шампуні, маски й засоби для фарбованого та освітленого волосся з доставкою по Україні.', mn(DATA.products.map(minPrice))],
+    ['#edu', 'INSHA Education', 'Авторське навчання', 'Колористика з нуля і підвищення кваліфікації для майстрів.', mn(DATA.courses.map(c => c.price))],
+    ['#studio', 'INSHA Studio', 'Студія колористики', 'Фарбування, шатуш і AirTouch, тонування та відновлення волосся в Богуславі.', mn(DATA.services.map(s => s.price))]
+  ];
+  $('#dirs').innerHTML = D.map(([h, s, t, d, f]) => `<a class="dir" href="${h}"><div><small>${s}</small><h3>${t}</h3></div><p>${d}</p><p class="fr">${f}</p><span class="go" aria-hidden="true">${I('ar')}</span></a>`).join('');
+  $('#heroArt').innerHTML = heroArt();
+}
+
+/* ---------- підбір догляду ---------- */
+const QZ = {
+  type: [['color', 'Фарбоване'], ['blonde', 'Освітлене, блонд'], ['natural', 'Натуральне']],
+  need: [['fade', 'Колір швидко тьмяніє'], ['yellow', 'З’являється жовтизна'], ['dry', 'Сухі кінчики'], ['damage', 'Ламке після освітлення']]
+};
+const qa = { type: 'color', need: 'fade' };
+function qzSet() {
+  const s = [qa.type === 'blonde' || qa.need === 'yellow' ? 'p2' : 'p1', qa.need === 'yellow' || (qa.type === 'blonde' && qa.need !== 'damage') ? 'p4' : 'p3'];
+  if (qa.need === 'dry') s.push('p6'); else if (qa.need === 'damage') s.push('p5', 'p6'); else s.push('p5');
+  return [...new Set(s)].map(prod).filter(Boolean);
+}
+function renderQuiz() {
+  const set = qzSet(), sum = set.reduce((s, p) => s + (+vnt(p, 0).price || 0), 0);
+  const grp = (k, lab, opts) => `<div class="qg"><span class="lbl" id="qz-${k}">${lab}</span><div class="vars" role="group" aria-labelledby="qz-${k}">${opts.map(([v, t]) => `<button class="chip" type="button" aria-pressed="${qa[k] === v}" data-qz="${k}" data-k="${v}">${t}</button>`).join('')}</div></div>`;
+  $('#qz').innerHTML = grp('type', 'Яке у вас волосся?', QZ.type) + grp('need', 'Що хочеться виправити?', QZ.need)
+    + `<div class="qres" aria-live="polite"><h3 class="h4">Марина радить</h3><ul>${set.map(p => `<li><span class="th">${pack(p, 0)}</span><button class="nm link" type="button" data-open="${esc(p.id)}" style="min-height:44px;text-align:left;font-weight:400">${esc(p.name)}</button><span class="num">${money(vnt(p, 0).price)}</span></li>`).join('')}</ul>
+      <div class="tot"><span>Разом: <b class="num">${money(sum)}</b></span><button class="btn pri" type="button" data-qadd>Додати набір у кошик</button></div></div>`;
+}
+
+/* ---------- студія, навчання, контакти ---------- */
+function renderStudio() {
+  $('#svc').innerHTML = DATA.services.map((s, i) => `<li><div><h3>${esc(s.name)}</h3><p>${esc(s.note)}</p></div><span class="pr">від ${money(s.price)}</span><button class="btn" type="button" data-svc="${i}">Записатися</button></li>`).join('');
+  const sel = $('#bkSvc'), val = sel.value;
+  sel.innerHTML = '<option value="">Оберіть послугу</option>' + DATA.services.map((s, i) => `<option value="${i}">${esc(s.name)} — від ${money(s.price)}</option>`).join('') + '<option value="consult">Консультація: допоможіть обрати</option>';
+  sel.value = [...sel.options].some(o => o.value === val) ? val : '';
+  const ini = n => String(n).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  $('#team').innerHTML = DATA.team.map(m => `<div><div class="av" aria-hidden="true">${esc(ini(m.name))}</div><h3 class="h4">${esc(m.name)}</h3><p>${esc(m.role)}</p></div>`).join('');
+  renderReviews();
+}
+let ri = 0;
+function renderReviews() {
+  const n = DATA.reviews.length;
+  $('#rTrack').innerHTML = DATA.reviews.map((r, i) => `<div class="rslide" role="group" aria-roledescription="слайд" aria-label="${i + 1} з ${n}"><blockquote>${esc(r.text)}</blockquote><cite>${esc(r.name)} · ${esc(r.service)}</cite></div>`).join('');
+  $('#rDots').innerHTML = DATA.reviews.map((_, i) => `<button type="button" data-rd="${i}" aria-label="Відгук ${i + 1}"></button>`).join('');
+  goRev(Math.min(ri, n - 1));
+}
+function goRev(i) {
+  const n = DATA.reviews.length;
+  if (!n) return;
+  ri = (i + n) % n;
+  $('#rTrack').style.transform = `translateX(${-ri * 100}%)`;
+  $$('#rTrack .rslide').forEach((s, j) => { s.inert = j !== ri; s.setAttribute('aria-hidden', String(j !== ri)); });
+  $$('#rDots button').forEach((b, j) => b.setAttribute('aria-current', String(j === ri)));
+}
+function renderEdu() {
+  $('#crs').innerHTML = DATA.courses.map(c => `<article class="course"><h3>${esc(c.title)}</h3><p>${esc(c.lead)}</p>
+    <dl><div><dt>Тривалість</dt><dd>${esc(c.duration)}</dd></div><div><dt>Формат</dt><dd>${esc(c.format)}</dd></div><div><dt>Вартість</dt><dd class="big">${money(c.price)}</dd></div></dl>
+    <h4>Програма</h4><ul>${(c.program || []).map(x => `<li>${I('check', 18)}<span>${esc(x)}</span></li>`).join('')}</ul>
+    <button class="btn pri" type="button" data-course="${esc(c.id)}">Залишити заявку</button></article>`).join('');
+  const sel = $('#apCourse'), val = sel.value;
+  sel.innerHTML = '<option value="">Оберіть курс</option>' + DATA.courses.map(c => `<option value="${esc(c.id)}">${esc(c.title)} — ${money(c.price)}</option>`).join('') + '<option value="mentor">Наставництво / ще не визначилась</option>';
+  sel.value = [...sel.options].some(o => o.value === val) ? val : '';
+}
+function renderContacts() {
+  const C = DATA.contacts, tel = '+' + digits(C.phone), vb = 'https://viber.click/' + digits(C.viber), ig = 'https://instagram.com/' + C.instagram, tg = 'https://t.me/' + C.telegram;
+  $('#stAddr').textContent = C.address;
+  $('#cAddr').textContent = C.address;
+  $('#cMap').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(C.address.replace(/^м\.\s*/, ''));
+  $('#cList').innerHTML = `<div><dt>Телефон</dt><dd><a href="tel:${esc(tel)}">${esc(C.phone)}</a></dd></div>
+    <div><dt>Запис у Viber</dt><dd><a href="${esc(vb)}" target="_blank" rel="noopener">Написати у Viber</a></dd></div>
+    <div><dt>Instagram</dt><dd><a href="${esc(ig)}" target="_blank" rel="noopener">@${esc(C.instagram)}</a></dd></div>
+    <div><dt>Telegram школи</dt><dd><a href="${esc(tg)}" target="_blank" rel="noopener">@${esc(C.telegram)}</a></dd></div>`;
+  $$('[data-viber]').forEach(a => { a.href = vb; });
+  $$('[data-tg]').forEach(a => { a.href = tg; });
+  $$('[data-ig]').forEach(a => { a.href = 'https://ig.me/m/' + C.instagram; });
+  $$('[data-ig2]').forEach(a => { a.href = ig; });
+  const fp = $('#fPhone'); fp.href = 'tel:' + tel; fp.textContent = C.phone;
+}
+
+/* ---------- кошик: рендер ---------- */
+function renderCart() {
+  cleanCart();
+  const n = count(), sum = total(), fs = +DATA.freeShipping || 0, free = fs > 0 && sum >= fs;
+  cntEl.hidden = !n; cntEl.textContent = n;
+  cartBtn.setAttribute('aria-label', n ? `Кошик, товарів: ${n}` : 'Кошик, порожній');
+  $('#cartN').textContent = n ? '· ' + n : '';
+  const ship = $('#ship');
+  ship.hidden = !n || !fs;
+  if (n && fs) ship.innerHTML = (free ? '<b>Доставка безкоштовна</b>' : `До безкоштовної доставки — <b class="num">${money(fs - sum)}</b>`) + `<div class="tr" aria-hidden="true"><i style="--p:${Math.min(100, sum / fs * 100).toFixed(1)}%"></i></div>`;
+  $('#cartBody').innerHTML = n ? CART.map((l, k) => {
+    const p = prod(l.id), v = vnt(p, l.vi);
+    return `<div class="ln" data-k="${k}"><button class="th" type="button" data-open="${esc(p.id)}" data-vi="${l.vi}" aria-label="Відкрити: ${esc(p.name)}">${pack(p, l.vi)}</button><div>
+      <h3>${esc(p.name)}</h3><p class="meta">${esc(v.v)} · ${money(v.price)}</p>
+      <div class="row"><div class="qty" role="group" aria-label="Кількість"><button type="button" data-cq="-1" aria-label="Менше"${l.qty < 2 ? ' disabled' : ''}>${I('minus', 18)}</button><output>${l.qty}</output><button type="button" data-cq="1" aria-label="Більше">${I('plus', 18)}</button></div><span class="lsum">${money(v.price * l.qty)}</span></div>
+      <button class="rm" type="button" data-rm>Видалити</button></div></div>`;
+  }).join('') : `<div class="cempty">${I('bag', 40)}<p>${cleared ? 'Кошик очищено.' : 'У кошику поки порожньо.'}</p>${cleared ? '<button class="btn block" type="button" data-act="undo">Повернути товари</button>' : ''}<button class="btn pri block" type="button" data-act="shop" style="margin-top:8px">Перейти до каталогу</button></div>`;
+  $('#cartFoot').hidden = !n;
+  $('#cartFoot').innerHTML = n ? `<div class="tline"><span>Товари</span><span class="num">${money(sum)}</span></div>
+    <div class="tline"><span>Доставка</span><span>${free ? 'безкоштовно' : 'за тарифами Нової пошти'}</span></div>
+    <div class="tline big"><span>Разом</span><span class="num">${money(sum)}</span></div>
+    <button class="btn pri block" type="button" data-act="checkout">Оформити замовлення</button>
+    <div class="dlinks"><button class="link" type="button" data-act="shop">Продовжити покупки</button><button class="link" type="button" data-act="clear">Очистити кошик</button></div>` : '';
+}
+function add(id, vi, qty = 1, quiet) {
+  const p = prod(id);
+  if (!p) return;
+  vi = Math.min(vi | 0, p.variants.length - 1);
+  const l = CART.find(x => x.id === id && x.vi === vi);
+  l ? (l.qty = Math.min(99, l.qty + qty)) : CART.push({ id, vi, qty });
+  cleared = null;
+  saveCart(); renderCart();
+  cntEl.classList.remove('bump'); void cntEl.offsetWidth; cntEl.classList.add('bump');
+  if (!quiet) pop([{ id, vi, qty }]);
+}
+function addSet(list) {
+  list.forEach(p => add(p.id, cardVi[p.id] || 0, 1, true));
+  pop(list.map(p => ({ id: p.id, vi: cardVi[p.id] || 0, qty: 1 })));
+}
+let popT = 0;
+function pop(items) {
+  if (stack.length) { sheetMsg(items); return; }
+  const first = items[0], p = prod(first.id), v = vnt(p, first.vi), many = items.length > 1;
+  popEl.innerHTML = `<div class="ph"><span>${I('check', 18)}${many ? `Додано ${items.length} ${pl(items.length, 'товар', 'товари', 'товарів')}` : 'Додано в кошик'}</span><button class="ibtn" type="button" data-pclose aria-label="Закрити">${I('x', 18)}</button></div>
+    ${many ? `<p class="small" style="margin-bottom:16px">${items.map(x => esc(prod(x.id).name)).join(', ')}</p>` : `<div class="it"><span class="th">${pack(p, first.vi)}</span><p>${esc(p.name)}<span class="small">${esc(v.v)} · ${money(v.price)}</span></p></div>`}
+    <div class="bt"><button class="btn" type="button" data-act="cart">Кошик · ${count()}</button><button class="btn pri" type="button" data-act="checkout">Оформити</button></div>`;
+  popEl.style.top = Math.max(8, hdr.getBoundingClientRect().bottom + 8) + 'px';
+  popEl.classList.add('on');
+  clearTimeout(popT); popT = setTimeout(hidePop, 5000);
+}
+function hidePop() { clearTimeout(popT); popEl.classList.remove('on'); }
+popEl.addEventListener('mouseenter', () => clearTimeout(popT));
+popEl.addEventListener('mouseleave', () => { if (popEl.classList.contains('on')) popT = setTimeout(hidePop, 2500); });
+popEl.addEventListener('focusin', () => clearTimeout(popT));
+function sheetMsg(items) {
+  const m = $('#pMsg');
+  if (!m) return;
+  m.innerHTML = `${I('check', 18)}<span>Додано: ${items.map(x => esc(prod(x.id).name)).join(', ')}</span><button class="link" type="button" data-act="cart">Перейти до кошика</button>`;
+}
+
+/* ---------- картка товару ---------- */
+let sh = { id: null, vi: 0, qty: 1 };
+function sheetHTML() {
+  const p = prod(sh.id), v = vnt(p, sh.vi), L = DATA.products, i = L.indexOf(p), fs = +DATA.freeShipping || 0;
+  const more = L.filter(x => x.cat !== p.cat).slice(0, 3);
+  return `<button class="ibtn x" type="button" data-close aria-label="Закрити">${I('x', 22)}</button>
+  <div class="pstage stage"><div class="part" id="pArt">${pack(p, sh.vi)}</div>
+    <div class="pnav"><button class="ibtn" type="button" data-pn="-1" aria-label="Попередній товар">${I('al')}</button><span class="small">${i + 1} / ${L.length}</span><button class="ibtn" type="button" data-pn="1" aria-label="Наступний товар">${I('ar')}</button></div></div>
+  <div class="pinfo">
+    <p class="small">${esc(catName(p.cat))}</p>
+    <h2 id="pName">${esc(p.name)}</h2>
+    <p class="pprice" id="pPrice">${money(v.price)}<span>${esc(v.v)}</span></p>
+    <p style="color:var(--ink2)">${esc(p.desc)}</p>
+    ${p.variants.length > 1 ? `<div><span class="lbl" id="pVolL">Об’єм</span><div class="vars" role="group" aria-labelledby="pVolL" style="margin-top:8px">${p.variants.map((x, j) => `<button class="chip" type="button" aria-pressed="${j === sh.vi}" data-pv="${j}">${esc(x.v)} · ${money(x.price)}</button>`).join('')}</div></div>` : ''}
+    <div class="buy"><div class="qty" role="group" aria-label="Кількість"><button type="button" data-pq="-1" aria-label="Менше">${I('minus', 18)}</button><output id="pQty">${sh.qty}</output><button type="button" data-pq="1" aria-label="Більше">${I('plus', 18)}</button></div><button class="btn pri" type="button" id="pAdd"><span>Додати в кошик · <span class="num">${money(v.price * sh.qty)}</span></span></button></div>
+    <p class="added" id="pMsg" role="status"></p>
+    <p class="small" style="display:flex;gap:10px;align-items:center">${I('truck', 20)}Нова пошта по Україні · оплата при отриманні</p>
+    <div>
+      <details open><summary>Як використовувати</summary><p>${esc(p.use || 'Інструкцію додасть Марина.')}</p></details>
+      ${p.inci ? `<details><summary>Склад</summary><p>${esc(p.inci)}</p></details>` : ''}
+      <details><summary>Доставка й оплата</summary><p>Відправляємо Новою поштою у відділення або поштомат, зазвичай 1–3 дні. Оплата при отриманні (накладений платіж) або за реквізитами.${fs ? ` Від ${money(fs)} доставка безкоштовна.` : ''}</p></details>
+    </div>
+    ${more.length ? `<div class="more"><h3>Доповніть догляд</h3><ul>${more.map(x => `<li><span class="th">${pack(x, 0)}</span><button class="nm" type="button" data-open="${esc(x.id)}">${esc(x.name)}<span>${money(vnt(x, 0).price)}</span></button><button class="ibtn" type="button" data-add="${esc(x.id)}" data-vi="0" aria-label="Додати в кошик: ${esc(x.name)}">${I('plus', 18)}</button></li>`).join('')}</ul></div>` : ''}
+  </div>`;
+}
+function updSheet() {
+  const p = prod(sh.id), v = vnt(p, sh.vi);
+  $('#pArt').innerHTML = pack(p, sh.vi);
+  $('#pPrice').innerHTML = `${money(v.price)}<span>${esc(v.v)}</span>`;
+  $('#pQty').textContent = sh.qty;
+  $('#pAdd').innerHTML = `<span>Додати в кошик · <span class="num">${money(v.price * sh.qty)}</span></span>`;
+  $$('[data-pv]', panel).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pv === sh.vi)));
+}
+function showSheet(id, vi) {
+  [cart, co].forEach(x => closeL(x, true));
+  if (isOpen(mnav)) menu(false, true);
+  const p = prod(id);
+  sh = { id, vi: Math.min(vi ?? cardVi[id] ?? 0, p.variants.length - 1), qty: 1 };
+  panel.innerHTML = sheetHTML();
+  panel.scrollTop = 0;
+  if (!isOpen(sheet)) openL(sheet, { focus: $('[data-close]', panel) });
+}
+function openProduct(id, vi) {
+  if (isOpen(sheet)) { showSheet(id, vi); history.replaceState(null, '', '#product-' + id); $('[data-close]', panel).focus({ preventScroll: true }); return; }
+  if (vi != null) cardVi[id] = vi;
+  sheetPushed = true;
+  location.hash = 'product-' + id;
+}
+function closeSheet() {
+  if (sheetPushed) { sheetPushed = false; history.back(); return; }
+  history.replaceState(null, '', '#' + (cur ? cur.id : 'home'));
+  closeL(sheet);
+}
+let swapping = false;
+function swapSheet(d) {
+  if (swapping) return;
+  const L = DATA.products, i = (L.findIndex(x => x.id === sh.id) + d + L.length) % L.length;
+  const done = () => {
+    sh = { id: L[i].id, vi: 0, qty: 1 };
+    panel.innerHTML = sheetHTML();
+    history.replaceState(null, '', '#product-' + sh.id);
+    $(`[data-pn="${d}"]`, panel).focus({ preventScroll: true });
+    if (!reduce) {
+      $('#pArt').animate([{ opacity: 0, transform: `translateX(${d * 48}px)` }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      $('.pinfo', panel).animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    }
+    swapping = false;
+  };
+  if (reduce) return done();
+  swapping = true;
+  $('.pinfo', panel).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  $('#pArt').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-d * 48}px)` }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
+}
+
+/* ---------- оформлення замовлення ---------- */
+function renderSum() {
+  const sum = total(), fs = +DATA.freeShipping || 0, free = fs > 0 && sum >= fs;
+  $('#coSum').innerHTML = `<h3>Ваше замовлення</h3>${CART.map(l => { const p = prod(l.id), v = vnt(p, l.vi); return `<div class="ln"><span class="th">${pack(p, l.vi)}</span><div><h4>${esc(p.name)}</h4><p class="meta">${esc(v.v)} · ${l.qty} шт.</p></div><span class="num">${money(v.price * l.qty)}</span></div>`; }).join('')}
+    <div style="padding-top:16px"><div class="tline"><span>Товари</span><span class="num">${money(sum)}</span></div><div class="tline"><span>Доставка</span><span>${free ? 'безкоштовно' : 'за тарифами Нової пошти'}</span></div><div class="tline big"><span>До сплати</span><span class="num">${money(sum)}</span></div></div>`;
+}
+function openCo() {
+  if (!count()) return;
+  closeL(cart, true); hidePop();
+  renderSum();
+  $('#coMain').hidden = false; $('#coOk').hidden = true;
+  openL(co, { noVeil: true, focus: $('#coH'), ret: cartBtn });
+  co.scrollTop = 0;
+}
+$('#coBack').addEventListener('click', () => { closeL(co, true); openL(cart, { ret: cartBtn }); });
+
+/* ---------- форми: телефон, міста, перевірка ---------- */
+function fmtPhone(el) {
+  let d = digits(el.value);
+  if (!d) { el.value = ''; return; }
+  if (d.startsWith('380380')) d = d.slice(3);
+  if (d.startsWith('3800')) d = '380' + d.slice(4);
+  else if (d.startsWith('0')) d = '38' + d;
+  else if (d.startsWith('80')) d = '3' + d;
+  else if (!d.startsWith('380')) d = '380' + d;
+  d = d.slice(0, 12);
+  el.value = '+' + [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' ');
+}
+const phoneOk = v => { const d = digits(v); return d.length === 12 && d.startsWith('380'); };
+$$('input[type=tel]').forEach(el => {
+  el.addEventListener('focus', () => { if (!el.value) el.value = '+380 '; });
+  el.addEventListener('blur', () => { if (digits(el.value).length <= 3) el.value = ''; else fmtPhone(el); });
+  el.addEventListener('input', e => { if (!e.inputType || e.inputType.startsWith('insert')) fmtPhone(el); });
+});
+const CITIES = ['Богуслав', 'Київ', 'Біла Церква', 'Черкаси', 'Умань', 'Канів', 'Корсунь-Шевченківський', 'Миронівка', 'Обухів', 'Фастів', 'Васильків', 'Бориспіль', 'Бровари', 'Ірпінь', 'Буча', 'Сміла', 'Звенигородка', 'Тараща', 'Кагарлик', 'Вінниця', 'Житомир', 'Львів', 'Одеса', 'Дніпро', 'Харків', 'Запоріжжя', 'Полтава', 'Кропивницький', 'Миколаїв', 'Суми', 'Чернігів', 'Хмельницький', 'Тернопіль', 'Івано-Франківськ', 'Ужгород', 'Чернівці', 'Луцьк', 'Рівне', 'Кременчук', 'Кривий Ріг'];
+/* У робочій версії — довідник міст і відділень з API Нової пошти */
+const cityIn = $('#coCity'), cityL = $('#coCityL');
+let cOpts = [], cIdx = -1;
+function cityRender() {
+  const q = cityIn.value.trim().toLowerCase();
+  cOpts = (q ? CITIES.filter(c => c.toLowerCase().includes(q)).sort((a, b) => +!a.toLowerCase().startsWith(q) - +!b.toLowerCase().startsWith(q)) : CITIES).slice(0, 8);
+  cIdx = -1;
+  cityL.innerHTML = cOpts.map((c, i) => `<li role="option" id="cty${i}" aria-selected="false">${esc(c)}</li>`).join('');
+  cityIn.removeAttribute('aria-activedescendant');
+}
+function cityOpen(on) { const v = on && cOpts.length > 0 && !(cOpts.length === 1 && cOpts[0] === cityIn.value.trim()); cityL.classList.toggle('on', v); cityIn.setAttribute('aria-expanded', String(v)); }
+function cityMark() { $$('li', cityL).forEach((li, i) => li.setAttribute('aria-selected', String(i === cIdx))); if (cIdx >= 0) { cityIn.setAttribute('aria-activedescendant', 'cty' + cIdx); cityL.children[cIdx].scrollIntoView({ block: 'nearest' }); } }
+function cityPick(v) { cityIn.value = v; cityOpen(false); check(cityIn); }
+cityIn.addEventListener('input', () => { cityRender(); cityOpen(true); });
+cityIn.addEventListener('focus', () => { cityRender(); cityOpen(true); });
+cityIn.addEventListener('blur', () => setTimeout(() => cityOpen(false), 150));
+cityIn.addEventListener('keydown', e => {
+  const on = cityL.classList.contains('on');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!on) { cityRender(); cityOpen(true); } if (!cOpts.length) return; cIdx = (cIdx + (e.key === 'ArrowDown' ? 1 : -1) + cOpts.length) % cOpts.length; cityMark(); }
+  else if (e.key === 'Enter' && on && cIdx >= 0) { e.preventDefault(); cityPick(cOpts[cIdx]); }
+  else if (e.key === 'Escape' && on) { e.stopPropagation(); cityOpen(false); }
+});
+cityL.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); cityPick(li.textContent); } });
+const typeVal = () => ($('input[name=coType]:checked') || {}).value || 'Відділення';
+$$('input[name=coType]').forEach(r => r.addEventListener('change', () => { $('#coBranchL').textContent = typeVal() === 'Поштомат' ? 'Номер поштомату' : 'Номер відділення'; const b = $('#coBranch'); if (b.getAttribute('aria-invalid') === 'true') check(b); }));
+const RULES = {
+  coName: v => v.trim().length >= 2 || 'Вкажіть ім’я та прізвище',
+  coPhone: v => phoneOk(v) || 'Вкажіть номер у форматі +380 XX XXX XX XX',
+  coCity: v => v.trim().length >= 2 || 'Оберіть місто зі списку або впишіть його',
+  coBranch: v => /^\d{1,5}$/.test(v.trim()) || (typeVal() === 'Поштомат' ? 'Вкажіть номер поштомату' : 'Вкажіть номер відділення'),
+  bkSvc: v => !!v || 'Оберіть послугу',
+  bkDate: v => !v ? 'Оберіть день' : v < todayISO() ? 'Ця дата вже минула' : true,
+  bkName: v => v.trim().length >= 2 || 'Вкажіть ім’я',
+  bkPhone: v => phoneOk(v) || 'Вкажіть номер у форматі +380 XX XXX XX XX',
+  apName: v => v.trim().length >= 2 || 'Вкажіть ім’я',
+  apPhone: v => phoneOk(v) || 'Вкажіть номер у форматі +380 XX XXX XX XX',
+  apCourse: v => !!v || 'Оберіть курс'
+};
+function setErr(el, msg) {
+  el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  const e = $('#' + el.id + '-e');
+  if (e) { e.textContent = msg || ''; el.setAttribute('aria-describedby', e.id); }
+}
+function check(el) { const r = RULES[el.id]; if (!r) return true; const res = r(el.value); setErr(el, res === true ? '' : res); return res === true; }
+function validate(form) {
+  const bad = $$('.inp', form).filter(el => RULES[el.id] && !check(el));
+  if (bad.length) { const f = bad[0]; (f.dataset.focus ? $(f.dataset.focus) : f).focus(); }
+  return !bad.length;
+}
+['input', 'change'].forEach(t => document.addEventListener(t, e => { const el = e.target; if (el.getAttribute && el.getAttribute('aria-invalid') === 'true') check(el); }));
+/* день запису: два тижні наперед, підписи українською незалежно від мови браузера */
+const WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], WDL = ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'п’ятниця', 'субота'];
+const MS = ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд'];
+const MG = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+const isoOf = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+function renderDays() {
+  const t0 = new Date(); t0.setHours(12, 0, 0, 0);
+  $('#bkDays').innerHTML = Array.from({ length: 14 }, (_, i) => {
+    const t = new Date(t0); t.setDate(t0.getDate() + i);
+    const name = (i === 0 ? 'сьогодні, ' : i === 1 ? 'завтра, ' : '') + `${WDL[t.getDay()]}, ${t.getDate()} ${MG[t.getMonth()]}`;
+    return `<label><input type="radio" name="bkDay" value="${isoOf(t)}" aria-label="${name}"><span>${WD[t.getDay()]}</span><b>${t.getDate()}</b><span>${MS[t.getMonth()]}</span></label>`;
+  }).join('');
+}
+renderDays();
+$('#bkDays').addEventListener('change', e => { const d = $('#bkDate'); d.value = e.target.value; if (d.getAttribute('aria-invalid') === 'true') check(d); });
+const doneBox = (box, form, title, text, again) => {
+  form.hidden = true;
+  const d = document.createElement('div');
+  d.className = 'done';
+  d.innerHTML = `${I('ok', 44)}<h3 tabindex="-1">${title}</h3><p>${text}</p><button class="link" type="button" style="margin-top:12px">${again}</button>`;
+  box.appendChild(d);
+  $('h3', d).focus({ preventScroll: true });
+  $('button', d).addEventListener('click', () => { d.remove(); form.reset(); $$('.inp', form).forEach(el => setErr(el, '')); form.hidden = false; $('.inp', form).focus(); });
+};
+$('#coForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!count() || !validate(e.target)) return;
+  const d = new Date(), num = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.floor(Math.random() * 900) + 100}`;
+  const order = {
+    number: num,
+    createdAt: d.toLocaleString('uk-UA'),
+    customer: { name: $('#coName').value.trim(), phone: $('#coPhone').value },
+    delivery: { service: 'Нова пошта', city: cityIn.value.trim(), type: typeVal(), number: $('#coBranch').value.trim() },
+    payment: $('input[name=coPay]:checked').value,
+    comment: $('#coNote').value.trim(),
+    items: CART.map(l => { const p = prod(l.id), v = vnt(p, l.vi); return { id: p.id, name: p.name, volume: v.v, qty: l.qty, price: +v.price, sum: v.price * l.qty }; }),
+    total: total()
+  };
+  console.log('Нове замовлення (демо):', order);
+  /* ТУТ ПІЗНІШЕ — відправка в Telegram-бот.
+     Токен бота НЕ можна тримати в коді сторінки: робимо серверну
+     функцію (напр. Vercel /api/order), яка приймає order і викликає
+     Telegram Bot API sendMessage. На сторінці лише:
+     await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) }); */
+  $('#coOk').innerHTML = `${I('ok', 56)}<h2 tabindex="-1">Дякуємо, ми зв’яжемося з вами</h2>
+    <p class="lead">Замовлення № ${num} прийнято. Марина перевірить наявність і зателефонує або напише у Viber, щоб підтвердити відправку.</p>
+    <dl><div><dt>Отримувач</dt><dd>${esc(order.customer.name)}, ${esc(order.customer.phone)}</dd></div><div><dt>Доставка</dt><dd>Нова пошта, ${esc(order.delivery.city)}, ${esc(order.delivery.type.toLowerCase())} № ${esc(order.delivery.number)}</dd></div><div><dt>Оплата</dt><dd>${esc(order.payment)}</dd></div><div><dt>Сума</dt><dd class="num">${money(order.total)}</dd></div></dl>
+    <a class="btn pri" href="#brand">Повернутися до магазину</a>`;
+  $('#coMain').hidden = true; $('#coOk').hidden = false; co.scrollTop = 0;
+  $('#coOk h2').focus({ preventScroll: true });
+  CART = []; cleared = null; saveCart(); renderCart();
+  e.target.reset(); $$('.inp', e.target).forEach(el => setErr(el, '')); $('#coBranchL').textContent = 'Номер відділення';
+});
+$('#bkForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!validate(e.target)) return;
+  const s = $('#bkSvc'), svc = s.options[s.selectedIndex].text.split(' — ')[0];
+  const req = { service: svc, date: $('#bkDate').value, time: $('input[name=bkTime]:checked').value, name: $('#bkName').value.trim(), phone: $('#bkPhone').value, comment: $('#bkNote').value.trim() };
+  console.log('Нова заявка на запис (демо):', req); // сюди ж — /api/booking → Telegram
+  const [, mm, dd] = req.date.split('-').map(Number), dt = `${dd} ${MG[mm - 1]}`;
+  doneBox($('#bkBox'), e.target, 'Дякуємо, заявку на запис отримано', `${esc(svc)}, ${esc(dt)}, ${esc(req.time.toLowerCase())}. Марина зв’яжеться з вами, щоб підтвердити час.`, 'Надіслати ще одну заявку');
+});
+$('#apForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!validate(e.target)) return;
+  const s = $('#apCourse'), req = { name: $('#apName').value.trim(), phone: $('#apPhone').value, course: s.options[s.selectedIndex].text };
+  console.log('Нова заявка на курс (демо):', req); // сюди ж — /api/apply → Telegram
+  doneBox($('#apBox'), e.target, 'Дякуємо, ми зв’яжемося з вами', `Заявку на «${esc(req.course.split(' — ')[0])}» отримано. А поки — <a href="${esc('https://t.me/' + DATA.contacts.telegram)}" target="_blank" rel="noopener">канал школи в Telegram</a>.`, 'Надіслати ще одну заявку');
+});
+
+/* ---------- до / після ---------- */
+const ba = $('#ba'), baR = $('#baR');
+const setBA = v => { v = Math.max(0, Math.min(100, v)); ba.style.setProperty('--x', v.toFixed(1) + '%'); baR.value = Math.round(v); };
+let baDrag = false;
+const baMove = e => { const r = ba.getBoundingClientRect(); setBA((e.clientX - r.left) / r.width * 100); };
+ba.addEventListener('pointerdown', e => { baDrag = true; ba.setPointerCapture(e.pointerId); baMove(e); });
+ba.addEventListener('pointermove', e => { if (baDrag) baMove(e); });
+['pointerup', 'pointercancel'].forEach(t => ba.addEventListener(t, () => { baDrag = false; }));
+baR.addEventListener('input', () => setBA(+baR.value));
+
+/* ---------- свайпи ---------- */
+function swipe(el, cb, only) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && (!only || e.target.closest(only))) { x0 = e.clientX; y0 = e.clientY; } });
+  el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) cb(dx < 0 ? 1 : -1); });
+  el.addEventListener('pointercancel', () => { x0 = null; });
+}
+swipe(panel, d => { if (isOpen(sheet)) swapSheet(d); }, '.pstage');
+swipe($('.rev'), d => goRev(ri + d));
+$('#rTrack').addEventListener('keydown', e => { if (e.key === 'ArrowRight') goRev(ri + 1); if (e.key === 'ArrowLeft') goRev(ri - 1); });
+$('#rPrev').addEventListener('click', () => goRev(ri - 1));
+$('#rNext').addEventListener('click', () => goRev(ri + 1));
+
+/* ---------- адмінка ---------- */
+let admTab = 'products', admOpenIdx = -1, rt = 0;
+const fld = (label, path, val, type) => type === 'area'
+  ? `<label class="f"><span>${label}</span><textarea class="inp" rows="3" data-p="${path}">${esc(val)}</textarea></label>`
+  : `<label class="f"><span>${label}</span><input class="inp" type="${type || 'text'}"${type === 'number' ? ' min="0" step="10" inputmode="numeric"' : ''} data-p="${path}" value="${esc(val)}"></label>`;
+function renderAdmin() {
+  $$('.atabs .tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === admTab)));
+  const B = $('#admBody');
+  if (admTab === 'products') {
+    B.innerHTML = DATA.products.map((p, i) => `<details class="ap"${i === admOpenIdx ? ' open' : ''}><summary>${esc(p.name)}</summary><div>
+      ${fld('Назва', `products.${i}.name`, p.name)}
+      <label class="f"><span>Категорія</span><select class="inp" data-p="products.${i}.cat">${DATA.categories.filter(c => c.id !== 'all').map(c => `<option value="${esc(c.id)}"${c.id === p.cat ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      ${fld('Короткий опис', `products.${i}.desc`, p.desc, 'area')}
+      ${fld('Як використовувати', `products.${i}.use`, p.use || '', 'area')}
+      ${fld('Склад (INCI)', `products.${i}.inci`, p.inci || '', 'area')}
+      <span class="lbl" style="display:block;margin-bottom:8px">Об’єми і ціни, ${esc(DATA.currency)}</span>
+      ${p.variants.map((v, j) => `<div class="vr"><input class="inp" aria-label="Об’єм ${j + 1}" data-p="products.${i}.variants.${j}.v" value="${esc(v.v)}"><input class="inp" type="number" min="0" step="10" inputmode="numeric" aria-label="Ціна ${j + 1}" data-p="products.${i}.variants.${j}.price" value="${esc(v.price)}"><button class="ibtn" type="button" data-avdel="${i}.${j}" aria-label="Видалити об’єм ${j + 1}"${p.variants.length < 2 ? ' disabled' : ''}>${I('x', 18)}</button></div>`).join('')}
+      <button class="link" type="button" data-avadd="${i}">${I('plus', 16)}Додати об’єм</button>
+      <div><button class="link adel" type="button" data-apdel="${i}">Видалити товар</button></div>
+    </div></details>`).join('') + '<button class="btn block anew" type="button" data-apadd>Додати товар</button>';
+  } else if (admTab === 'services') {
+    B.innerHTML = DATA.services.map((s, i) => `<details class="ap"${i === admOpenIdx ? ' open' : ''}><summary>${esc(s.name)}</summary><div>
+      ${fld('Назва', `services.${i}.name`, s.name)}${fld('Опис', `services.${i}.note`, s.note)}${fld(`Ціна від, ${esc(DATA.currency)}`, `services.${i}.price`, s.price, 'number')}
+      <button class="link adel" type="button" data-asdel="${i}">Видалити послугу</button></div></details>`).join('') + '<button class="btn block anew" type="button" data-asadd>Додати послугу</button>';
+  } else if (admTab === 'courses') {
+    B.innerHTML = DATA.courses.map((c, i) => `<details class="ap"${i === admOpenIdx ? ' open' : ''}><summary>${esc(c.title)}</summary><div>
+      ${fld('Назва', `courses.${i}.title`, c.title)}${fld('Опис', `courses.${i}.lead`, c.lead, 'area')}
+      ${fld('Тривалість', `courses.${i}.duration`, c.duration)}${fld('Формат', `courses.${i}.format`, c.format)}${fld(`Вартість, ${esc(DATA.currency)}`, `courses.${i}.price`, c.price, 'number')}
+      ${fld('Програма (кожен пункт з нового рядка)', `courses.${i}.program`, (c.program || []).join('\n'), 'area')}</div></details>`).join('');
+  } else {
+    const C = DATA.contacts;
+    B.innerHTML = `<div class="ap" style="padding:16px">${fld(`Безкоштовна доставка від, ${esc(DATA.currency)} (0 — вимкнути)`, 'freeShipping', DATA.freeShipping, 'number')}
+      ${fld('Адреса студії', 'contacts.address', C.address)}${fld('Телефон', 'contacts.phone', C.phone)}${fld('Viber (номер)', 'contacts.viber', C.viber)}${fld('Instagram (нік)', 'contacts.instagram', C.instagram)}${fld('Telegram школи (нік)', 'contacts.telegram', C.telegram)}</div>`;
+  }
+}
+function openAdmin() { renderAdmin(); openL(adm, { ret: document.activeElement }); }
+function renderSite() {
+  renderHome(); renderCatalog(); renderQuiz(); renderStudio(); renderEdu(); renderContacts(); renderCart();
+  if (isOpen(sheet)) { if (prod(sh.id)) { const y = panel.scrollTop; panel.innerHTML = sheetHTML(); panel.scrollTop = y; } else closeSheet(); }
+  if (isOpen(co)) renderSum();
+}
+const admChanged = () => { saveData(); clearTimeout(rt); rt = setTimeout(renderSite, 150); };
+$('#admBody').addEventListener('input', e => {
+  const el = e.target.closest('[data-p]');
+  if (!el) return;
+  const path = el.dataset.p.split('.'), last = path.pop();
+  let o = DATA;
+  for (const k of path) o = o[k];
+  let val = el.value;
+  if (el.type === 'number') val = val === '' ? 0 : Math.max(0, +val);
+  if (last === 'program') val = val.split('\n').map(s => s.trim()).filter(Boolean);
+  o[last] = val;
+  if (last === 'name' || last === 'title') { const s = el.closest('details')?.querySelector('summary'); if (s) s.textContent = val; }
+  admChanged();
+});
+$('#admBody').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.avadd != null) { const p = DATA.products[+d.avadd]; p.variants.push({ v: '', price: 0 }); admOpenIdx = +d.avadd; }
+  else if (d.avdel) { const [i, j] = d.avdel.split('.').map(Number); DATA.products[i].variants.splice(j, 1); admOpenIdx = i; }
+  else if (d.apdel != null) { const p = DATA.products[+d.apdel]; if (!confirm(`Видалити «${p.name}»?`)) return; DATA.products.splice(+d.apdel, 1); DATA.routine = DATA.routine.filter(id => id !== p.id); admOpenIdx = -1; }
+  else if (d.apadd != null) { DATA.products.push({ id: 'p' + Date.now().toString(36), cat: 'care', shape: 'bottle', tone: '#4a1420', step: 'Догляд', name: 'Новий засіб', desc: 'Короткий опис засобу.', use: '', inci: '', variants: [{ v: '100 мл', price: 300 }] }); admOpenIdx = DATA.products.length - 1; }
+  else if (d.asdel != null) { DATA.services.splice(+d.asdel, 1); admOpenIdx = -1; }
+  else if (d.asadd != null) { DATA.services.push({ name: 'Нова послуга', note: '', price: 500 }); admOpenIdx = DATA.services.length - 1; }
+  else return;
+  saveData(); renderAdmin(); renderSite();
+});
+$$('.atabs .tab').forEach(b => b.addEventListener('click', () => { admTab = b.dataset.tab; admOpenIdx = -1; renderAdmin(); }));
+$('#admReset').addEventListener('click', () => { if (!confirm('Повернути всі початкові товари, ціни й тексти?')) return; DATA = clone(DEFAULTS); try { localStorage.removeItem(DKEY); } catch (_) {} admOpenIdx = -1; renderAdmin(); renderSite(); });
+['#admOpen', '#admOpen2'].forEach(s => $(s).addEventListener('click', e => openAdmin(e.currentTarget)));
+
+/* ---------- кліки ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  let b;
+  if (t.closest('.skip')) { e.preventDefault(); $('h1', cur)?.focus(); return; }
+  if ((b = t.closest('[data-close]'))) { const l = stack.find(x => x.contains(b)); if (l) closeTop(l); return; }
+  if ((b = t.closest('[data-pclose]'))) { hidePop(); return; }
+  if ((b = t.closest('[data-open]'))) { e.preventDefault(); openProduct(b.dataset.open, b.dataset.vi != null ? +b.dataset.vi : undefined); return; }
+  if ((b = t.closest('[data-cv]'))) {
+    const c = b.closest('.card'), id = c.dataset.id, j = +b.dataset.cv, inHome = !!c.closest('#routine');
+    cardVi[id] = j; renderHome(); renderCatalog();
+    $(`${inHome ? '#routine' : '#grid'} .card[data-id="${CSS.escape(id)}"] [data-cv="${j}"]`)?.focus();
+    return;
+  }
+  if ((b = t.closest('[data-add]'))) {
+    const id = b.dataset.add, vi = b.dataset.vi != null ? +b.dataset.vi : (cardVi[id] || 0);
+    add(id, vi);
+    if (b.classList.contains('addb')) { b.innerHTML = `${I('check', 18)}Додано`; setTimeout(() => { if (b.isConnected) b.textContent = 'Додати в кошик'; }, 1600); }
+    return;
+  }
+  if (t.closest('[data-bundle]')) { addSet(DATA.routine.map(prod).filter(Boolean)); return; }
+  if (t.closest('[data-qadd]')) { addSet(qzSet()); return; }
+  if ((b = t.closest('[data-qz]'))) { qa[b.dataset.qz] = b.dataset.k; renderQuiz(); $(`[data-qz="${b.dataset.qz}"][data-k="${b.dataset.k}"]`).focus(); return; }
+  if ((b = t.closest('#tabs [data-cat]'))) {
+    if (b.dataset.cat !== filt) { filt = b.dataset.cat; switchCatalog(); }
+    b.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+    const top = $('.cbar').getBoundingClientRect().top;
+    if (top < hdr.offsetHeight || top > innerHeight * .6) window.scrollTo({ top: scrollY + $('#catalog').getBoundingClientRect().top - hdr.offsetHeight - 16, behavior: reduce ? 'auto' : 'smooth' });
+    return;
+  }
+  if ((b = t.closest('a[data-cat]'))) { filt = b.dataset.cat; renderCatalog(); }
+  if ((b = t.closest('[data-svc]'))) { $('#bkSvc').value = b.dataset.svc; check($('#bkSvc')); go('booking'); setTimeout(() => $('#bkDays input').focus({ preventScroll: true }), reduce ? 0 : 700); return; }
+  if ((b = t.closest('[data-course]'))) { $('#apCourse').value = b.dataset.course; check($('#apCourse')); go('apply'); setTimeout(() => $('#apName').focus({ preventScroll: true }), reduce ? 0 : 700); return; }
+  if ((b = t.closest('[data-rd]'))) { goRev(+b.dataset.rd); return; }
+  if ((b = t.closest('[data-pv]'))) { sh.vi = +b.dataset.pv; cardVi[sh.id] = sh.vi; updSheet(); return; }
+  if ((b = t.closest('[data-pq]'))) { sh.qty = Math.max(1, Math.min(99, sh.qty + +b.dataset.pq)); updSheet(); return; }
+  if ((b = t.closest('[data-pn]'))) { swapSheet(+b.dataset.pn); return; }
+  if (t.closest('#pAdd')) { add(sh.id, sh.vi, sh.qty); return; }
+  if ((b = t.closest('[data-cq]'))) { const k = b.closest('.ln').dataset.k, l = CART[+k], d = b.dataset.cq; l.qty = Math.max(1, Math.min(99, l.qty + +d)); saveCart(); renderCart(); const nb = $(`#cartBody .ln[data-k="${k}"] [data-cq="${d}"]`); (nb && !nb.disabled ? nb : $(`#cartBody .ln[data-k="${k}"] [data-cq="1"]`))?.focus(); return; }
+  if ((b = t.closest('[data-rm]'))) { const k = +b.closest('.ln').dataset.k; CART.splice(k, 1); saveCart(); renderCart(); ($(`#cartBody .ln[data-k="${Math.min(k, CART.length - 1)}"] [data-rm]`) || $('[data-act]', cart) || $('[data-close]', cart)).focus(); return; }
+  if ((b = t.closest('[data-act]'))) {
+    const a = b.dataset.act;
+    if (a === 'cart') { hidePop(); if (isOpen(sheet)) closeSheet(); openL(cart, { ret: cartBtn }); }
+    else if (a === 'checkout') { if (isOpen(sheet)) closeSheet(); openCo(); }
+    else if (a === 'shop') { closeL(cart, true); hidePop(); go('catalog'); }
+    else if (a === 'clear') { cleared = CART; CART = []; saveCart(); renderCart(); $('[data-act="undo"]', cart)?.focus(); }
+    else if (a === 'undo') { CART = cleared || []; cleared = null; saveCart(); renderCart(); $('[data-act="checkout"]', cart)?.focus(); }
+    return;
+  }
+  const a = t.closest('a[href^="#"]');
+  if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+});
+cartBtn.addEventListener('click', () => { hidePop(); isOpen(cart) ? closeL(cart) : openL(cart, { ret: cartBtn }); });
+$('#burger').addEventListener('click', () => menu(!isOpen(mnav)));
+$('#sort').addEventListener('change', e => { sortBy = e.target.value; switchCatalog(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const top = stack[stack.length - 1];
+    if (top) { e.preventDefault(); closeTop(top); } else hidePop();
+  }
+  if (isOpen(sheet) && stack[stack.length - 1] === sheet && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input,textarea,select')) swapSheet(e.key === 'ArrowRight' ? 1 : -1);
+});
+
+/* ---------- шапка і напис «ІНША» в підвалі ---------- */
+function fill() {
+  const r = giant.getBoundingClientRect(), vh = innerHeight, left = document.documentElement.scrollHeight - vh - scrollY;
+  const f = r.top >= vh ? 0 : Math.max(0, Math.min(1, (vh - r.top) / Math.max(1, vh - r.top + left)));
+  giant.style.setProperty('--fill', (f * 100).toFixed(1) + '%');
+  hdr.classList.toggle('sc', scrollY > 8);
+}
+let raf = 0;
+addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fill); }, { passive: true });
+addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fill); });
+
+/* ---------- рух: поява літер, живий текст листа, підпис ---------- */
+const ROOT = document.documentElement;
+function splitHead(el) {
+  const chars = [];
+  const walk = (n, it) => n.childNodes.forEach(c => c.nodeType === 3 ? [...c.textContent].forEach(ch => chars.push([ch, it])) : walk(c, it || c.tagName === 'EM'));
+  walk(el, false);
+  const label = chars.map(c => c[0]).join('').replace(/\s+/g, ' ').trim();
+  let i = 0, html = '', word = '';
+  const flush = () => { if (word) { html += `<span class="wd">${word}</span>`; word = ''; } };
+  chars.forEach(([ch, it]) => {
+    if (/\s/.test(ch)) { flush(); if (html && !html.endsWith(' ')) html += ' '; return; }
+    word += `<span class="ch${it ? ' it' : ''}" style="--i:${i++}">${esc(ch)}</span>`;
+  });
+  flush();
+  el.setAttribute('aria-label', label);
+  el.innerHTML = `<span aria-hidden="true">${html.trim()}</span>`;
+  el.classList.add('sp');
+}
+function splitWords(el) {
+  el.innerHTML = el.textContent.trim().split(/\s+/).map(w => `<span class="lw">${esc(w)}</span>`).join(' ');
+}
+let ioSeen = null;
+const motionOK = !reduce;
+if (motionOK) {
+  $$('.view h1, .view h2:not(.eyebrow)').filter(h => [...h.children].every(c => c.tagName === 'EM')).forEach(splitHead);
+  $$('.lit').forEach(splitWords);
+  ioSeen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); ioSeen.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+}
+function motionView(v) {
+  if (!ioSeen || !ROOT.classList.contains('ready')) return;
+  $$('.sp, .sign.wr', v).forEach(h => { h.classList.remove('in'); ioSeen.observe(h); });
+  lightWords();
+}
+function lightWords() {
+  if (!motionOK || !cur) return;
+  const vh = innerHeight;
+  $$('.lit', cur).forEach(q => {
+    const r = q.getBoundingClientRect(), ws = q.children;
+    const p = Math.min(1, Math.max(0, (vh * .82 - r.top) / (r.height + vh * .3)));
+    const n = Math.round(p * ws.length);
+    for (let k = 0; k < ws.length; k++) ws[k].classList.toggle('on', k < n);
+  });
+}
+let lwRaf = 0;
+addEventListener('scroll', () => { cancelAnimationFrame(lwRaf); lwRaf = requestAnimationFrame(lightWords); }, { passive: true });
+addEventListener('resize', lightWords);
+function goReady() {
+  if (ROOT.classList.contains('ready')) return;
+  ROOT.classList.add('ready');
+  if (cur) motionView(cur);
+}
+function startMotion() {
+  const intro = $('#intro');
+  if (!motionOK) { ROOT.classList.add('ready'); return; }
+  if (!ROOT.classList.contains('intro')) { requestAnimationFrame(() => requestAnimationFrame(goReady)); return; }
+  try { sessionStorage.setItem('insha-intro', '1'); } catch (_) {}
+  let done = false;
+  const lift = () => {
+    if (done) return; done = true;
+    intro.classList.add('out'); goReady();
+    setTimeout(() => { ROOT.classList.remove('intro'); intro.remove(); }, 1100);
+  };
+  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.race([fontsReady, new Promise(r => setTimeout(r, 1200))]).then(() => setTimeout(lift, 1500));
+  intro.addEventListener('click', lift);
+  addEventListener('keydown', lift, { once: true });
+}
+$$('.facts li').forEach((li, k) => li.style.setProperty('--i', k));
+
+/* ---------- старт ---------- */
+$('#year').textContent = new Date().getFullYear();
+$('#stArt').innerHTML = hair(DATA.works[0].c, 11, 500, 600);
+$('#baB').innerHTML = hair(DATA.beforeAfter.before, 5, 800, 420);
+$('#baA').innerHTML = hair(DATA.beforeAfter.after, 5, 800, 420);
+$('#wk').innerHTML = DATA.works.map((w, i) => `<figure><div>${hair(w.c, i + 21)}</div><figcaption>${esc(w.t)}<span>${esc(w.s)}</span></figcaption></figure>`).join('');
+$('#sw').innerHTML = DATA.studentWorks.map((c, i) => `<figure><div>${hair(c, i + 41)}</div></figure>`).join('');
+renderSite();
+route();
+fill();
+startMotion();
+}
+</script>
+</body>
+</html>
