@@ -542,6 +542,32 @@ body.moving{overflow-x:hidden}
 .paper .btn{color:var(--ink)!important;border-color:var(--line)!important}
 .clear-all{display:block;margin:10px auto 0;min-height:44px}
 .empty .rm{min-height:44px;margin-top:6px}
+
+/* ---------- v11: каталог спокійний, як у справжніх доглядових брендів ---------- */
+.cat-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:8px}
+.cat-head h3{font:500 clamp(22px,2vw,28px)/1.2 var(--sans);letter-spacing:-.01em}
+.filters{border:0;border-radius:0;padding:0;gap:28px;margin:0 0 40px}
+.filters .pill{display:none}
+.chip{padding:0;border-radius:0;font:400 15px var(--sans);text-transform:none;letter-spacing:0;color:var(--mute);border-bottom:1px solid transparent;transition:color .3s,border-color .3s}
+.chip sup{font-size:10px;margin-left:3px;opacity:.7}
+.chip[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.grid{gap:56px clamp(16px,2vw,28px)}
+.prod{perspective:none}
+.card{background:none;border:0;border-radius:0;overflow:visible;transform:none!important}
+.card:hover{border-color:transparent}
+.card .ph{aspect-ratio:4/5;background:#141110;border-radius:2px}
+.card .ph svg{height:58%;filter:none;transition:transform .8s var(--ease)}
+.card:hover .ph svg{transform:scale(1.03)}
+.card .body{padding:18px 0 0;gap:6px}
+.nm-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.card h3{font:500 16px/1.35 var(--sans);text-transform:none;letter-spacing:0}
+.card .price{font:400 16px var(--sans);white-space:nowrap}
+.card .meta{font-size:13px;color:var(--mute)}
+.card .desc{font-size:14px;color:var(--mute);max-width:34ch}
+.add{align-self:flex-start;margin-top:4px;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:500 14px var(--sans);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(242,236,228,.35);text-underline-offset:6px;transition:text-decoration-color .3s}
+.add:hover{text-decoration-color:var(--ink)}
+.add span{margin-left:6px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 14px}.card .desc{display:none}.nm-row{flex-direction:column;gap:4px}.card h3,.card .price{font-size:14px}.filters{gap:22px}}
 </style>
 </head>
 <body>
@@ -672,7 +698,7 @@ body.moving{overflow-x:hidden}
     </section>
     <section class="band" id="catalogSec" aria-labelledby="catH">
       <div class="wrap">
-        <div class="sub" style="margin-top:0"><h3 id="catH" data-split>Каталог</h3></div>
+        <div class="cat-head"><h3 id="catH">Каталог</h3><p class="lab">Доставка по Україні</p></div>
         <div class="filters rv" id="filters" role="group" aria-label="Фільтр за категоріями"></div>
         <div class="grid" id="catalog"></div>
         <div class="ship">
@@ -847,9 +873,9 @@ const DEFAULTS = {
   ],
   products: [
     { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#3a1218', name: 'Шампунь для фарбованого волосся', desc: 'М’яко очищує і зберігає насиченість кольору.', volume: '250 мл', price: 450 },
-    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2a1a14', name: 'Шампунь для фарбованого волосся, 1 л', desc: 'Той самий шампунь у великому форматі.', volume: '1000 мл', price: 890 },
+    { id: 'p2', cat: 'shampoo', shape: 'bottle', tone: '#2a1a14', name: 'Шампунь для фарбованого волосся', desc: 'Той самий шампунь у великому форматі.', volume: '1000 мл', price: 890 },
     { id: 'p3', cat: 'mask', shape: 'jar', tone: '#2e1b1b', name: 'Маска відновлювальна', desc: 'Живить і повертає гладкість. 1–2 рази на тиждень.', volume: '200 мл', price: 520 },
-    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#3a1420', name: 'Маска відновлювальна, 500 мл', desc: 'Великий формат для регулярного догляду.', volume: '500 мл', price: 780 },
+    { id: 'p4', cat: 'mask', shape: 'jar', tone: '#3a1420', name: 'Маска відновлювальна', desc: 'Великий формат для регулярного догляду.', volume: '500 мл', price: 780 },
     { id: 'p5', cat: 'care', shape: 'tube', tone: '#241816', name: 'Незмивний крем-флюїд', desc: 'Захищає колір від сонця та гарячого укладання.', volume: '150 мл', price: 410 },
     { id: 'p6', cat: 'care', shape: 'bottle', tone: '#331317', name: 'Олія для кінчиків', desc: 'Блиск і м’якість без обтяження.', volume: '100 мл', price: 560 }
   ],
@@ -890,7 +916,7 @@ const DEFAULTS = {
 };
 /* Демо-адмінка зберігає зміни в localStorage цього браузера.
    У робочій версії тут буде завантаження з бази / CMS. */
-const DKEY = 'insha-data-v3';
+const DKEY = 'insha-data-v4';
 const clone = o => JSON.parse(JSON.stringify(o));
 let DATA = null;
 try { DATA = JSON.parse(localStorage.getItem(DKEY)); } catch (_) {}
@@ -921,7 +947,7 @@ $$('[data-split]').forEach(split);
 /* ---------- каталог ---------- */
 let filter = 'all';
 $('#filters').innerHTML = '<span class="pill" aria-hidden="true"></span>' + DATA.categories.map(c =>
-  `<button class="chip" data-f="${esc(c.id)}" aria-pressed="${c.id === filter}">${esc(c.name)}</button>`).join('');
+  `<button class="chip" data-f="${esc(c.id)}" aria-pressed="${c.id === filter}">${esc(c.name)}<sup>${c.id === 'all' ? DATA.products.length : DATA.products.filter(p => p.cat === c.id).length}</sup></button>`).join('');
 const movePill = () => {
   const b = $(`.chip[data-f="${filter}"]`), pill = $('.pill');
   if (!b) return;
@@ -929,15 +955,14 @@ const movePill = () => {
 };
 function renderCatalog() {
   $('#catalog').innerHTML = DATA.products.map((p, i) => `
-  <article class="prod rv" data-cat="${esc(p.cat)}" style="--d:${(i % 3) * 110}ms">
+  <article class="prod rv" data-cat="${esc(p.cat)}" style="--d:${(i % 3) * 90}ms">
     <div class="card">
-      <div class="ph" style="${phBg(p.tone)}">${pack(p)}<span class="ph-l">фото</span></div>
+      <div class="ph">${pack(p)}</div>
       <div class="body">
-        <span class="lab">${esc(catName(p.cat))}</span>
-        <h3>${esc(p.name)}</h3>
+        <div class="nm-row"><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span></div>
+        <p class="meta">${esc(catName(p.cat))} · ${esc(p.volume)}</p>
         <p class="desc">${esc(p.desc)}</p>
-        <div class="row"><span class="vol">${esc(p.volume)}</span><span class="price">${money(p.price)}</span></div>
-        <button class="btn main block" data-add="${esc(p.id)}">В кошик</button>
+        <button class="add" data-add="${esc(p.id)}">Додати в кошик <span aria-hidden="true">+</span></button>
       </div>
     </div>
   </article>`).join('') || '<p class="lead">Товарів поки немає.</p>';
@@ -960,7 +985,7 @@ $('#filters').addEventListener('click', e => {
 });
 
 /* нахил карток за курсором */
-if (fine && !reduce) {
+if (false) {
   const cat = $('#catalog');
   cat.addEventListener('pointermove', e => {
     const c = e.target.closest('.card'); if (!c) return;
