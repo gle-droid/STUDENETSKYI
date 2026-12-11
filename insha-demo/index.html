@@ -191,8 +191,27 @@ main{position:relative;perspective:1800px;perspective-origin:50% 40vh}
 @media(max-width:899px){.hk{grid-template-columns:minmax(0,1fr)}}
 
 /* каталог */
-.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin-bottom:36px;border-block:1px solid var(--line)}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-inline:-10px}
+.cats{margin-bottom:20px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ctab{position:relative;display:flex;align-items:center;gap:14px;min-height:88px;padding:12px 16px 12px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);color:var(--ink2);text-align:left;overflow:hidden;transition:border-color .3s,background .3s,color .3s}
+.ctab::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--acc2);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e)}
+.ctab[aria-pressed=true]{border-color:rgba(237,231,222,.55);background:var(--s2);color:var(--ink)}
+.ctab[aria-pressed=true]::before{transform:none}
+@media(hover:hover){.ctab:hover{border-color:var(--line2);color:var(--ink)}}
+.ctab .tpk{flex:none;display:flex;align-items:flex-end;justify-content:center;width:56px;height:64px}
+.ctab .tpk svg{height:100%;width:auto;flex:none;transition:transform .5s var(--e)}
+.ctab .tpk.trio svg{height:82%;margin-inline:-9px}
+.ctab .tpk.trio svg:nth-child(2){height:100%;position:relative;z-index:1}
+.ctab[aria-pressed=true] .tpk svg{transform:translateY(-3px)}
+.ctab b{display:block;font-size:16px;font-weight:500;color:inherit;line-height:1.25}
+.ctab small{display:block;margin-top:3px;font-size:13px;color:var(--ink3)}
+.cbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 24px;margin-bottom:32px;padding-block:6px;border-bottom:1px solid var(--line)}
+.cinfo{color:var(--ink2);font-size:15px;max-width:70ch}
+.cinfo b{color:var(--ink);font-weight:500}
+.gridwrap{position:relative}
+.ghosts{position:absolute;inset:0;pointer-events:none}
+.ghosts>*{position:absolute;margin:0}
+@media(max-width:899px){.tabs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:calc(-1 * var(--g));padding-inline:var(--g);scroll-padding-inline:var(--g)}.tabs::-webkit-scrollbar{display:none}.ctab{flex:none;width:214px;scroll-snap-align:start;min-height:80px}.ctab .tpk{width:44px;height:56px}}
 .tab{position:relative;flex:none;min-height:52px;padding:0 10px;border:0;background:none;color:var(--ink2);font-size:15px;white-space:nowrap}
 .tab sup{margin-left:3px;font-size:13px;color:var(--ink3);vertical-align:4px;line-height:0}
 .tab[aria-pressed=true],.tab[aria-selected=true]{color:var(--ink)}
@@ -657,11 +676,14 @@ var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.
       <div class="wrap">
         <nav class="crumbs" aria-label="Ви тут"><a href="#home">Головна</a><span aria-hidden="true">/</span><span aria-current="page">Догляд</span></nav>
         <div class="sh"><h1 tabindex="-1">Догляд для волосся <em>«ІНША»</em></h1><p>Професійні засоби для дому. Відправляємо Новою поштою по всій Україні, оплата при отриманні.</p></div>
-        <div class="bar" id="catalog">
+        <div class="cats" id="catalog">
           <div class="tabs" id="tabs" role="group" aria-label="Категорії"></div>
+        </div>
+        <div class="cbar">
+          <p class="cinfo" id="cinfo" aria-live="polite"></p>
           <label><span class="sr">Сортування</span><select class="sel" id="sort"><option value="">Спочатку рекомендовані</option><option value="asc">Спочатку дешевші</option><option value="desc">Спочатку дорожчі</option></select></label>
         </div>
-        <div class="grid" id="grid" aria-live="polite"></div>
+        <div class="gridwrap"><div class="grid" id="grid"></div><div class="ghosts" id="ghosts" aria-hidden="true" inert></div></div>
       </div>
     </section>
     <section class="band s1" id="quiz" aria-labelledby="qzH">
@@ -860,7 +882,7 @@ var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.
   <div class="wrap">
     <div class="fcols">
       <div><a class="logo" href="#home">ІНША</a><p>Догляд для фарбованого волосся, студія колористики та навчання Марини Тимошенко. Богуслав.</p></div>
-      <div><h3>Магазин</h3><a href="#catalog" data-cat="all">Увесь каталог</a><a href="#catalog" data-cat="shampoo">Шампуні</a><a href="#catalog" data-cat="mask">Маски</a><a href="#catalog" data-cat="care">Догляд</a></div>
+      <div><h3>Магазин</h3><a href="#catalog" data-cat="all">Увесь каталог</a><a href="#catalog" data-cat="shampoo">Шампуні</a><a href="#catalog" data-cat="mask">Маски</a><a href="#catalog" data-cat="care">Незмивний догляд</a></div>
       <div><h3>Студія і школа</h3><a href="#services">Послуги і ціни</a><a href="#booking">Запис онлайн</a><a href="#courses">Курси</a><a href="#apply">Заявка на навчання</a></div>
       <div><h3>Зв’язок</h3><a id="fPhone" href="tel:+380636991157">+380 63 699 11 57</a><a data-ig2 href="https://instagram.com/maryna__tymoshenko" target="_blank" rel="noopener">Instagram</a><a data-tg href="https://t.me/insha_school" target="_blank" rel="noopener">Telegram школи</a><button type="button" id="admOpen2">Адмінка (демо)</button></div>
     </div>
@@ -934,10 +956,10 @@ const DEFAULTS = {
   currency: 'грн',
   freeShipping: 1500, // безкоштовна доставка від цієї суми; 0 — вимкнути
   categories: [
-    { id: 'all', name: 'Усі' },
-    { id: 'shampoo', name: 'Шампуні' },
-    { id: 'mask', name: 'Маски' },
-    { id: 'care', name: 'Догляд' }
+    { id: 'all', name: 'Усі засоби', short: 'Повний догляд', desc: 'Повний догляд після фарбування: очищення, відновлення і захист довжини.' },
+    { id: 'shampoo', name: 'Шампуні', short: 'Очищення', desc: 'М’яко очищують і не вимивають колір. Для щоденного миття.' },
+    { id: 'mask', name: 'Маски', short: 'Відновлення', desc: 'Живлять і повертають гладкість. Після шампуню, 1–2 рази на тиждень.' },
+    { id: 'care', name: 'Незмивний догляд', short: 'Захист', desc: 'Крем-флюїд і олія після миття: захищають довжину й запаковують кінчики.' }
   ],
   products: [
     { id: 'p1', cat: 'shampoo', shape: 'bottle', tone: '#4a1420', step: 'Очищення',
@@ -1013,7 +1035,7 @@ const DEFAULTS = {
 
 /* Демо-адмінка зберігає зміни в localStorage цього браузера.
    У робочій версії тут буде завантаження з бази / CMS. */
-const DKEY = 'insha-data-v5', CKEY = 'insha-cart-v2';
+const DKEY = 'insha-data-v6', CKEY = 'insha-cart-v2';
 const clone = o => JSON.parse(JSON.stringify(o));
 const valid = d => d && Array.isArray(d.products) && d.products.every(p => p && Array.isArray(p.variants) && p.variants.length) && Array.isArray(d.services) && Array.isArray(d.courses);
 let DATA = null;
@@ -1234,14 +1256,54 @@ function card(p, step) {
     </div>
   </article>`;
 }
-function renderCatalog() {
+const inCat = id => DATA.products.filter(p => id === 'all' || p.cat === id);
+const nProd = n => `${n} ${pl(n, 'засіб', 'засоби', 'засобів')}`;
+function renderTabs() {
   $('#tabs').innerHTML = DATA.categories.map(c => {
-    const n = c.id === 'all' ? DATA.products.length : DATA.products.filter(p => p.cat === c.id).length;
-    return `<button class="tab" type="button" aria-pressed="${c.id === filt}" data-cat="${esc(c.id)}">${esc(c.name)}<sup>${n}</sup></button>`;
+    const ps = inCat(c.id), pk = c.id === 'all' ? [ps[0], ps[2], ps[5]].filter(Boolean) : ps.slice(0, 1);
+    return `<button class="ctab" type="button" aria-pressed="${c.id === filt}" data-cat="${esc(c.id)}"><span class="tpk${pk.length > 1 ? ' trio' : ''}" aria-hidden="true">${pk.map(p => pack(p)).join('')}</span><span><b>${esc(c.name)}</b><small>${esc(c.short || '')}${c.short ? ' · ' : ''}${nProd(ps.length)}</small></span></button>`;
   }).join('');
-  let list = DATA.products.filter(p => filt === 'all' || p.cat === filt);
+}
+function renderInfo() {
+  const c = DATA.categories.find(x => x.id === filt) || DATA.categories[0];
+  $('#cinfo').innerHTML = `<b>${esc(c.name)}</b> · ${nProd(inCat(filt).length)}${c.desc ? ` — ${esc(c.desc)}` : ''}`;
+}
+function renderGrid() {
+  let list = inCat(filt);
   if (sortBy) list = [...list].sort((a, b) => (minPrice(a) - minPrice(b)) * (sortBy === 'asc' ? 1 : -1));
   $('#grid').innerHTML = list.map(p => card(p)).join('') || '<p class="empty">У цій категорії поки немає товарів.</p>';
+}
+function renderCatalog() { renderTabs(); renderInfo(); renderGrid(); }
+/* плавне перемикання: ті, що лишаються, переїжджають; нові з’являються по черзі; зайві тануть */
+function switchCatalog() {
+  $$('#tabs [data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === filt)));
+  renderInfo();
+  const grid = $('#grid'), gh = $('#ghosts');
+  if (reduce || !grid.animate) { renderGrid(); return; }
+  const base = grid.getBoundingClientRect(), old = new Map();
+  $$('.card', grid).forEach(c => old.set(c.dataset.id, { r: c.getBoundingClientRect(), el: c }));
+  renderGrid();
+  const keep = new Set();
+  let k = 0;
+  $$('.card', grid).forEach(c => {
+    const o = old.get(c.dataset.id), r = c.getBoundingClientRect();
+    if (o) {
+      keep.add(c.dataset.id);
+      const dx = o.r.left - r.left, dy = o.r.top - r.top;
+      if (dx || dy) c.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    } else {
+      c.animate([{ opacity: 0, transform: 'translateY(28px) scale(.98)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 700, delay: 170 + k++ * 70, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    }
+  });
+  gh.textContent = '';
+  old.forEach((o, id) => {
+    if (keep.has(id)) return;
+    const g = o.el.cloneNode(true);
+    g.removeAttribute('data-id');
+    Object.assign(g.style, { left: (o.r.left - base.left) + 'px', top: (o.r.top - base.top) + 'px', width: o.r.width + 'px' });
+    gh.appendChild(g);
+    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)', filter: 'blur(4px)' }], { duration: 230, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.parentNode && gh.removeChild(g);
+  });
 }
 function renderHome() {
   const r = DATA.routine.map(prod).filter(Boolean);
@@ -1734,7 +1796,13 @@ document.addEventListener('click', e => {
   if (t.closest('[data-bundle]')) { addSet(DATA.routine.map(prod).filter(Boolean)); return; }
   if (t.closest('[data-qadd]')) { addSet(qzSet()); return; }
   if ((b = t.closest('[data-qz]'))) { qa[b.dataset.qz] = b.dataset.k; renderQuiz(); $(`[data-qz="${b.dataset.qz}"][data-k="${b.dataset.k}"]`).focus(); return; }
-  if ((b = t.closest('#tabs [data-cat]'))) { filt = b.dataset.cat; renderCatalog(); $(`#tabs [data-cat="${CSS.escape(filt)}"]`).focus(); return; }
+  if ((b = t.closest('#tabs [data-cat]'))) {
+    if (b.dataset.cat !== filt) { filt = b.dataset.cat; switchCatalog(); }
+    b.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+    const top = $('.cbar').getBoundingClientRect().top;
+    if (top < hdr.offsetHeight || top > innerHeight * .6) window.scrollTo({ top: scrollY + $('#catalog').getBoundingClientRect().top - hdr.offsetHeight - 16, behavior: reduce ? 'auto' : 'smooth' });
+    return;
+  }
   if ((b = t.closest('a[data-cat]'))) { filt = b.dataset.cat; renderCatalog(); }
   if ((b = t.closest('[data-svc]'))) { $('#bkSvc').value = b.dataset.svc; check($('#bkSvc')); go('booking'); setTimeout(() => $('#bkDays input').focus({ preventScroll: true }), reduce ? 0 : 700); return; }
   if ((b = t.closest('[data-course]'))) { $('#apCourse').value = b.dataset.course; check($('#apCourse')); go('apply'); setTimeout(() => $('#apName').focus({ preventScroll: true }), reduce ? 0 : 700); return; }
@@ -1759,7 +1827,7 @@ document.addEventListener('click', e => {
 });
 cartBtn.addEventListener('click', () => { hidePop(); isOpen(cart) ? closeL(cart) : openL(cart, { ret: cartBtn }); });
 $('#burger').addEventListener('click', () => menu(!isOpen(mnav)));
-$('#sort').addEventListener('change', e => { sortBy = e.target.value; renderCatalog(); });
+$('#sort').addEventListener('change', e => { sortBy = e.target.value; switchCatalog(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const top = stack[stack.length - 1];
