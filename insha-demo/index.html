@@ -76,21 +76,22 @@ p{text-wrap:pretty}
 .hdr.sc{border-bottom-color:var(--line)}
 .hin{display:flex;align-items:center;gap:20px;max-width:var(--w);height:var(--hh);margin:0 auto}
 .logo{display:inline-flex;align-items:center;min-height:44px;font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:.06em;text-decoration:none}
-.nav{display:flex;gap:2px;margin-left:12px}
+.nav{display:flex;gap:2px;margin-left:auto}
 .nav a{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink2);font-size:15px;text-decoration:none;transition:color .2s}
 .nav a:hover,.nav a[aria-current]{color:var(--ink)}
 .nav a[aria-current]::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:1px;background:var(--ink)}
-.hr{display:flex;align-items:center;gap:8px;margin-left:auto}
+.hr{display:flex;align-items:center;gap:8px;margin-left:4px;padding-left:16px;border-left:1px solid var(--line)}
+@media(max-width:959px){.hr{margin-left:auto;padding-left:0;border-left:0}}
 .cnt{position:absolute;top:3px;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:#fff;font-size:13px;font-weight:500;line-height:20px;text-align:center}
 .cnt.bump{animation:bump .4s var(--e)}
 @keyframes bump{40%{transform:scale(1.3)}}
 .burger{display:none;margin-left:-10px}
-@media(max-width:959px){.nav,.hbook{display:none}.burger{display:inline-grid}}
+@media(max-width:959px){.nav,.hbook{display:none}.burger{display:inline-grid;order:3;margin:0 -10px 0 -4px}.hr{order:2}}
 
 /* мобільне меню */
 .mnav{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--hh) + 64px) var(--g) calc(28px + env(safe-area-inset-bottom));background:var(--bg);visibility:hidden;opacity:0;transition:opacity .3s,visibility 0s .3s}
 .mnav.open{visibility:visible;opacity:1;transition:opacity .3s}
-.mnav nav a{display:flex;align-items:center;justify-content:space-between;min-height:60px;border-bottom:1px solid var(--line);font-size:clamp(26px,7vw,34px);font-weight:500;letter-spacing:-.01em;text-decoration:none}
+.mnav nav a{display:flex;align-items:center;justify-content:space-between;min-height:60px;border-bottom:1px solid var(--line);font-family:var(--serif);font-size:clamp(32px,8.5vw,42px);font-weight:500;letter-spacing:0;text-decoration:none}
 .mnav nav a[aria-current]{color:var(--ink2)}
 .mfoot{display:grid;gap:8px;margin-top:32px}
 
@@ -374,6 +375,20 @@ input[type=date].inp{color-scheme:dark}
 /* контакти */
 .cgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);margin-top:clamp(24px,4vw,48px)}
 .cgrid .big{font-size:clamp(24px,2.6vw,34px);line-height:1.25;letter-spacing:-.01em;font-weight:500;margin-bottom:20px}
+.sws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sw{position:relative;display:flex;align-items:center;gap:14px;min-height:100px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);color:var(--ink);text-decoration:none;overflow:hidden;isolation:isolate;transition:border-color .3s}
+.sw::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,var(--c1) 0%,transparent 75%);opacity:.0;transition:opacity .45s}
+.sw-s{flex:none;width:40px;height:84px}
+.sw-s svg{display:block;width:100%;height:100%;transform-origin:50% 6%;transition:transform .9s cubic-bezier(.3,1.7,.45,1)}
+.sw-t{min-width:0}
+.sw-t b{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:500;line-height:1.25}
+.sw-t b .i{color:var(--c2)}
+.sw-t small{display:block;margin-top:4px;font-size:13px;line-height:1.35;color:var(--ink3)}
+.sw-go{flex:none;display:grid;place-items:center;width:40px;height:40px;margin-left:auto;border:1px solid var(--line2);border-radius:50%;transition:transform .45s var(--e),background .3s,color .3s,border-color .3s}
+.sw:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sw:active .sw-s svg{transform:rotate(-6deg)}
+@media(hover:hover){.sw:hover{border-color:var(--line2)}.sw:hover::after{opacity:.22}.sw:hover .sw-s svg{transform:rotate(-6deg)}.sw:hover .sw-go{background:var(--ink);border-color:var(--ink);color:#141110;transform:translateX(3px)}}
+@media(max-width:599px){.sws{grid-template-columns:minmax(0,1fr)}}
 .clist{border-top:1px solid var(--line2)}
 .clist div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 24px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line2)}
 .clist dt{color:var(--ink3);font-size:15px}
@@ -581,6 +596,10 @@ var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3zM14 9h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
   <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h11"/><path d="M15 12.5h5"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-viber" viewBox="0 0 24 24"><path d="M6.5 3.8C9.6 2.7 14.4 2.7 17.5 3.8c2 .7 3 2.3 3 4.7v4.2c0 2.4-1 4-3 4.7-1.6.6-3.6.9-5.6.8L8 21v-3.8c-.6-.1-1-.3-1.5-.5-2-.7-3-2.3-3-4.7V8.5c0-2.4 1-4 3-4.7z"/><path d="M9.6 7.4c.3-.3.8-.3 1 0l.8 1.2c.2.3.1.7-.2.9l-.4.3c.4 1 1.1 1.8 2.1 2.3l.3-.4c.2-.3.6-.4.9-.2l1.2.8c.3.2.3.7 0 1l-.5.5c-.4.4-1 .5-1.5.3-2.1-.8-3.6-2.3-4.4-4.4-.2-.5-.1-1.1.3-1.5z"/></symbol>
+  <symbol id="i-ig" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/></symbol>
+  <symbol id="i-tg" viewBox="0 0 24 24"><path d="M20.5 4.2L3.4 10.8c-.6.2-.6 1.1 0 1.3l4.3 1.4 1.6 5c.2.5.8.7 1.2.3l2.4-2.2 4.4 3.2c.5.4 1.2.1 1.3-.5l2.8-14c.1-.7-.5-1.2-1.1-.9z"/><path d="M7.7 13.5l9.3-6.2-6.6 7.4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.4 4.3-2 1.4c.9 2.3 2.7 4.2 5 5.1l1.5-2 4.3 1.4v2.6c0 1-.8 1.8-1.8 1.8C10.4 18.1 4.8 12.5 4.8 5.3c0-1 .8-1.8 1.8-1.8z"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M9 7l-4 5 4 5M15 7l4 5-4 5"/></symbol>
 </svg>
@@ -805,7 +824,7 @@ var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.
           <h2 id="bkH">Запис у студію</h2>
           <p class="lead" style="margin-top:20px">Залиште заявку — Марина зв’яжеться з вами, щоб узгодити день і час.</p>
           <p class="small" style="margin-top:28px">Або напишіть напряму:</p>
-          <div class="cta" style="margin-top:12px"><a class="btn" data-viber href="https://viber.click/380636991157" target="_blank" rel="noopener">Viber</a><a class="btn" data-ig href="https://ig.me/m/maryna__tymoshenko" target="_blank" rel="noopener">Direct в Instagram</a></div>
+          <div class="sws" id="bkSw" style="margin-top:12px"></div>
         </div>
         <div id="bkBox">
           <form class="form" id="bkForm" novalidate>
@@ -871,7 +890,7 @@ var h=location.hash.replace('#','');if(!rm&&!seen&&(!h||h==='home'))d.classList.
             <p class="small">Студія колористики та школа «ІНША». Час візиту узгоджуємо під час запису.</p>
             <div class="cta"><a class="btn" id="cMap" href="#" target="_blank" rel="noopener"><svg class="i" width="20" height="20" aria-hidden="true"><use href="#i-pin"/></svg>Відкрити в Google Maps</a><a class="btn pri" href="#booking">Записатися</a></div>
           </div>
-          <dl class="clist" id="cList"></dl>
+          <div class="sws" id="cList"></div>
         </div>
       </div>
     </section>
@@ -1373,15 +1392,31 @@ function renderEdu() {
   sel.innerHTML = '<option value="">Оберіть курс</option>' + DATA.courses.map(c => `<option value="${esc(c.id)}">${esc(c.title)} — ${money(c.price)}</option>`).join('') + '<option value="mentor">Наставництво / ще не визначилась</option>';
   sel.value = [...sel.options].some(o => o.value === val) ? val : '';
 }
+/* кнопки зв’язку — як пасма-зразки з палітри колориста: кожен канал має свій відтінок */
+let swN = 0;
+function strand() {
+  const id = 'sw' + (++swN);
+  let s = '';
+  for (let k = 0; k < 19; k++) {
+    const x = 8 + k * 24 / 18, tip = 20 + (x - 20) * .22, mid = 20 + (x - 20) * .78, w = 1.7 + (k % 3) * .5, o = (.62 + ((k * 37) % 10) / 28).toFixed(2);
+    s += `<path d="M${x.toFixed(1)} 19C${x.toFixed(1)} 44 ${mid.toFixed(1)} 66 ${tip.toFixed(1)} 92" stroke="url(#${id})" stroke-width="${w.toFixed(2)}" stroke-linecap="round" fill="none" opacity="${o}"/>`;
+  }
+  return `<svg viewBox="0 0 40 96" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient></defs>${s}<path d="M14 26C16 48 19 70 20 90" stroke="#fff" stroke-opacity=".28" stroke-width=".8" fill="none"/><rect x="5" y="2" width="30" height="19" rx="3" fill="#2b2521"/><rect x="5" y="2" width="30" height="19" rx="3" fill="url(#gS)"/><circle cx="20" cy="9.5" r="3.2" fill="var(--bg)"/></svg>`;
+}
+const SWC = { viber: ['#5b3f78', '#bba1d8'], ig: ['#8a3a52', '#e7ab8c'], tg: ['#36586f', '#a9cde0'], tel: ['#5c1a25', '#c0676a'] };
+const swatch = (k, href, name, sub, icon, ext) => `<a class="sw" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''} style="--c1:${SWC[k][0]};--c2:${SWC[k][1]}"><span class="sw-s">${strand()}</span><span class="sw-t"><b>${I(icon, 18)}${esc(name)}</b><small>${esc(sub)}</small></span><span class="sw-go" aria-hidden="true">${I('ar', 18)}</span></a>`;
 function renderContacts() {
   const C = DATA.contacts, tel = '+' + digits(C.phone), vb = 'https://viber.click/' + digits(C.viber), ig = 'https://instagram.com/' + C.instagram, tg = 'https://t.me/' + C.telegram;
   $('#stAddr').textContent = C.address;
   $('#cAddr').textContent = C.address;
   $('#cMap').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(C.address.replace(/^м\.\s*/, ''));
-  $('#cList').innerHTML = `<div><dt>Телефон</dt><dd><a href="tel:${esc(tel)}">${esc(C.phone)}</a></dd></div>
-    <div><dt>Запис у Viber</dt><dd><a href="${esc(vb)}" target="_blank" rel="noopener">Написати у Viber</a></dd></div>
-    <div><dt>Instagram</dt><dd><a href="${esc(ig)}" target="_blank" rel="noopener">@${esc(C.instagram)}</a></dd></div>
-    <div><dt>Telegram школи</dt><dd><a href="${esc(tg)}" target="_blank" rel="noopener">@${esc(C.telegram)}</a></dd></div>`;
+  const dm = 'https://ig.me/m/' + C.instagram;
+  $('#cList').innerHTML = swatch('viber', vb, 'Viber', 'Запис у студію й порада щодо догляду', 'viber', 1)
+    + swatch('tel', 'tel:' + tel, 'Подзвонити', C.phone, 'phone', 0)
+    + swatch('ig', ig, 'Instagram', '@' + C.instagram + ' — роботи Марини', 'ig', 1)
+    + swatch('tg', tg, 'Telegram школи', 'Курси, потоки й новини навчання', 'tg', 1);
+  $('#bkSw').innerHTML = swatch('viber', vb, 'Viber', 'Записатися чи запитати про колір', 'viber', 1)
+    + swatch('ig', dm, 'Direct в Instagram', 'Можна надіслати фото волосся', 'ig', 1);
   $$('[data-viber]').forEach(a => { a.href = vb; });
   $$('[data-tg]').forEach(a => { a.href = tg; });
   $$('[data-ig]').forEach(a => { a.href = 'https://ig.me/m/' + C.instagram; });
