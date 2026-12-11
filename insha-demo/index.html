@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ІНША — студія, бренд і школа колористики</title>
-<meta name="claude:search" content="Демо-версія сайту студії колористики та бренду професійної косметики для волосся. Темна преміальна сторінка з каталогом товарів, кошиком і формою замовлення, послугами студії, портфоліо, відгуками та курсами навчання. Схоже на інтернет-магазин бренду краси з лендингом салону.">
+<meta name="claude:search" content="Демо-версія сайту студії колористики та бренду професійної косметики для волосся. Темна преміальна сторінка з каталогом товарів, кошиком і формою замовлення, послугами студії, портфоліо, відгуками та курсами навчання, а також демо-кабінетом власниці для зміни цін і товарів. Схоже на інтернет-магазин бренду краси з лендингом салону.">
 <meta name="description" content="ІНША — професійна доглядова косметика для волосся, студія та школа колористики Марини Тимошенко в Богуславі. Доставка Новою поштою по всій Україні.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="uk_UA">
@@ -132,7 +132,7 @@ p{margin:0}
 .qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;margin-top:8px;width:max-content}
 .qty button{width:40px;height:40px;border:0;background:none;color:var(--ink);font-size:18px;cursor:pointer;border-radius:50%}
 .qty span{min-width:24px;text-align:center;font-size:15px}
-.item .rm{border:0;background:none;color:var(--mute);font:13px var(--sans);text-decoration:underline;cursor:pointer;padding:10px 0;align-self:end}
+.rm{border:0;background:none;color:var(--mute);font:13px var(--sans);text-decoration:underline;cursor:pointer;padding:10px 0;align-self:end}
 .empty{text-align:center;padding:64px 0;color:var(--mute)}
 .empty p{font-family:var(--serif);font-size:26px;color:var(--ink);margin-bottom:8px}
 .back{border:0;background:none;color:var(--mute);font:14px var(--sans);cursor:pointer;padding:12px 0;text-decoration:underline}
@@ -220,7 +220,26 @@ fieldset.f{border:0;margin:0;padding:0}
 footer{border-top:1px solid var(--line);padding:32px 0 calc(32px + env(safe-area-inset-bottom));font-size:14px;color:var(--mute)}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
 footer a{color:var(--ink)}
-.demo{position:fixed;left:16px;bottom:16px;z-index:30;padding:8px 14px;border-radius:999px;background:rgba(122,22,38,.92);font-size:12px;color:#fff;pointer-events:none}
+.demo-bar{position:fixed;left:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:999px;background:rgba(122,22,38,.94);font-size:12px;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.demo-bar button{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:500 12px var(--sans);cursor:pointer}
+.foot-link{border:0;background:none;color:var(--mute);font:14px var(--sans);text-decoration:underline;cursor:pointer;padding:10px 0}
+.drawer.wide{width:min(680px,100%)}
+.tabs{display:flex;gap:4px;padding:12px 24px 0;border-bottom:1px solid var(--line)}
+.tab{min-height:44px;padding:0 16px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mute);font:400 15px var(--sans);cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--wine2)}
+.arow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.arow.nothumb{grid-template-columns:minmax(0,1fr)}
+.arow .thumb{width:72px;height:90px;border-radius:3px;display:grid;place-items:center}
+.arow .thumb svg{height:70%;width:auto}
+.afields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.afields .wide{grid-column:1/-1}
+.afields .f label,.aphoto .lbl{font-size:13px;margin-bottom:6px;display:block;color:var(--mute)}
+.afields input,.afields select{min-height:44px}
+.aphoto{grid-column:1/-1}
+.ph-stub{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:4px;font-size:13px;color:var(--mute)}
+.arow .rm{grid-column:2;justify-self:start}
+.arow [data-aadd]{margin-top:16px}
+#admBody>.btn{margin-top:20px}
 
 /* toast */
 .toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,calc(100% + 40px));visibility:hidden;padding:14px 22px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:400;white-space:nowrap;transition:transform .4s var(--ease);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
@@ -244,7 +263,9 @@ footer a{color:var(--ink)}
   .book .btn{width:100%}
   .member .frame{aspect-ratio:4/3}
   .ph{aspect-ratio:5/4}.ph svg{height:78%}
-  .demo{display:none}
+  .demo-bar span{display:none}.demo-bar{padding:4px}
+  .afields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.afields .f:nth-child(5){grid-column:1/-1}
+  .arow{grid-template-columns:minmax(0,1fr)}.arow .thumb{display:none}.arow .rm{grid-column:1}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -403,17 +424,24 @@ footer a{color:var(--ink)}
 <footer>
   <div class="wrap">
     <span>© <span id="year"></span> ІНША. Усі права захищені.</span>
+    <button class="foot-link" id="openAdmin">Кабінет власниці (демо)</button>
     <span>Сайт — <a href="https://zhukhovskyi.vercel.app" target="_blank" rel="noopener">Гліб Жуховський</a></span>
   </div>
 </footer>
 
-<div class="demo" aria-hidden="true">Демо-версія · тексти та ціни умовні</div>
+<div class="demo-bar"><span>Демо-версія · тексти та ціни умовні</span><button id="admBtn">Спробувати адмінку</button></div>
 
 <div class="veil" id="veil"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
   <div class="d-head"><h3 id="dTitle">Кошик</h3><button class="icon-btn" id="closeCart" aria-label="Закрити кошик"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div class="d-body" id="dBody"></div>
   <div class="d-foot" id="dFoot"></div>
+</aside>
+<aside class="drawer wide" id="admin" role="dialog" aria-modal="true" aria-labelledby="aTitle" aria-hidden="true">
+  <div class="d-head"><div><h3 id="aTitle">Кабінет власниці</h3><p class="note">Демо: так Марина змінює товари й ціни. <span id="admState"></span></p></div><button class="icon-btn" id="closeAdmin" aria-label="Закрити кабінет"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="tabs" id="admTabs" role="tablist"><button class="tab" role="tab" data-tab="products">Товари</button><button class="tab" role="tab" data-tab="services">Послуги</button><button class="tab" role="tab" data-tab="courses">Курси</button></div>
+  <div class="d-body" id="admBody"></div>
+  <div class="d-foot"><p class="note" style="margin-bottom:12px">Зміни одразу видно на сайті. У демо вони зберігаються лише у вашому браузері.</p><button class="btn block" id="admReset">Повернути початкові дані</button></div>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -424,7 +452,7 @@ footer a{color:var(--ink)}
    послуги, курси), живе тут. Пізніше цей об'єкт приходитиме з адмінки.
    Ціни товарів — числа (для підрахунку кошика), решта — текст.
    ============================================================ */
-const DATA = {
+const DEFAULTS = {
   currency: 'грн',
   categories: [
     { id: 'all', name: 'Усі' },
@@ -473,13 +501,20 @@ const DATA = {
     instagram: 'maryna__tymoshenko'
   }
 };
+/* Демо-адмінка зберігає зміни в localStorage цього браузера.
+   У робочій версії тут буде завантаження з бази / CMS. */
+const DKEY = 'insha-data-v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+let DATA = null;
+try { DATA = JSON.parse(localStorage.getItem(DKEY)); } catch (_) {}
+if (!DATA || !Array.isArray(DATA.products)) DATA = clone(DEFAULTS);
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = n => '[' + n.toLocaleString('uk-UA') + '] ' + DATA.currency;
+const money = n => n === '' || n == null ? '[ціна] ' + DATA.currency : '[' + (+n).toLocaleString('uk-UA') + '] ' + DATA.currency;
 const byId = id => DATA.products.find(p => p.id === id);
 const shapeSize = { bottle: 'viewBox="0 0 100 220"', jar: 'viewBox="0 0 140 120"', tube: 'viewBox="0 0 80 220"' };
-const pack = p => `<svg ${shapeSize[p.shape]} aria-hidden="true"><use href="#s-${p.shape}"/></svg>`;
+const pack = p => `<svg ${shapeSize[p.shape] || shapeSize.bottle} aria-hidden="true"><use href="#s-${p.shape}"/></svg>`;
 const phBg = tone => `background:radial-gradient(circle at 50% 40%,${tone},#100d0c 75%)`;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -487,17 +522,21 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let filter = 'all';
 $('#filters').innerHTML = DATA.categories.map(c =>
   `<button class="chip" data-f="${esc(c.id)}" aria-pressed="${c.id === filter}">${esc(c.name)}</button>`).join('');
+function renderCatalog() {
 $('#catalog').innerHTML = DATA.products.map(p => `
   <article class="prod rv" data-cat="${esc(p.cat)}">
     <div class="ph" style="${phBg(p.tone)}">${pack(p)}<span class="ph-l">фото</span></div>
     <div class="body">
-      <span class="cat">${esc(DATA.categories.find(c => c.id === p.cat).name)}</span>
+      <span class="cat">${esc((DATA.categories.find(c => c.id === p.cat) || {}).name || '')}</span>
       <h3>${esc(p.name)}</h3>
       <p class="desc">${esc(p.desc)}</p>
       <div class="row"><span class="vol">${esc(p.volume)}</span><span class="price">${money(p.price)}</span></div>
       <button class="btn main block" data-add="${esc(p.id)}">В кошик</button>
     </div>
-  </article>`).join('');
+  </article>`).join('') || '<p class="lead">Товарів поки немає.</p>';
+document.querySelectorAll('.prod').forEach(el => el.classList.toggle('hide', filter !== 'all' && el.dataset.cat !== filter));
+}
+renderCatalog();
 $('#filters').addEventListener('click', e => {
   const b = e.target.closest('[data-f]'); if (!b) return;
   filter = b.dataset.f;
@@ -506,8 +545,11 @@ $('#filters').addEventListener('click', e => {
 });
 
 /* ---------- студія ---------- */
+function renderServices() {
 $('#services').innerHTML = DATA.services.map(s => `
   <div class="svc rv"><h3>${esc(s.name)}</h3><span class="price">${esc(s.price)}</span><p>${esc(s.note)}</p></div>`).join('');
+}
+renderServices();
 $('#team').innerHTML = DATA.team.map(m => `
   <div class="member rv"><div class="frame"><span class="ph-l">фото</span></div><h3>${esc(m.name)}</h3><p>${esc(m.role)}</p></div>`).join('');
 $('#folio').innerHTML = Array.from({ length: DATA.portfolio }, (_, i) =>
@@ -539,6 +581,7 @@ track.addEventListener('keydown', e => {
 markDot();
 
 /* ---------- навчання ---------- */
+function renderCourses() {
 $('#courses').innerHTML = DATA.courses.map(c => `
   <article class="course rv">
     <h3>${esc(c.title)}</h3>
@@ -551,10 +594,14 @@ $('#courses').innerHTML = DATA.courses.map(c => `
     </dl>
     <a class="btn main block" href="#apply" data-course="${esc(c.id)}">Залишити заявку</a>
   </article>`).join('');
+const sel = $('#aCourse'), was = sel.value;
+sel.innerHTML = '<option value="">Оберіть курс</option>' +
+  DATA.courses.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
+sel.value = was;
+}
+renderCourses();
 $('#works').innerHTML = Array.from({ length: DATA.studentWorks }, (_, i) =>
   `<div class="frame rv"><span class="ph-l">робота учениці ${i + 1}</span></div>`).join('');
-$('#aCourse').innerHTML = '<option value="">Оберіть курс</option>' +
-  DATA.courses.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
 $('#courses').addEventListener('click', e => {
   const a = e.target.closest('[data-course]'); if (a) $('#aCourse').value = a.dataset.course;
 });
@@ -729,6 +776,98 @@ $('#applyForm').addEventListener('submit', e => {
   /* TODO: ПІДКЛЮЧИТИ ВІДПРАВКУ В TELEGRAM-БОТ — так само через серверну функцію (напр. /api/apply). */
   f.innerHTML = `<div class="done" style="padding:24px 0;text-align:left"><div class="seal" style="margin:0 0 22px">І</div><h3>Дякуємо, ми зв'яжемося з вами</h3><p>Марина напише вам найближчим часом.</p></div>`;
 });
+
+/* ---------- ДЕМО-АДМІНКА ----------
+   Показує, як Марина сама змінюватиме ціни й товари.
+   У робочій версії: вхід з паролем, збереження на сервері, завантаження фото. */
+const adm = $('#admin'), admBody = $('#admBody');
+let admTab = 'products';
+const field = (path, label, val, opts = {}) => {
+  const id = 'f-' + path.replace(/\./g, '-');
+  if (opts.select) return `<div class="f"><label for="${id}">${label}</label><select id="${id}" data-path="${path}">${opts.select.map(o => `<option value="${esc(o.id)}"${o.id === val ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></div>`;
+  return `<div class="f${opts.wide ? ' wide' : ''}"><label for="${id}">${label}</label><input id="${id}" data-path="${path}"${opts.num ? ' type="number" inputmode="numeric" min="0" data-num' : ''} value="${esc(val)}"></div>`;
+};
+function renderAdmin() {
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === admTab));
+  const cats = DATA.categories.filter(c => c.id !== 'all');
+  if (admTab === 'products') {
+    admBody.innerHTML = DATA.products.map((p, i) => `
+      <div class="arow">
+        <div class="thumb" style="${phBg(p.tone)}">${pack(p)}</div>
+        <div class="afields">
+          ${field(`products.${i}.name`, 'Назва', p.name, { wide: 1 })}
+          ${field(`products.${i}.desc`, 'Опис', p.desc, { wide: 1 })}
+          ${field(`products.${i}.cat`, 'Категорія', p.cat, { select: cats })}
+          ${field(`products.${i}.volume`, 'Обʼєм', p.volume)}
+          ${field(`products.${i}.price`, 'Ціна, грн', p.price, { num: 1 })}
+          <div class="f aphoto"><span class="lbl">Фото</span><span class="ph-stub">завантаження фото — у робочій версії</span></div>
+        </div>
+        <button class="rm" data-adel="${i}">Видалити товар</button>
+      </div>`).join('') + `<button class="btn block" data-aadd>+ Додати товар</button>`;
+  } else if (admTab === 'services') {
+    admBody.innerHTML = DATA.services.map((s, i) => `
+      <div class="arow nothumb"><div class="afields">
+        ${field(`services.${i}.name`, 'Послуга', s.name, { wide: 1 })}
+        ${field(`services.${i}.note`, 'Опис', s.note, { wide: 1 })}
+        ${field(`services.${i}.price`, 'Ціна', s.price)}
+      </div></div>`).join('');
+  } else {
+    admBody.innerHTML = DATA.courses.map((c, i) => `
+      <div class="arow nothumb"><div class="afields">
+        ${field(`courses.${i}.title`, 'Назва курсу', c.title, { wide: 1 })}
+        ${field(`courses.${i}.duration`, 'Тривалість', c.duration)}
+        ${field(`courses.${i}.format`, 'Формат', c.format)}
+        ${field(`courses.${i}.price`, 'Вартість', c.price)}
+      </div></div>`).join('');
+  }
+}
+const SHAPE = { shampoo: 'bottle', mask: 'jar', care: 'tube' };
+let applyT;
+function applyData() {
+  try { localStorage.setItem(DKEY, JSON.stringify(DATA)); } catch (_) {}
+  renderCatalog(); renderServices(); renderCourses();
+  document.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
+  for (const id in cart) if (!byId(id)) delete cart[id];
+  save(); badge();
+}
+admBody.addEventListener('input', e => {
+  const el = e.target, path = el.dataset.path; if (!path) return;
+  const [k, i, key] = path.split('.');
+  DATA[k][+i][key] = el.hasAttribute('data-num') ? (el.value === '' ? '' : Math.max(0, +el.value)) : el.value;
+  if (key === 'cat') { DATA[k][+i].shape = SHAPE[el.value] || 'bottle'; renderAdmin(); }
+  clearTimeout(applyT); applyT = setTimeout(applyData, 150);
+  $('#admState').textContent = 'Збережено';
+});
+admBody.addEventListener('click', e => {
+  if (e.target.closest('[data-aadd]')) {
+    DATA.products.push({ id: 'p' + Date.now(), cat: 'care', shape: 'tube', tone: '#2a1818', name: '[Новий товар]', desc: '[Опис]', volume: '[обʼєм] мл', price: '' });
+    renderAdmin(); applyData();
+    const last = admBody.querySelectorAll('.arow'); last[last.length - 1].querySelector('input').focus();
+    return;
+  }
+  const d = e.target.closest('[data-adel]');
+  if (d) { DATA.products.splice(+d.dataset.adel, 1); renderAdmin(); applyData(); }
+});
+$('#admTabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) { admTab = t.dataset.tab; renderAdmin(); } });
+$('#admReset').addEventListener('click', () => { DATA = clone(DEFAULTS); renderAdmin(); applyData(); say('Повернуто початкові дані'); });
+function openAdmin() {
+  lastFocus = document.activeElement; toast.classList.remove('on'); $('#admState').textContent = ''; renderAdmin();
+  adm.classList.add('open'); $('#veil').classList.add('open'); adm.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('lock'); setTimeout(() => $('#closeAdmin').focus(), 50);
+}
+function closeAdmin() {
+  adm.classList.remove('open'); $('#veil').classList.remove('open'); adm.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('lock');
+  if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
+  if (lastFocus) lastFocus.focus();
+}
+$('#openAdmin').addEventListener('click', openAdmin);
+$('#admBtn').addEventListener('click', openAdmin);
+$('#closeAdmin').addEventListener('click', closeAdmin);
+$('#veil').addEventListener('click', () => { if (adm.classList.contains('open')) closeAdmin(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && adm.classList.contains('open')) closeAdmin(); });
+const fromHash = () => { if (location.hash === '#admin') openAdmin(); };
+addEventListener('hashchange', fromHash); fromHash();
 
 /* ---------- шапка, меню ---------- */
 const hdr = $('#hdr');
