@@ -1492,7 +1492,9 @@ function frame() {
     glow.style.setProperty('--g', 1 + e * .5);
   }
   pars.forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom > 0 && r.top < vh) el.style.setProperty('--py', ((r.top + r.height / 2 - vh / 2) / vh * -30) + 'px'); });
-  giant.style.setProperty('--f', viewP(giant, 1, .2));
+  /* заливка «ІНША»: починається, щойно слово з'являється, і закінчується рівно внизу сторінки */
+  { const top = giant.getBoundingClientRect().top, left = max - y;
+    giant.style.setProperty('--f', top >= vh ? 0 : clamp((vh - top) / Math.max(1, vh - top + left))); }
 }
 const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
 addEventListener('scroll', onScroll, { passive: true });
