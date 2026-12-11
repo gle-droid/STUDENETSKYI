@@ -531,6 +531,17 @@ body.moving{overflow-x:hidden}
 .ph::after{display:none}
 .frame .pi{background:linear-gradient(180deg,#1c1714,#131010)!important}
 .portrait{background:#dcd2c5}
+
+/* ---------- v9: слово засновниці на темному, без яскравого фону ---------- */
+.paper{background:#0d0b0a;color:var(--ink);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.paper .lab,.sign-cap{color:var(--mute)}
+.portrait{background:linear-gradient(180deg,#1c1714,#131010)}
+.portrait .ph-l{color:var(--mute)}
+.portrait::after{border-color:rgba(242,236,228,.08)}
+.sign{color:var(--wine2)}
+.paper .btn{color:var(--ink)!important;border-color:var(--line)!important}
+.clear-all{display:block;margin:10px auto 0;min-height:44px}
+.empty .rm{min-height:44px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1160,6 +1171,7 @@ function fly(src) {
 }
 
 const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let cleared = null;   /* що було в кошику до очищення — щоб можна було повернути */
 function renderDrawer() {
   const body = $('#dBody'), foot = $('#dFoot'), ids = Object.keys(cart);
   if (view === 'done') {
@@ -1172,7 +1184,7 @@ function renderDrawer() {
   if (view === 'cart') {
     $('#dTitle').textContent = 'Кошик';
     if (!ids.length) {
-      body.innerHTML = `<div class="empty"><p>Кошик порожній</p>Оберіть догляд у каталозі бренду.</div>`;
+      body.innerHTML = `<div class="empty"><p>Кошик порожній</p>Оберіть догляд у каталозі бренду.${cleared ? '<br><button class="rm" data-act="undo">Повернути товари</button>' : ''}</div>`;
       foot.innerHTML = `<button class="btn main block" data-act="shop">До каталогу</button>`;
       return;
     }
@@ -1184,7 +1196,8 @@ function renderDrawer() {
         <button class="rm" data-rm="${esc(id)}">Видалити</button>
       </div>`; }).join('');
     foot.innerHTML = `<div class="total"><span class="lab">Разом</span><span class="price" id="sum">${money(sum())}</span></div>
-      <button class="btn main block" data-act="checkout">Оформити замовлення <span class="arr">→</span></button>`;
+      <button class="btn main block" data-act="checkout">Оформити замовлення <span class="arr">→</span></button>
+      <button class="rm clear-all" data-act="clear">Очистити кошик</button>`;
     return;
   }
   $('#dTitle').textContent = 'Оформлення';
@@ -1234,10 +1247,13 @@ document.addEventListener('click', e => {
   if (t.dataset.dec) { const id = t.dataset.dec; if (--cart[id] < 1) delete cart[id]; }
   if (t.dataset.rm) { delete cart[t.dataset.rm]; }
   const a = t.dataset.act;
+  if (a === 'clear') { cleared = { ...cart }; for (const id in cart) delete cart[id]; }
+  if (a === 'undo' && cleared) { Object.assign(cart, cleared); cleared = null; }
+  if (t.dataset.add || t.dataset.inc) cleared = null;
   if (a === 'checkout') view = 'order';
   if (a === 'cart') view = 'cart';
   if (a === 'close') { closeCart(); return; }
-  if (a === 'shop') { closeCart(); $('#brand').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); return; }
+  if (a === 'shop') { closeCart(); if (location.hash === '#catalogSec') $('#catalogSec').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); else location.hash = 'catalogSec'; return; }
   save(); badge(); renderDrawer();
 });
 $('#cartBtn').addEventListener('click', openCart);
