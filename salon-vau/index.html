@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Салон VAU — запис</title>
-<meta name="claude:search" content="Сайт салону краси VAU з онлайн-записом: лешмейкер, майстри манікюру, колорист і перукарі. У кожного майстра своя сторінка з роботами та прайсом. Відвідувач обирає майстра, послугу, день і час, залишає ім'я та телефон і надсилає заявку в Instagram Direct. Світлий нюдовий дизайн з вишневим акцентом і ілюстрацією лаку для нігтів, ножиць і гребінця.">
+<meta name="claude:search" content="Сайт салону краси VAU: лешмейкер, майстри манікюру, колорист і перукарі. У кожного майстра власна сторінка-профіль із сіткою робіт, прайсом і кнопкою запису. Запис відкривається в одній панелі: послуга, день, година, ім'я й телефон, заявка йде в Instagram Direct. Світлий нюдовий дизайн, схожий на профіль майстра в Booksy чи Instagram.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Prata&display=swap" rel="stylesheet">
@@ -16,6 +16,9 @@
 --disc:light-dark(#f9e7e2,#38222a);--podtop:light-dark(#fbefeb,#4a3037);--pod-l:light-dark(#efd0c8,#2c1a1f);--pod-r:light-dark(#d6a79d,#1a0e11);--shade:light-dark(#d2a096,#0f0809);
 --serif:Prata,"Times New Roman",serif;--sans:Onest,system-ui,-apple-system,"Segoe UI",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.d-lash{--c:light-dark(#6a4560,#d7a9c8);--t:light-dark(#ecdfe7,#2a1c26);--t2:light-dark(#e1cfda,#33222f)}
+.d-nail{--c:light-dark(#7d1631,#e58aa0);--t:light-dark(#f3d9d3,#2b181c);--t2:light-dark(#ecc9c1,#361f24)}
+.d-hair{--c:light-dark(#7f4f30,#ddb08f);--t:light-dark(#efe1d4,#2a1f18);--t2:light-dark(#e6d1bd,#35271e)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -23,180 +26,164 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.05;margin:0;text
 p{margin:0;text-wrap:pretty}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--pri);outline-offset:3px;border-radius:4px}
-.band{padding-block:clamp(48px,8vw,112px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border-radius:10px;border:0;background:var(--pri);color:var(--pri-ink);font:600 16px var(--sans);text-decoration:none;cursor:pointer;transition:background-color .15s,transform .1s}
 .btn:hover{background:var(--pri-h)}.btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.quiet{background:none;border:0;padding:0 4px;min-height:44px;color:var(--pri);font:600 16px var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.btn.line{background:none;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+.btn.line:hover{border-color:var(--ink)}
+.ul{font-weight:500;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px}
 
-/* nav */
-nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--blush) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);padding-inline:max(5vw,16px)}
 nav .wrap{display:flex;align-items:center;gap:28px;min-height:64px}
-nav{padding-inline:max(5vw,16px)}
-.logo{font:400 28px/1 var(--serif);text-decoration:none;letter-spacing:.01em}
+.logo{font:400 28px/1 var(--serif);text-decoration:none}
 nav .links{display:flex;gap:24px;margin-left:auto}
 nav .links a{text-decoration:none;font-weight:500;color:var(--mute)}
 nav .links a:hover{color:var(--ink)}
 nav .btn{min-height:42px;padding:0 18px;font-size:15px}
 
-/* hero */
+/* home */
 .hero{background:var(--blush);padding-top:clamp(32px,5vw,72px);padding-bottom:0}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(16px,4vw,56px);align-items:end}
 .hero .txt{padding-bottom:clamp(40px,7vw,104px)}
-.hero h1{font-size:clamp(52px,8vw,104px);letter-spacing:-.01em}
+.hero h1{font-size:clamp(52px,8vw,104px)}
 .hero p{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:30em;margin:24px 0 32px}
-.hero .acts{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.hero .ig{font-weight:500;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px}
+.acts{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .art{display:block;width:100%;height:auto;max-height:600px}
-
-/* directions + masters */
-.team h2,.bookband h2,.end h2{font-size:clamp(36px,4.6vw,56px)}
-.team .head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:clamp(28px,4vw,48px)}
+.team h2{font-size:clamp(36px,4.6vw,56px)}
+.team .head{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;margin-bottom:clamp(24px,3vw,40px)}
 .team .head p{color:var(--mute);max-width:26em}
-.dir{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px;border-top:1px solid var(--ink);padding:28px 0 36px}
-.dir h3{font-size:clamp(30px,3.4vw,42px)}
-.dir .sub{color:var(--mute);margin-top:10px;font-size:15px;max-width:22em}
-.who{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
-.who:last-child{border-bottom:0}
-.av{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--blush);font:400 22px/1 var(--serif);color:var(--pri)}
-.who .nm{flex:1}
-.who .nm span{color:var(--mute);font-size:15px}
-.who .go{flex:none;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 15px var(--sans);cursor:pointer;transition:border-color .15s,color .15s}
-.who .go:hover{border-color:var(--pri);color:var(--pri)}
-
-/* booking band */
-.bookband{background:var(--blush)}
-.bookband .wrap{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(28px,5vw,80px);align-items:start}
-.bookband .lead{color:var(--mute);margin:18px 0 32px;max-width:28em}
-.how{list-style:none;margin:0;padding:0;counter-reset:s}
-.how li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
-.how li::before{content:counter(s);font:400 20px/1.3 var(--serif);color:var(--pri)}
-
-.widget{background:var(--card);border-radius:16px;padding:clamp(20px,3vw,32px);box-shadow:0 1px 0 var(--line),0 24px 48px -24px rgba(74,12,28,.28)}
-.wtop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
-.kick{font-size:14px;color:var(--mute);font-weight:500}
-.bar{height:3px;background:var(--line);border-radius:3px;margin-bottom:22px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--pri);transition:width .25s}
-.widget h3{font-size:26px;margin-bottom:18px}
-.grp{font-size:14px;color:var(--mute);font-weight:500;margin:18px 0 8px}
-.grp:first-of-type{margin-top:0}
-.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
-.opt{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.opt:hover{background:var(--soft);border-color:var(--pri)}
-.opt .av{width:44px;height:44px;font-size:19px}
-.opt .nm{flex:1}
-.opt b{display:block;font-weight:600}
-.opt small{color:var(--mute);font-size:14px}
-.opt .arr{color:var(--mute);font-size:20px}
-.opt[aria-pressed=true]{background:var(--soft)}
-.mon{font-weight:600;margin-bottom:10px;font-size:15px}
-.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px}
-.day{flex:none;scroll-snap-align:start;width:60px;min-height:68px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;cursor:pointer;display:grid;place-content:center;gap:2px;text-align:center}
-.day small{font-size:13px;color:var(--mute)}
-.day b{font-size:20px;font-weight:600;line-height:1}
-.day[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
-.day[aria-pressed=true] small{color:inherit;opacity:.8}
-.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:18px}
-.tm{min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 16px var(--sans);cursor:pointer;font-variant-numeric:tabular-nums}
-.tm:hover:not(:disabled),.day:hover:not([aria-pressed=true]){border-color:var(--pri)}
-.tm[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
-.tm:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
-.hint{color:var(--mute);font-size:15px;margin-top:16px}
-label{display:block;font-size:14px;font-weight:500;color:var(--mute);margin:16px 0 6px}
-label:first-of-type{margin-top:0}
-input,textarea{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:16px var(--sans)}
-input:focus,textarea:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
-textarea{min-height:88px;resize:vertical}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}
-.foot .btn{min-width:150px}
-dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 20px;padding:18px 0;border-block:1px solid var(--line)}
-dt{color:var(--mute)}dd{margin:0;font-weight:500}
-.status{min-height:1.5em;margin-top:14px;font-weight:500;color:var(--pri)}
-
-/* end */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.filters button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:500 15px var(--sans);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:clamp(12px,2vw,24px)}
+.card{text-decoration:none;display:block}
+.portrait{aspect-ratio:4/5;border-radius:14px;background:var(--t);position:relative;overflow:hidden;display:grid;place-items:center;transition:transform .3s}
+.portrait .ini{font:400 clamp(88px,10vw,128px)/1 var(--serif);color:var(--c);opacity:.9}
+.portrait svg{position:absolute;right:14px;bottom:14px;width:34px;height:34px;color:var(--c);opacity:.6}
+.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card:hover .portrait{transform:translateY(-4px)}
+.card b{display:block;font:400 26px/1.15 var(--serif);margin-top:14px}
+.card span{color:var(--mute);font-size:15px}
+.card .more{display:inline-block;margin-top:6px;color:var(--c);font-weight:500;font-size:15px}
 .end{background:var(--wine);color:#f7e7e4}
 .end .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:32px;align-items:end}
+.end h2{font-size:clamp(36px,4.6vw,56px)}
 .end p{color:#d8b9b9;margin-top:16px;max-width:30em}
 .end .big{font:400 clamp(28px,3.6vw,44px)/1.1 var(--serif);color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);padding-bottom:4px}
-.end .big:hover{border-color:#fff}
 .end .col{display:grid;gap:18px;justify-items:start}
 .end .btn{background:#f3d9d3;color:#4a0c1c}.end .btn:hover{background:#fff}
 .end :focus-visible{outline-color:#f3d9d3}
 footer{background:var(--wine);color:#b9999c;font-size:14px;border-top:1px solid rgba(255,255,255,.12);padding:20px max(5vw,16px);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
-
-/* master profile */
-.pl{text-decoration:none;font-weight:600;font-size:19px;display:block}
-.pl:hover{color:var(--pri);text-decoration:underline;text-underline-offset:4px}
-.acts2{display:flex;gap:8px;flex:none}
-.who .go{text-decoration:none;display:inline-flex;align-items:center}
-.go.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
-.who .go.pri:hover{background:var(--pri-h);color:var(--pri-ink)}
-.phead{background:var(--blush)}
-.back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:500;color:var(--mute);margin-bottom:20px}
+/* profile */
+.pcover{background:var(--t);padding-bottom:clamp(32px,4vw,56px)}
+.back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:500;color:var(--mute);margin-bottom:12px}
 .back:hover{color:var(--ink)}
-.pcols{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,80px);align-items:start}
-.pcard{background:var(--card);border-radius:16px;padding:clamp(20px,3vw,32px);box-shadow:0 1px 0 var(--line),0 24px 48px -24px rgba(74,12,28,.28)}
-.pcard h2{font-size:30px;margin-bottom:16px}
-.pnote{color:var(--mute);font-size:14px;margin-top:14px}
-.pav{width:clamp(88px,10vw,120px);aspect-ratio:1;border-radius:50%;background:var(--paper);display:grid;place-items:center;font:400 clamp(40px,5vw,56px)/1 var(--serif);color:var(--pri);margin-bottom:24px}
-.phead h1{font-size:clamp(52px,7vw,96px)}
-.phead h1:focus{outline:0}
-.kick2{font-weight:500;color:var(--pri);margin-bottom:10px}
-.phead .role{color:var(--mute);font-size:19px;margin:12px 0 26px}
-.phead .acts{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.phead .ig{font-weight:500;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px}
-.sec h2{font-size:clamp(34px,4.4vw,52px);margin-bottom:14px}
-.lead2{color:var(--mute);margin-bottom:28px;max-width:40em}
-.lead2 a{color:var(--pri)}
-.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:8px}
-.gal figure{margin:0;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:var(--soft)}
-.gal img{width:100%;height:100%;object-fit:cover;display:block}
-.gal .ph{aspect-ratio:1;display:grid;place-content:center;justify-items:center;gap:12px;color:var(--mute);font-size:14px;border:1px dashed var(--line)}
-.gal .ph svg{width:56px;height:56px;color:var(--pri);opacity:.55}
-.price{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
-.price li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.price .sv{font-size:17px}
-.pp{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pp.q{color:var(--mute);font-weight:400}
-.price .go{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 15px var(--sans);cursor:pointer}
-.price .go:hover{border-color:var(--pri);color:var(--pri)}
-.mates{margin-top:28px;color:var(--mute)}
-.mates a{color:var(--pri);font-weight:500}
-.svcs{display:grid;gap:8px}
-.svcs .opt{justify-content:space-between}
-@media(max-width:900px){
- .hero .wrap,.bookband .wrap,.end .wrap{grid-template-columns:minmax(0,1fr)}
- .hero .txt{padding-bottom:0}
- .art{max-height:420px;margin-inline:auto}
- .dir{grid-template-columns:minmax(0,1fr);gap:8px}
- .pcols{grid-template-columns:minmax(0,1fr)}
- .gal{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ptop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.pav{width:clamp(108px,15vw,176px);aspect-ratio:1;border-radius:50%;background:var(--paper);display:grid;place-items:center;font:400 clamp(52px,7vw,84px)/1 var(--serif);color:var(--c);box-shadow:0 0 0 6px var(--t),0 0 0 7px var(--c);overflow:hidden}
+.pav img{width:100%;height:100%;object-fit:cover}
+.pdir{font-weight:500;color:var(--c)}
+.pcover h1{font-size:clamp(48px,7vw,92px);margin:6px 0 8px}
+.pcover h1:focus{outline:0}
+.prole{color:var(--mute);font-size:19px;margin-bottom:22px}
+.tabs{position:sticky;top:64px;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding-inline:max(5vw,16px)}
+.tabs .wrap{display:flex;gap:28px}
+.tabs a{display:inline-flex;align-items:center;min-height:52px;text-decoration:none;font-weight:600;color:var(--mute);border-bottom:2px solid transparent}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{color:var(--ink);border-color:var(--c)}
+.psec h2{font-size:clamp(32px,4vw,46px);margin-bottom:10px}
+.psec .lead2{color:var(--mute);margin-bottom:22px;max-width:44em}
+.lead2 a{color:var(--c)}
+.feed{max-width:960px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-radius:12px;overflow:hidden}
+.feed figure{margin:0;aspect-ratio:1;background:var(--t);position:relative;display:grid;place-items:center}
+.feed figure:nth-child(even){background:var(--t2)}
+.feed svg{width:22%;max-width:56px;color:var(--c);opacity:.35}
+.feed img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.menu{list-style:none;margin:0;padding:0;max-width:860px}
+.menu li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.menu li:first-child{border-top:1px solid var(--line)}
+.menu .sv{font-size:18px;font-weight:500}
+.menu .pp{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.menu .pp.q{font-weight:400;color:var(--mute)}
+.menu button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);font:500 15px var(--sans);cursor:pointer}
+.menu button:hover{border-color:var(--c);color:var(--c)}
+.mates{margin-top:clamp(40px,5vw,64px)}
+.mates h3{font-size:26px;margin-bottom:16px}
+.mates .cards{grid-template-columns:repeat(auto-fill,minmax(160px,200px))}
+.mates .card b{font-size:21px}
+.dock{display:none}
+
+/* booking sheet */
+dialog{border:0;padding:0;max-width:none;margin:auto 0 auto auto;height:100%;max-height:none;width:min(480px,100%);background:var(--paper);color:var(--ink);box-shadow:-24px 0 60px rgba(30,8,14,.25)}
+dialog::backdrop{background:rgba(27,20,22,.45)}
+dialog[open]{animation:in .25s ease-out}
+@keyframes in{from{transform:translateX(40px);opacity:0}}
+.sheet{display:flex;flex-direction:column;height:100%}
+.shead{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.shead .mini{width:44px;height:44px;border-radius:50%;background:var(--t,var(--blush));color:var(--c,var(--pri));display:grid;place-items:center;font:400 20px/1 var(--serif);flex:none}
+.shead b{display:block;font-weight:600}
+.shead span{color:var(--mute);font-size:14px}
+.x{margin-left:auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);font-size:22px;cursor:pointer;flex:none}
+.sbody{flex:1;overflow-y:auto;padding:20px}
+.fld{margin-bottom:22px}
+.fld>label,.fld>.lb{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+select,input{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:16px var(--sans)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:40px}
+select:focus,input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+.days{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.day{flex:none;scroll-snap-align:start;width:54px;min-height:62px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;cursor:pointer;display:grid;place-content:center;gap:2px;text-align:center}
+.day small{font-size:13px;color:var(--mute)}
+.day b{font-size:18px;font-weight:600;line-height:1}
+.day[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.day[aria-pressed=true] small{color:inherit;opacity:.75}
+.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin-top:10px}
+.tm{min-height:42px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:500 15px var(--sans);cursor:pointer;font-variant-numeric:tabular-nums}
+.tm[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tm:disabled{opacity:.3;cursor:not-allowed;text-decoration:line-through}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sfoot{border-top:1px solid var(--line);padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px))}
+.sum{font-size:15px;color:var(--mute);margin-bottom:12px;min-height:1.5em}
+.sum b{color:var(--ink);font-weight:600}
+.sfoot .btn{width:100%}
+.status{font-size:14px;margin-top:10px;color:var(--pri);font-weight:500;min-height:1.4em}
+
+@media(max-width:900px){.hero .wrap,.end .wrap{grid-template-columns:minmax(0,1fr)}.hero .txt{padding-bottom:0}.art{max-height:420px;margin-inline:auto}}
+@media(max-width:620px){
+ nav .links{display:none}nav .btn{margin-left:auto}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .card b{font-size:21px}
+ .ptop{grid-template-columns:minmax(0,1fr)}
+ .pcover .acts .btn:first-child{display:none}
+ .menu li{grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}.menu .sv{grid-column:1/-1}
+ .mates .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dock{display:block;position:sticky;bottom:0;z-index:6;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+ .dock .btn{width:100%}
+ dialog{margin:auto 0 0;width:100%;height:92%;border-radius:18px 18px 0 0}
+ @keyframes in{from{transform:translateY(40px);opacity:0}}
 }
-@media(max-width:620px){nav .links{display:none}nav .btn{margin-left:auto}.who{flex-wrap:wrap}.acts2{width:100%;padding-left:68px}.acts2 .go{flex:1;justify-content:center;padding:0 10px}.gal{grid-template-columns:repeat(2,minmax(0,1fr))}.price li{grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}.price .sv{grid-column:1/-1}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <nav aria-label="Головне меню"><div class="wrap">
   <a class="logo" href="#top">VAU</a>
-  <div class="links"><a href="#team">Майстри</a><a href="#book">Запис</a><a href="#contacts">Контакти</a></div>
-  <a class="btn" href="#book">Записатися</a>
+  <div class="links"><a href="#team">Майстри</a><a href="#contacts">Контакти</a></div>
+  <button class="btn" data-open>Записатися</button>
 </div></nav>
 
 <main id="home">
 <header class="band hero" id="top"><div class="wrap">
   <div class="txt">
     <h1>Салон VAU</h1>
-    <p>Вії, манікюр, фарбування та стрижки. Оберіть майстра, день і годину — заявка піде нам у Direct, а ми підтвердимо запис.</p>
+    <p>Вії, манікюр, фарбування та стрижки. Подивіться роботи майстрів і запишіться до того, хто вам до душі.</p>
     <div class="acts">
-      <a class="btn" href="#book">Записатися онлайн</a>
-      <a class="ig" href="https://www.instagram.com/salon_vau_/">Instagram @salon_vau_</a>
+      <a class="btn" href="#team">Обрати майстра</a>
+      <a class="ul" href="https://www.instagram.com/salon_vau_/">Instagram @salon_vau_</a>
     </div>
   </div>
-  <svg class="art" viewBox="40 40 560 530" role="img" aria-label="Флакони лаку для нігтів з написом VAU, ножиці та гребінець на подіумі">
+<svg class="art" viewBox="40 40 560 530" role="img" aria-label="Флакони лаку для нігтів з написом VAU, ножиці та гребінець на подіумі">
     <defs>
       <linearGradient id="pod" x1="0" x2="1"><stop offset="0" stop-color="var(--pod-l)"/><stop offset="1" stop-color="var(--pod-r)"/></linearGradient>
       <clipPath id="top"><ellipse cx="320" cy="420" rx="250" ry="58"/></clipPath>
@@ -255,190 +242,194 @@ footer{background:var(--wine);color:#b9999c;font-size:14px;border-top:1px solid 
 <section class="band team" id="team"><div class="wrap">
   <div class="head">
     <h2>Майстри</h2>
-    <p>Сім майстрів у трьох напрямках. На сторінці кожного — роботи та прайс.</p>
+    <p>У кожного — своя сторінка з роботами та цінами.</p>
   </div>
-  <div id="dirs"></div>
-</div></section>
-
-<section class="band bookband" id="book"><div class="wrap">
-  <div>
-    <h2>Онлайн-запис</h2>
-    <p class="lead">Займає хвилину. Заявку ви надсилаєте нам у Direct — адміністратор відповість і підтвердить час.</p>
-    <ol class="how">
-      <li>Оберіть майстра і послугу</li>
-      <li>Виберіть день і годину</li>
-      <li>Вкажіть ім'я та телефон</li>
-      <li>Надішліть заявку в Instagram Direct</li>
-    </ol>
-  </div>
-  <div class="widget">
-    <div class="wtop"><span class="kick" id="kick">Крок 1 з 4</span><span class="kick" id="pick"></span></div>
-    <div class="bar"><i id="bar"></i></div>
-    <div id="pane" aria-live="polite"></div>
-  </div>
+  <div class="filters" id="filters"></div>
+  <div class="cards" id="cards"></div>
 </div></section>
 
 <section class="band end" id="contacts"><div class="wrap">
   <div>
     <h2>Питання, ціни, адреса</h2>
-    <p>Усе підкажемо в Instagram. Там же роботи майстрів і вільні вікна.</p>
+    <p>Усе підкажемо в Instagram. Там же нові роботи та вільні вікна.</p>
   </div>
   <div class="col">
     <a class="big" href="https://www.instagram.com/salon_vau_/">@salon_vau_</a>
-    <a class="btn" href="#book">Записатися онлайн</a>
+    <button class="btn" data-open>Записатися</button>
   </div>
 </div></section>
 </main>
+
 <main id="prof" hidden></main>
 <footer><span>Салон краси VAU</span><span>instagram.com/salon_vau_</span></footer>
 
+<dialog id="sheet" aria-labelledby="s-title">
+  <form class="sheet" method="dialog" id="sform">
+    <div class="shead"><span class="mini" id="s-mini" aria-hidden="true">V</span><div><b id="s-title">Запис</b><span id="s-sub">Салон VAU</span></div><button class="x" type="button" id="s-close" aria-label="Закрити">×</button></div>
+    <div class="sbody">
+      <div class="fld" id="f-mwrap"><label for="f-m">Майстер</label><select id="f-m"></select></div>
+      <div class="fld"><label for="f-s">Послуга</label><select id="f-s"></select></div>
+      <div class="fld"><span class="lb" id="f-mon">Дата</span><div class="days" id="f-days" role="group" aria-labelledby="f-mon"></div><div class="times" id="f-times" role="group" aria-label="Час"></div></div>
+      <div class="two">
+        <div class="fld"><label for="f-name">Ім'я</label><input id="f-name" autocomplete="given-name"></div>
+        <div class="fld"><label for="f-phone">Телефон</label><input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380"></div>
+      </div>
+    </div>
+    <div class="sfoot">
+      <p class="sum" id="f-sum"></p>
+      <a class="btn" id="f-send" href="https://ig.me/m/salon_vau_" aria-disabled="true">Надіслати заявку в Direct</a>
+      <p class="status" id="f-status" role="status"></p>
+    </div>
+  </form>
+</dialog>
+
 <script>
 {
-/* ДАНІ САЛОНУ: ціни (число = грн, рядок = як є, null = «уточнюйте») і фото робіт (шляхи до файлів). */
+/* ДАНІ: ціна — число (грн) або рядок; null = «уточнюйте». photo / works — шляхи до файлів фото. */
 const IG='salon_vau_';
 const NAILS=[['Манікюр без покриття',null],['Манікюр з покриттям гель-лаком',null],['Укріплення нігтів',null],['Нарощування нігтів',null],['Зняття покриття',null]];
+const DIRS={lash:['Вії','Лешмейкер'],nail:['Манікюр','Манікюр'],hair:['Волосся','Волосся']};
 const M=[
-  {id:'irina',name:'Ірина',gen:'Ірини',role:'Лешмейкер',dir:'Вії',svc:[['Нарощування вій, класика',null],['Нарощування вій, 2D–3D',null],['Ламінування вій',null],['Корекція нарощених вій',null],['Зняття нарощених вій',null]],works:[]},
-  {id:'tanya',name:'Таня',gen:'Тані',role:'Майстер манікюру',dir:'Манікюр',svc:NAILS,works:[]},
-  {id:'alona',name:'Альона',gen:'Альони',role:'Майстер манікюру',dir:'Манікюр',svc:NAILS,works:[]},
-  {id:'mariam',name:'Маріам',gen:'Маріам',role:'Майстер манікюру',dir:'Манікюр',svc:NAILS,works:[]},
-  {id:'inna',name:'Інна',gen:'Інни',role:'Колорист, перукар',dir:'Волосся',svc:[['Фарбування в один тон',null],['Складне фарбування',null],['Тонування',null],['Жіноча стрижка',null],['Укладка',null]],works:[]},
-  {id:'ira',name:'Іра',gen:'Іри',role:'Перукар',dir:'Волосся',svc:[['Жіноча стрижка',null],['Чоловіча стрижка',null],['Укладка',null],['Святкова зачіска',null]],works:[]},
-  {id:'oleksandr',name:'Олександр',gen:'Олександра',role:'Перукар',dir:'Волосся',svc:[['Чоловіча стрижка',null],['Жіноча стрижка',null],['Укладка',null]],works:[]}
+  {id:'irina',name:'Ірина',gen:'Ірини',role:'Лешмейкер',d:'lash',svc:[['Нарощування вій, класика',null],['Нарощування вій, 2D–3D',null],['Ламінування вій',null],['Корекція нарощених вій',null],['Зняття нарощених вій',null]],works:[]},
+  {id:'tanya',name:'Таня',gen:'Тані',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
+  {id:'alona',name:'Альона',gen:'Альони',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
+  {id:'mariam',name:'Маріам',gen:'Маріам',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
+  {id:'inna',name:'Інна',gen:'Інни',role:'Колорист, перукар',d:'hair',svc:[['Фарбування в один тон',null],['Складне фарбування',null],['Тонування',null],['Жіноча стрижка',null],['Укладка',null]],works:[]},
+  {id:'ira',name:'Іра',gen:'Іри',role:'Перукар',d:'hair',svc:[['Жіноча стрижка',null],['Чоловіча стрижка',null],['Укладка',null],['Святкова зачіска',null]],works:[]},
+  {id:'oleksandr',name:'Олександр',gen:'Олександра',role:'Перукар',d:'hair',svc:[['Чоловіча стрижка',null],['Жіноча стрижка',null],['Укладка',null]],works:[]}
 ];
-const DIRS=[['Вії','Нарощування та догляд за віями.'],['Манікюр','Манікюр і покриття.'],['Волосся','Фарбування, стрижки, укладки.']];
 const ICON={
-  'Вії':'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M8 36 Q32 16 56 36"/><path d="M8 36 Q32 52 56 36"/><circle cx="32" cy="36" r="6"/><path d="M14 30 L10 22 M22 25 L20 16 M32 23 V14 M42 25 L44 16 M50 30 L54 22"/></svg>',
-  'Манікюр':'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><rect x="25" y="6" width="14" height="22" rx="3"/><rect x="17" y="28" width="30" height="30" rx="8"/><path d="M23 36 V48"/></svg>',
-  'Волосся':'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="46" r="7"/><circle cx="16" cy="18" r="7"/><path d="M22 22 L56 46 M22 42 L56 18"/></svg>'
+  lash:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M8 36 Q32 16 56 36"/><path d="M8 36 Q32 52 56 36"/><circle cx="32" cy="36" r="6"/><path d="M14 30 L10 22 M22 25 L20 16 M32 23 V14 M42 25 L44 16 M50 30 L54 22"/></svg>',
+  nail:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><rect x="25" y="6" width="14" height="22" rx="3"/><rect x="17" y="28" width="30" height="30" rx="8"/><path d="M23 36 V48"/></svg>',
+  hair:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="46" r="7"/><circle cx="16" cy="18" r="7"/><path d="M22 22 L56 46 M22 42 L56 18"/></svg>'
 };
 const TIMES=['10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00'];
 const WD=['нд','пн','вт','ср','чт','пт','сб'];
 const MON=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
 const MONN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
-const STEPS=['Майстер','Послуга','Дата і час','Контакти','Надсилання'];
-const N=STEPS.length;
-const st={step:0,m:null,s:null,d:null,t:null,name:'',phone:'',note:''};
 const $=id=>document.getElementById(id);
-const pane=$('pane'),home=$('home'),prof=$('prof');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const price=p=>typeof p==='number'?p+' грн':(p||'уточнюйте');
 const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i);return d});
 const fmt=d=>d.getDate()+' '+MON[d.getMonth()]+', '+WD[d.getDay()];
-const price=p=>typeof p==='number'?p+' грн':(p||'уточнюйте');
-const master=()=>M.find(x=>x.id===st.m);
-const service=()=>st.s===null?null:master().svc[st.s];
-const phoneOk=()=>st.phone.replace(/\D/g,'').length>=9;
-let focusBook=false;
+const byId=id=>M.find(x=>x.id===id);
+const home=$('home'),prof=$('prof'),sheet=$('sheet');
+const bk={m:'',s:'',d:null,t:null};
+let filter='all';
 
-$('dirs').innerHTML=DIRS.map(([d,sub])=>`<div class="dir"><div><h3>${d}</h3><p class="sub">${sub}</p></div><div>${M.filter(x=>x.dir===d).map(x=>`<div class="who"><span class="av" aria-hidden="true">${x.name[0]}</span><div class="nm"><a class="pl" href="#${x.id}">${x.name}</a><span>${x.role}</span></div><div class="acts2"><a class="go" href="#${x.id}">Прайс і роботи</a><button class="go pri" data-pick="${x.id}">Записатися</button></div></div>`).join('')}</div></div>`).join('');
+const portrait=m=>`<span class="portrait">${m.photo?`<img src="${esc(m.photo)}" alt="">`:`<span class="ini">${m.name[0]}</span>${ICON[m.d]}`}</span>`;
+const card=m=>`<a class="card d-${m.d}" href="#${m.id}">${portrait(m)}<b>${m.name}</b><span>${m.role}</span><br><span class="more">Роботи і ціни →</span></a>`;
+
+function renderHome(){
+  $('filters').innerHTML=[['all','Усі'],...Object.entries(DIRS).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button data-f="${k}" aria-pressed="${filter===k}">${l}</button>`).join('');
+  $('cards').innerHTML=M.filter(m=>filter==='all'||m.d===filter).map(card).join('');
+}
+$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;renderHome()}});
 
 function renderProf(m){
-  const mates=M.filter(x=>x.dir===m.dir&&x.id!==m.id);
+  const mates=M.filter(x=>x.d===m.d&&x.id!==m.id);
   const anyQ=m.svc.some(([,p])=>p==null);
-  const gal=m.works.length?m.works.map((w,i)=>`<figure><img src="${esc(w)}" alt="Робота майстра ${esc(m.gen)}, фото ${i+1}" loading="lazy"></figure>`).join('')
-    :[1,2,3,4].map(()=>`<figure class="ph">${ICON[m.dir]}<span>Фото роботи</span></figure>`).join('');
-  prof.innerHTML=`<section class="band phead"><div class="wrap">
+  const feed=m.works.length?m.works.map((w,i)=>`<figure><img src="${esc(w)}" alt="Робота ${m.gen}, фото ${i+1}" loading="lazy"></figure>`).join('')
+    :Array(6).fill(`<figure>${ICON[m.d]}</figure>`).join('');
+  prof.className='d-'+m.d;
+  prof.innerHTML=`<section class="band pcover" style="padding-top:24px"><div class="wrap">
     <a class="back" href="#team">← Усі майстри</a>
-    <div class="pcols">
-      <div class="pinfo"><div class="pav" aria-hidden="true">${m.name[0]}</div>
-        <p class="kick2">${m.dir}</p><h1 tabindex="-1">${m.name}</h1><p class="role">${m.role}</p>
-        <div class="acts"><button class="btn" data-book="${m.id}">Записатися до ${m.gen}</button><a class="ig" href="https://www.instagram.com/${IG}/">Instagram салону</a></div></div>
-      <div class="pcard"><h2>Прайс</h2>
-        <ul class="price">${m.svc.map(([s,p],i)=>`<li><span class="sv">${esc(s)}</span><span class="pp${p==null?' q':''}">${esc(price(p))}</span><button class="go" data-book="${m.id}" data-s="${i}" aria-label="Записатися: ${esc(s)}">Записатися</button></li>`).join('')}</ul>
-        ${anyQ?'<p class="pnote">«Уточнюйте» — вартість підкаже адміністратор у Direct.</p>':''}</div>
-    </div>
+    <div class="ptop"><div class="pav" aria-hidden="true">${m.photo?`<img src="${esc(m.photo)}" alt="">`:m.name[0]}</div>
+      <div><p class="pdir">${DIRS[m.d][0]} · салон VAU</p><h1 tabindex="-1">${m.name}</h1><p class="prole">${m.role}</p>
+      <div class="acts"><button class="btn" data-open="${m.id}">Записатися до ${m.gen}</button><a class="btn line" href="https://ig.me/m/${IG}">Написати</a></div></div></div>
   </div></section>
-  <section class="band sec"><div class="wrap">
+  <div class="tabs"><div class="wrap"><a href="#${m.id}" data-tab="works" class="on">Роботи</a><a href="#${m.id}" data-tab="price">Послуги й ціни</a></div></div>
+  <section class="band psec" id="p-works"><div class="wrap">
     <h2>Роботи</h2>
-    ${m.works.length?'':`<p class="lead2">Фото робіт ${m.gen} скоро з'являться тут, а поки що їх можна подивитися в <a href="https://www.instagram.com/${IG}/">Instagram салону</a>.</p>`}
-    <div class="gal">${gal}</div>
-    ${mates.length?`<p class="mates">Інші майстри напрямку «${m.dir}»: ${mates.map(x=>`<a href="#${x.id}">${x.name}</a>`).join(', ')}</p>`:''}
-  </div></section>`;
+    ${m.works.length?'':`<p class="lead2">Тут буде стрічка робіт ${m.gen}. Поки що нові роботи — в <a href="https://www.instagram.com/${IG}/">Instagram салону</a>.</p>`}
+    <div class="feed">${feed}</div>
+  </div></section>
+  <section class="band psec" id="p-price" style="padding-top:0"><div class="wrap">
+    <h2>Послуги й ціни</h2>
+    ${anyQ?'<p class="lead2">Де стоїть «уточнюйте», ціну підкаже адміністратор у Direct.</p>':''}
+    <ul class="menu">${m.svc.map(([s,p],i)=>`<li><span class="sv">${esc(s)}</span><span class="pp${p==null?' q':''}">${esc(price(p))}</span><button data-open="${m.id}" data-s="${i}" aria-label="Записатися: ${esc(s)}">Обрати</button></li>`).join('')}</ul>
+    ${mates.length?`<div class="mates"><h3>Інші майстри: ${DIRS[m.d][0].toLowerCase()}</h3><div class="cards">${mates.map(card).join('')}</div></div>`:''}
+  </div></section>
+  <div class="dock"><button class="btn" data-open="${m.id}">Записатися до ${m.gen}</button></div>`;
 }
+prof.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab]');if(!t)return;
+  e.preventDefault();
+  prof.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===t));
+  $('p-'+t.dataset.tab).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+});
 
 function route(){
   const id=decodeURIComponent(location.hash.slice(1));
-  const m=M.find(x=>x.id===id);
+  const m=byId(id);
   home.hidden=!!m;prof.hidden=!m;
   if(m){renderProf(m);window.scrollTo(0,0);prof.querySelector('h1').focus({preventScroll:true});return}
-  const el=id&&document.getElementById(id);
-  if(el)el.scrollIntoView();
-  if(focusBook){focusBook=false;render(true)}
+  const el=id&&document.getElementById(id);if(el)el.scrollIntoView();
 }
 
-function render(focus){
-  const m=master(),sv=service();
-  $('kick').textContent=`Крок ${st.step+1} з ${N} · ${STEPS[st.step]}`;
-  $('bar').style.width=((st.step+1)/N*100)+'%';
-  $('pick').textContent=st.step>0&&m?m.name:'';
-  if(st.step===0){
-    pane.innerHTML=`<h3>Оберіть майстра</h3>${DIRS.map(([d])=>`<p class="grp">${d}</p><div class="opts">${M.filter(x=>x.dir===d).map(x=>`<button class="opt" data-m="${x.id}" aria-pressed="${st.m===x.id}"><span class="av" aria-hidden="true">${x.name[0]}</span><span class="nm"><b>${x.name}</b><small>${x.role}</small></span><span class="arr" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}`;
-  }else if(st.step===1){
-    pane.innerHTML=`<h3>Яка послуга?</h3><div class="svcs">${m.svc.map(([s,p],i)=>`<button class="opt" data-s="${i}" aria-pressed="${st.s===i}"><span class="nm"><b>${esc(s)}</b></span><span class="pp${p==null?' q':''}">${esc(price(p))}</span></button>`).join('')}</div>
-    <div class="foot"><button class="quiet" data-go="0">Інший майстер</button><a class="quiet" href="#${m.id}">Роботи ${m.gen}</a></div>`;
-  }else if(st.step===2){
-    const now=new Date();
-    const mon=MONN[days[st.d??0].getMonth()];
-    pane.innerHTML=`<h3>Коли вам зручно?</h3>
-    <p class="mon">${mon}</p>
-    <div class="days">${days.map((d,i)=>`<button class="day" data-d="${i}" aria-pressed="${st.d===i}" aria-label="${fmt(d)}"><small>${i===0?'сьогодні':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`).join('')}</div>
-    ${st.d===null?'<p class="hint">Оберіть день — покажемо години.</p>':`<div class="times">${TIMES.map(t=>{const past=st.d===0&&+t.slice(0,2)<=now.getHours();return `<button class="tm" data-t="${t}" aria-pressed="${st.t===t}" ${past?'disabled':''}>${t}</button>`}).join('')}</div>`}
-    <div class="foot"><button class="quiet" data-go="1">Інша послуга</button><button class="btn" data-go="3" ${st.d!==null&&st.t?'':'disabled'}>Далі</button></div>`;
-  }else if(st.step===3){
-    pane.innerHTML=`<h3>Як з вами зв'язатися?</h3>
-    <label for="f-name">Ім'я</label><input id="f-name" autocomplete="given-name" value="${esc(st.name)}">
-    <label for="f-phone">Телефон</label><input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380" value="${esc(st.phone)}">
-    <label for="f-note">Побажання, якщо є</label><textarea id="f-note">${esc(st.note)}</textarea>
-    <div class="foot"><button class="quiet" data-go="2">Назад</button><button class="btn" data-go="4" id="f-next">Далі</button></div>`;
-    check();
-  }else{
-    pane.innerHTML=`<h3>Перевірте заявку</h3>
-    <dl><dt>Майстер</dt><dd>${esc(m.name)}, ${esc(m.role.toLowerCase())}</dd><dt>Послуга</dt><dd>${esc(sv[0])} · ${esc(price(sv[1]))}</dd><dt>Коли</dt><dd>${fmt(days[st.d])}, ${st.t}</dd><dt>Ім'я</dt><dd>${esc(st.name)}</dd><dt>Телефон</dt><dd>${esc(st.phone)}</dd>${st.note?`<dt>Побажання</dt><dd>${esc(st.note)}</dd>`:''}</dl>
-    <p class="hint">Натисніть кнопку — текст заявки скопіюється, відкриється наш Direct. Вставте текст і надішліть. Запис діє після підтвердження.</p>
-    <div class="foot"><button class="quiet" data-go="3">Змінити</button><a class="btn" id="send" href="https://ig.me/m/${IG}">Надіслати в Direct</a></div>
-    <p class="status" id="status" role="status"></p>`;
-  }
-  if(focus){const f=st.step===3?$('f-name'):pane.querySelector('h3');if(f.tagName==='H3')f.tabIndex=-1;f.focus({preventScroll:true})}
+/* booking sheet */
+function fillSheet(){
+  const m=byId(bk.m);
+  sheet.className=m?'d-'+m.d:'';
+  $('s-mini').textContent=m?m.name[0]:'V';
+  $('s-title').textContent=m?'Запис до '+m.gen:'Запис у салон VAU';
+  $('s-sub').textContent=m?m.role:'Оберіть майстра й послугу';
+  $('f-m').innerHTML='<option value="">Оберіть майстра</option>'+Object.entries(DIRS).map(([k,v])=>`<optgroup label="${v[0]}">${M.filter(x=>x.d===k).map(x=>`<option value="${x.id}"${x.id===bk.m?' selected':''}>${x.name} — ${x.role.toLowerCase()}</option>`).join('')}</optgroup>`).join('');
+  $('f-s').disabled=!m;
+  $('f-s').innerHTML=m?'<option value="">Оберіть послугу</option>'+m.svc.map(([s,p],i)=>`<option value="${i}"${String(i)===bk.s?' selected':''}>${esc(s)} · ${esc(price(p))}</option>`).join(''):'<option>Спершу оберіть майстра</option>';
+  dates();update();
 }
-function check(){const b=$('f-next');if(b)b.disabled=!(st.name.trim()&&phoneOk())}
-function msg(){const m=master(),sv=service();return `Вітаю! Хочу записатися.\nМайстер: ${m.name} (${m.role.toLowerCase()})\nПослуга: ${sv[0]} (${price(sv[1])})\nКоли: ${fmt(days[st.d])}, ${st.t}\nІм'я: ${st.name}\nТелефон: ${st.phone}`+(st.note?`\nПобажання: ${st.note}`:'')}
-function startBooking(id,s){
-  st.m=id;st.s=s;st.d=null;st.t=null;st.step=s===null?1:2;
-  render();focusBook=true;
-  if(location.hash==='#book')route();else location.hash='book';
+function dates(){
+  const now=new Date();
+  $('f-mon').textContent=MONN[days[bk.d??0].getMonth()];
+  $('f-days').innerHTML=days.map((d,i)=>`<button type="button" class="day" data-d="${i}" aria-pressed="${bk.d===i}" aria-label="${fmt(d)}"><small>${i===0?'сьог.':WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`).join('');
+  $('f-times').innerHTML=bk.d===null?'':TIMES.map(t=>{const past=bk.d===0&&+t.slice(0,2)<=now.getHours();return `<button type="button" class="tm" data-t="${t}" aria-pressed="${bk.t===t}" ${past?'disabled':''}>${t}</button>`}).join('');
 }
+function ready(){return bk.m&&bk.s!==''&&bk.d!==null&&bk.t&&$('f-name').value.trim()&&$('f-phone').value.replace(/\D/g,'').length>=9}
+function update(){
+  const m=byId(bk.m),sv=m&&bk.s!==''?m.svc[+bk.s]:null;
+  const parts=[];
+  if(sv)parts.push(`<b>${esc(sv[0])}</b>`);
+  if(bk.d!==null)parts.push(fmt(days[bk.d])+(bk.t?', '+bk.t:''));
+  $('f-sum').innerHTML=parts.length?parts.join(' · '):'Оберіть послугу, день і годину';
+  const ok=ready();
+  $('f-send').setAttribute('aria-disabled',String(!ok));
+  $('f-send').style.opacity=ok?'':'.4';
+}
+function openSheet(id,s){
+  if(id!==bk.m){bk.m=id;bk.s=''}
+  if(s!==undefined)bk.s=String(s);
+  $('f-status').textContent='';
+  fillSheet();
+  $('f-mwrap').hidden=!!id;
+  sheet.showModal();
+  const first=!bk.m?$('f-m'):bk.s===''?$('f-s'):$('f-days').querySelector('.day');
+  first.focus();
+}
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(!o)return;
+  const cur=byId(decodeURIComponent(location.hash.slice(1)));
+  openSheet(o.dataset.open||(cur?cur.id:''),o.dataset.s);
+});
+$('f-m').addEventListener('change',e=>{bk.m=e.target.value;bk.s='';fillSheet()});
+$('f-s').addEventListener('change',e=>{bk.s=e.target.value;update()});
+$('f-days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;bk.d=+b.dataset.d;bk.t=null;dates();update();$('f-days').querySelector(`[data-d="${bk.d}"]`).focus()});
+$('f-times').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;bk.t=b.dataset.t;dates();update();$('f-times').querySelector(`[data-t="${bk.t}"]`).focus()});
+$('f-name').addEventListener('input',update);$('f-phone').addEventListener('input',update);
+$('s-close').addEventListener('click',()=>sheet.close());
+sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close()});
+$('sform').addEventListener('submit',e=>e.preventDefault());
+$('f-send').addEventListener('click',e=>{
+  const st=$('f-status');
+  if(!ready()){e.preventDefault();st.textContent='Заповніть послугу, день, годину, ім\'я й телефон.';return}
+  const m=byId(bk.m),sv=m.svc[+bk.s];
+  const txt=`Вітаю! Хочу записатися.\nМайстер: ${m.name} (${m.role.toLowerCase()})\nПослуга: ${sv[0]} (${price(sv[1])})\nКоли: ${fmt(days[bk.d])}, ${bk.t}\nІм'я: ${$('f-name').value.trim()}\nТелефон: ${$('f-phone').value.trim()}`;
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>{st.textContent='Заявку скопійовано — вставте її в Direct і надішліть.'},()=>{st.textContent='Відкрийте Direct і напишіть: '+txt.replace(/\n/g,'; ')});
+  else st.textContent='Відкрийте Direct і напишіть: '+txt.replace(/\n/g,'; ');
+});
 
-pane.addEventListener('click',e=>{
-  const b=e.target.closest('button,a');if(!b)return;
-  if(b.dataset.m){if(st.m!==b.dataset.m)st.s=null;st.m=b.dataset.m;st.step=1;render(true)}
-  else if(b.dataset.s){st.s=+b.dataset.s;st.step=2;render(true)}
-  else if(b.dataset.d){st.d=+b.dataset.d;st.t=null;render();pane.querySelector(`[data-d="${st.d}"]`).focus({preventScroll:true})}
-  else if(b.dataset.t){st.t=b.dataset.t;render();pane.querySelector(`[data-t="${st.t}"]`).focus({preventScroll:true})}
-  else if(b.dataset.go){st.step=+b.dataset.go;render(true)}
-  else if(b.id==='send'){
-    const s=$('status');
-    if(navigator.clipboard)navigator.clipboard.writeText(msg()).then(()=>{s.textContent='Текст скопійовано — вставте його в Direct.'},()=>{s.textContent='Не вдалося скопіювати: перепишіть дані вище в Direct.'});
-    else s.textContent='Перепишіть дані вище в Direct.';
-  }
-});
-pane.addEventListener('input',e=>{
-  const id=e.target.id;
-  if(id==='f-name')st.name=e.target.value;
-  else if(id==='f-phone')st.phone=e.target.value;
-  else if(id==='f-note')st.note=e.target.value;
-  check();
-});
-pane.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.tagName==='INPUT'&&st.step===3&&st.name.trim()&&phoneOk()){st.step=4;render(true)}
-});
-$('dirs').addEventListener('click',e=>{
-  const b=e.target.closest('[data-pick]');if(b)startBooking(b.dataset.pick,null);
-});
-prof.addEventListener('click',e=>{
-  const b=e.target.closest('[data-book]');if(b)startBooking(b.dataset.book,b.dataset.s===undefined?null:+b.dataset.s);
-});
 addEventListener('hashchange',route);
-render();
+renderHome();
 route();
 }
 </script>
