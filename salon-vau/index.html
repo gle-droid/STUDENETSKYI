@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Салон VAU — запис</title>
+<meta name="claude:search" content="Сайт салону краси VAU з онлайн-записом до майстрів: лешмейкер, майстри манікюру, колорист і перукарі. Відвідувач обирає майстра, дату й час, вводить ім'я та телефон і надсилає заявку в Instagram Direct. Темний елегантний дизайн з рожевим акцентом, як у beauty-студії.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0d0e;--bg2:#1a1618;--card:#221d20;--line:#3a3135;--ink:#f6eff1;--mute:#b9aab0;--acc:#f3a9bd;--acc2:#ffd6e1}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:Unbounded,Manrope,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+.band{padding-block:clamp(36px,6vw,88px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav{position:sticky;top:0;z-index:5;background:rgba(15,13,14,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:14px max(5vw,16px);max-width:none}
+.logo{font-size:22px;letter-spacing:.02em;text-decoration:none}
+nav .links{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
+nav .links a{text-decoration:none;color:var(--mute);font-weight:600}
+nav .links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;border-radius:999px;border:0;background:var(--acc);color:#2a0e17;font:700 16px Manrope,sans-serif;cursor:pointer;text-decoration:none;transition:transform .15s,background .15s}
+.btn:hover{background:var(--acc2)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+.hero{background:radial-gradient(120% 90% at 85% 10%,#3b1f29 0%,var(--bg) 60%)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(40px,7vw,84px);font-weight:700}
+.hero p{color:var(--mute);font-size:18px;max-width:30em;margin:22px 0 30px}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.tags span{border:1px solid var(--line);border-radius:999px;padding:8px 16px;color:var(--mute);font-weight:600}
+
+/* booking */
+.book{background:var(--bg2);border:1px solid var(--line);border-radius:28px;padding:clamp(18px,3vw,30px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.steps{display:flex;gap:6px;margin-bottom:22px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+.book h3{font-size:20px;margin-bottom:16px}
+.grp{color:var(--mute);font-weight:600;font-size:14px;margin:14px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Manrope,sans-serif;cursor:pointer;text-align:left}
+.chip small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#2a0e17}
+.chip.on small{color:#5a2a38}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.days .chip{flex:none;scroll-snap-align:start;text-align:center;min-width:64px}
+.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:14px}
+.times .chip{text-align:center}
+label{display:block;font-weight:600;font-size:14px;color:var(--mute);margin:12px 0 6px}
+input,textarea{width:100%;font:16px Manrope,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.row .btn{flex:1}
+.sum{background:var(--card);border-radius:18px;padding:16px 18px;line-height:1.8}
+.sum b{color:var(--acc)}
+.note{color:var(--mute);font-size:14px;margin-top:12px}
+.ok{color:var(--acc);font-weight:700;margin-top:12px;min-height:1.4em}
+
+/* team */
+.team{background:var(--bg)}
+.team h2,.how h2,.foot h2{font-size:clamp(30px,4.5vw,52px);margin-bottom:12px}
+.lead{color:var(--mute);max-width:36em;margin:0 0 34px}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cat{background:var(--bg2);border:1px solid var(--line);border-radius:24px;padding:24px}
+.cat h3{font-size:20px;margin-bottom:18px}
+.m{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.av{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 20px Unbounded,sans-serif;color:#2a0e17;background:linear-gradient(140deg,var(--acc2),var(--acc))}
+.m div{flex:1}
+.m b{display:block}
+.m span{color:var(--mute);font-size:14px}
+.m button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--acc);background:none;color:var(--acc);font:700 14px Manrope,sans-serif;cursor:pointer}
+.m button:hover{background:var(--acc);color:#2a0e17}
+
+.how{background:var(--bg2)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:30px}
+.flow div{border-top:2px solid var(--acc);padding-top:16px}
+.flow b{font:700 34px Unbounded,sans-serif;color:var(--acc);display:block;margin-bottom:8px}
+.flow p{margin:0;color:var(--mute)}
+
+.foot{text-align:center}
+.foot p{color:var(--mute)}
+.foot .row{justify-content:center}
+.foot .row .btn{flex:none}
+footer{border-top:1px solid var(--line);padding:22px max(5vw,16px);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+@media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.cats{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){nav .links{display:none}nav .btn{margin-left:auto;min-height:44px;padding:0 18px}.flow{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#top">VAU</a>
+  <div class="links"><a href="#team">Майстри</a><a href="#how">Як записатися</a><a href="#contacts">Контакти</a></div>
+  <a class="btn" href="#book">Записатися</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <div>
+    <h1>Салон краси VAU</h1>
+    <p>Вії, манікюр, фарбування та стрижки. Оберіть майстра, зручний день і час — ми підтвердимо запис у Direct.</p>
+    <a class="btn" href="#book">Обрати майстра</a>
+    <div class="tags"><span>Ламінування та нарощування вій</span><span>Манікюр</span><span>Колористика</span><span>Стрижки</span></div>
+  </div>
+
+  <section class="book" id="book" aria-label="Онлайн-запис">
+    <div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
+    <div id="pane"></div>
+  </section>
+</div></header>
+
+<section class="band team" id="team"><div class="wrap">
+  <h2>Наші майстри</h2>
+  <p class="lead">Сім майстрів у трьох напрямках. Натисніть «Записатися» біля імені — майстра буде обрано у формі.</p>
+  <div class="cats" id="cats"></div>
+</div></section>
+
+<section class="band how" id="how"><div class="wrap">
+  <h2>Як проходить запис</h2>
+  <div class="flow">
+    <div><b>1</b><p>Оберіть майстра та послугу.</p></div>
+    <div><b>2</b><p>Виберіть день і вільний час.</p></div>
+    <div><b>3</b><p>Залиште ім'я та телефон.</p></div>
+    <div><b>4</b><p>Надішліть заявку в Instagram Direct — адміністратор підтвердить запис.</p></div>
+  </div>
+</div></section>
+
+<section class="band foot" id="contacts"><div class="wrap">
+  <h2>Чекаємо на вас</h2>
+  <p>Пишіть нам в Instagram — там роботи майстрів, акції та новини салону.</p>
+  <div class="row"><a class="btn" href="https://www.instagram.com/salon_vau_/">@salon_vau_</a><a class="btn ghost" href="#book">Записатися онлайн</a></div>
+</div></section>
+
+<footer><span>© Салон VAU</span><span>instagram.com/salon_vau_</span></footer>
+
+<script>
+{
+const IG='salon_vau_';
+const CATS=[
+  {id:'lash',name:'Вії',svc:'Лешмейкер',list:['Ірина']},
+  {id:'nails',name:'Манікюр',svc:'Майстер манікюру',list:['Таня','Альона','Маріам']},
+  {id:'hair',name:'Волосся',svc:'Перукар',list:['Інна|Колорист, перукар','Іра','Олександр']}
+];
+const M=CATS.flatMap(c=>c.list.map(x=>{const [n,r]=x.split('|');return {id:c.id+'-'+n,name:n,role:r||c.svc,cat:c.name}}));
+const TIMES=['10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00'];
+const WD=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'];
+const MON=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const st={step:0,m:null,d:null,t:null,name:'',phone:'',note:''};
+const pane=document.getElementById('pane');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i);return d});
+const fmt=d=>d.getDate()+' '+MON[d.getMonth()]+', '+WD[d.getDay()].toLowerCase();
+const master=()=>M.find(x=>x.id===st.m);
+
+document.getElementById('cats').innerHTML=CATS.map(c=>`<div class="cat"><h3>${c.name}</h3>${M.filter(x=>x.cat===c.name).map(x=>`<div class="m"><span class="av">${x.name[0]}</span><div><b>${x.name}</b><span>${x.role}</span></div><button data-pick="${x.id}">Записатися</button></div>`).join('')}</div>`).join('');
+
+function render(){
+  document.querySelectorAll('#steps i').forEach((e,i)=>e.classList.toggle('on',i<=st.step));
+  if(st.step===0){
+    pane.innerHTML=`<h3>Оберіть майстра</h3>${CATS.map(c=>`<div class="grp">${c.name}</div><div class="chips">${M.filter(x=>x.cat===c.name).map(x=>`<button class="chip${st.m===x.id?' on':''}" data-m="${x.id}">${x.name}<small>${x.role}</small></button>`).join('')}</div>`).join('')}
+    <div class="row"><button class="btn" data-go="1" ${st.m?'':'disabled'}>Далі</button></div>`;
+  }else if(st.step===1){
+    const now=new Date(),today=days[0];
+    const sameDay=st.d!==null&&days[st.d].getTime()===today.getTime();
+    pane.innerHTML=`<h3>${esc(master().name)} — дата і час</h3>
+    <div class="days">${days.map((d,i)=>`<button class="chip${st.d===i?' on':''}" data-d="${i}">${WD[d.getDay()]}<small>${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}</small></button>`).join('')}</div>
+    ${st.d===null?'<p class="note">Оберіть день, щоб побачити час.</p>':`<div class="times">${TIMES.map(t=>{const past=sameDay&&+t.slice(0,2)<=now.getHours();return `<button class="chip${st.t===t?' on':''}" data-t="${t}" ${past?'disabled':''}>${t}</button>`}).join('')}</div>`}
+    <div class="row"><button class="btn ghost" data-go="0">Назад</button><button class="btn" data-go="2" ${st.d!==null&&st.t?'':'disabled'}>Далі</button></div>`;
+  }else if(st.step===2){
+    pane.innerHTML=`<h3>Ваші контакти</h3>
+    <label for="f-name">Ім'я</label><input id="f-name" autocomplete="name" value="${esc(st.name)}">
+    <label for="f-phone">Телефон</label><input id="f-phone" type="tel" autocomplete="tel" placeholder="+380" value="${esc(st.phone)}">
+    <label for="f-note">Побажання (необов'язково)</label><textarea id="f-note">${esc(st.note)}</textarea>
+    <div class="row"><button class="btn ghost" data-go="1">Назад</button><button class="btn" data-go="3" id="f-next">Далі</button></div>`;
+    check();
+  }else{
+    const m=master();
+    pane.innerHTML=`<h3>Перевірте заявку</h3>
+    <div class="sum">Майстер: <b>${esc(m.name)}</b> · ${esc(m.role)}<br>Дата: <b>${fmt(days[st.d])}</b><br>Час: <b>${st.t}</b><br>Ім'я: ${esc(st.name)}<br>Телефон: ${esc(st.phone)}${st.note?'<br>Побажання: '+esc(st.note):''}</div>
+    <div class="row"><button class="btn ghost" data-go="2">Змінити</button><a class="btn" id="send" href="https://ig.me/m/${IG}">Надіслати в Direct</a></div>
+    <p class="ok" id="ok"></p>
+    <p class="note">Текст заявки скопіюється автоматично — вставте його в повідомлення салону. Запис діє після підтвердження адміністратором.</p>`;
+  }
+}
+function check(){const b=document.getElementById('f-next');if(b)b.disabled=!(st.name.trim()&&st.phone.replace(/\D/g,'').length>=9)}
+function msg(){const m=master();return `Вітаю! Хочу записатися.\nМайстер: ${m.name} (${m.role})\nДата: ${fmt(days[st.d])}\nЧас: ${st.t}\nІм'я: ${st.name}\nТелефон: ${st.phone}`+(st.note?`\nПобажання: ${st.note}`:'')}
+
+pane.addEventListener('click',e=>{
+  const b=e.target.closest('button,a');if(!b)return;
+  if(b.dataset.m){st.m=b.dataset.m;render()}
+  else if(b.dataset.d){st.d=+b.dataset.d;st.t=null;render()}
+  else if(b.dataset.t){st.t=b.dataset.t;render()}
+  else if(b.dataset.go){st.step=+b.dataset.go;render()}
+  else if(b.id==='send'){
+    const ok=document.getElementById('ok');
+    navigator.clipboard?.writeText(msg()).then(()=>{ok.textContent='Заявку скопійовано. Вставте її в Direct.'},()=>{ok.textContent='Скопіюйте заявку вище і надішліть у Direct.'});
+  }
+});
+pane.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='f-name')st.name=e.target.value;
+  if(id==='f-phone')st.phone=e.target.value;
+  if(id==='f-note')st.note=e.target.value;
+  check();
+});
+document.getElementById('cats').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]');if(!b)return;
+  st.m=b.dataset.pick;st.step=1;st.d=null;st.t=null;render();
+  document.getElementById('book').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+});
+render();
+}
+</script>
+</body>
+</html>
