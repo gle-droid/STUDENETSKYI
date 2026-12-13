@@ -20,7 +20,7 @@
 .d-nail{--c:light-dark(#7d1631,#e58aa0);--t:light-dark(#f3d9d3,#2b181c);--t2:light-dark(#ecc9c1,#361f24)}
 .d-hair{--c:light-dark(#7f4f30,#ddb08f);--t:light-dark(#efe1d4,#2a1f18);--t2:light-dark(#e6d1bd,#35271e)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
+html{scroll-behavior:smooth;scroll-padding-top:128px}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
 p{margin:0;text-wrap:pretty}
@@ -287,16 +287,16 @@ select:focus,input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px 
 {
 /* ДАНІ: ціна — число (грн) або рядок; null = «уточнюйте». photo / works — шляхи до файлів фото. */
 const IG='salon_vau_';
-const NAILS=[['Манікюр без покриття',null],['Манікюр з покриттям гель-лаком',null],['Укріплення нігтів',null],['Нарощування нігтів',null],['Зняття покриття',null]];
+const NAILS=[['Манікюр без покриття',350],['Манікюр з покриттям гель-лаком',650],['Укріплення нігтів','від 150 грн'],['Нарощування нігтів','від 950 грн'],['Зняття покриття',150]];
 const DIRS={lash:['Вії','Лешмейкер'],nail:['Манікюр','Манікюр'],hair:['Волосся','Волосся']};
 const M=[
-  {id:'irina',name:'Ірина',gen:'Ірини',role:'Лешмейкер',d:'lash',svc:[['Нарощування вій, класика',null],['Нарощування вій, 2D–3D',null],['Ламінування вій',null],['Корекція нарощених вій',null],['Зняття нарощених вій',null]],works:[]},
+  {id:'irina',name:'Ірина',gen:'Ірини',role:'Лешмейкер',d:'lash',svc:[['Нарощування вій, класика',700],['Нарощування вій, 2D–3D','від 900 грн'],['Ламінування вій',600],['Корекція нарощених вій','від 550 грн'],['Зняття нарощених вій',150]],works:[]},
   {id:'tanya',name:'Таня',gen:'Тані',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
   {id:'alona',name:'Альона',gen:'Альони',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
   {id:'mariam',name:'Маріам',gen:'Маріам',role:'Майстер манікюру',d:'nail',svc:NAILS,works:[]},
-  {id:'inna',name:'Інна',gen:'Інни',role:'Колорист, перукар',d:'hair',svc:[['Фарбування в один тон',null],['Складне фарбування',null],['Тонування',null],['Жіноча стрижка',null],['Укладка',null]],works:[]},
-  {id:'ira',name:'Іра',gen:'Іри',role:'Перукар',d:'hair',svc:[['Жіноча стрижка',null],['Чоловіча стрижка',null],['Укладка',null],['Святкова зачіска',null]],works:[]},
-  {id:'oleksandr',name:'Олександр',gen:'Олександра',role:'Перукар',d:'hair',svc:[['Чоловіча стрижка',null],['Жіноча стрижка',null],['Укладка',null]],works:[]}
+  {id:'inna',name:'Інна',gen:'Інни',role:'Колорист, перукар',d:'hair',svc:[['Фарбування в один тон','від 1200 грн'],['Складне фарбування','від 2500 грн'],['Тонування','від 900 грн'],['Жіноча стрижка',600],['Укладка','від 500 грн']],works:[]},
+  {id:'ira',name:'Іра',gen:'Іри',role:'Перукар',d:'hair',svc:[['Жіноча стрижка',600],['Чоловіча стрижка',400],['Укладка','від 500 грн'],['Святкова зачіска','від 900 грн']],works:[]},
+  {id:'oleksandr',name:'Олександр',gen:'Олександра',role:'Перукар',d:'hair',svc:[['Чоловіча стрижка',400],['Жіноча стрижка',600],['Укладка','від 500 грн']],works:[]}
 ];
 const ICON={
   lash:'<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M8 36 Q32 16 56 36"/><path d="M8 36 Q32 52 56 36"/><circle cx="32" cy="36" r="6"/><path d="M14 30 L10 22 M22 25 L20 16 M32 23 V14 M42 25 L44 16 M50 30 L54 22"/></svg>',
@@ -346,7 +346,7 @@ function renderProf(m){
   </div></section>
   <section class="band psec" id="p-price" style="padding-top:0"><div class="wrap">
     <h2>Послуги й ціни</h2>
-    ${anyQ?'<p class="lead2">Де стоїть «уточнюйте», ціну підкаже адміністратор у Direct.</p>':''}
+    <p class="lead2">Ціни орієнтовні: точну вартість майстер назве перед процедурою — вона залежить від довжини, складності та матеріалів.</p>
     <ul class="menu">${m.svc.map(([s,p],i)=>`<li><span class="sv">${esc(s)}</span><span class="pp${p==null?' q':''}">${esc(price(p))}</span><button data-open="${m.id}" data-s="${i}" aria-label="Записатися: ${esc(s)}">Обрати</button></li>`).join('')}</ul>
     ${mates.length?`<div class="mates"><h3>Інші майстри: ${DIRS[m.d][0].toLowerCase()}</h3><div class="cards">${mates.map(card).join('')}</div></div>`:''}
   </div></section>
