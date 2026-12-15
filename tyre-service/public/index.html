@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tyre Service — шиномонтаж у Полтаві</title>
 <meta name="claude:search" content="Демо-лендінг шиномонтажу Tyre Service у Полтаві: послуги з кнопкою запису, переваги, фото сервісу, контакти з картою. Головна дія — запис через модальне вікно з вибором радіуса шин, послуги, дати і часу. Білий сайт із чорним текстом, бетонно-сірими площинами, жовтою кнопкою запису і намальованою шиною в першому екрані.">
-<meta name="description" content="Шиномонтаж у Полтаві без черг. Вул. Великорогізнянська, 33. Щодня 8:00–18:00. Запис онлайн або за телефоном 066-426-33-92.">
+<meta name="description" content="Шиномонтаж у Полтаві без черг. Вул. Великорогізнянська, 33. Щодня 8:00–18:00, в інший час — за домовленістю. Запис онлайн або за телефоном 066-426-33-92.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
       <a href="#photos">Фото</a>
       <a href="#contacts">Контакти</a>
     </nav>
-    <a class="top-phone" href="tel:+380664263392">066-426-33-92</a>
+    <a class="top-phone" href="#" data-demo-call>066-426-33-92</a>
     <button class="btn btn-book btn-sm" type="button" data-book>Записатися</button>
   </div>
 </header>
@@ -43,12 +43,12 @@
             Записатися на шиномонтаж
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
           </button>
-          <a class="btn btn-ghost btn-lg" href="tel:+380664263392">Зателефонувати</a>
+          <a class="btn btn-ghost btn-lg" href="#" data-demo-call>Зателефонувати</a>
         </div>
         <ul class="badges">
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            <span><b>Щодня</b> 8:00–18:00</span>
+            <span><b>Щодня</b> 8:00–18:00 <span class="badge-sub">· інший час — за домовленістю</span></span>
           </li>
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
@@ -140,8 +140,8 @@
         <h2>Контакти</h2>
         <dl class="c-list">
           <div><dt>Адреса</dt><dd>вул. Великорогізнянська, 33<br>Полтава</dd></div>
-          <div><dt>Телефони</dt><dd><a href="tel:+380664263392">066-426-33-92</a><br><a href="tel:+380503041118">050-304-11-18</a></dd></div>
-          <div><dt>Графік</dt><dd>Щодня 8:00–18:00<br><span class="muted">без вихідних</span></dd></div>
+          <div><dt>Телефони</dt><dd><a href="#" data-demo-call>066-426-33-92</a><br><a href="#" data-demo-call>050-304-11-18</a></dd></div>
+          <div><dt>Графік</dt><dd>Щодня 8:00–18:00<br><span class="muted">в інший час — за домовленістю</span></dd></div>
         </dl>
         <div class="msgr">
           <!-- Плейсхолдери: замінити на реальні посилання клієнта -->
@@ -167,14 +167,14 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <p class="logo">Tyre Service</p>
-    <p>Шиномонтаж у Полтаві · вул. Великорогізнянська, 33</p>
-    <p><a href="tel:+380664263392">066-426-33-92</a> · <a href="tel:+380503041118">050-304-11-18</a></p>
+    <p>Шиномонтаж у Полтаві · вул. Великорогізнянська, 33 · щодня 8:00–18:00</p>
+    <p><a href="#" data-demo-call>066-426-33-92</a> · <a href="#" data-demo-call>050-304-11-18</a></p>
     <p class="muted">© <span id="year">2026</span> Tyre Service</p>
   </div>
 </footer>
 
 <div class="dock" id="dock">
-  <a class="dock-call" href="tel:+380664263392" aria-label="Зателефонувати 066-426-33-92">
+  <a class="dock-call" href="#" data-demo-call aria-label="Зателефонувати 066-426-33-92">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>
   </a>
   <button class="btn btn-book dock-book" type="button" data-book>Записатися на шиномонтаж</button>
@@ -240,6 +240,8 @@
     </div>
   </div>
 </dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js"></script>
 </body>

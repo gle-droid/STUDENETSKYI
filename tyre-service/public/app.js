@@ -19,7 +19,7 @@ const SERVICES = [
 ];
 const WHY = [
   { ic: '<circle cx="22" cy="22" r="17"/><path d="M22 12v10l7 4"/>', t: 'Без черг', p: 'Записуєтесь на конкретний час — авто беремо в роботу, щойно ви під’їхали.' },
-  { ic: '<rect x="6" y="9" width="32" height="29" rx="3"/><path d="M6 17h32M14 5v8M30 5v8M14 25h4M22 25h4M30 25h0M14 31h4M22 31h4"/>', t: 'Щодня, без вихідних', p: 'Працюємо 8:00–18:00 і в суботу, і в неділю — коли зручно вам.' },
+  { ic: '<rect x="6" y="9" width="32" height="29" rx="3"/><path d="M6 17h32M14 5v8M30 5v8M14 25h4M22 25h4M30 25h0M14 31h4M22 31h4"/>', t: 'Щодня, без вихідних', p: 'Щодня 8:00–18:00, і в суботу, і в неділю. Потрібно раніше чи пізніше — домовимось.' },
   { ic: '<circle cx="22" cy="22" r="16"/><circle cx="22" cy="22" r="7"/><path d="M22 6v9M22 29v9"/>', t: 'R13–R22', p: 'Легкові авто, кросовери й позашляховики — від малолітражки до великого SUV.' },
   { ic: '<path d="M6 18l16-10 16 10v20H6z"/><path d="M15 38V26h14v12"/>', t: 'Все в одному місці', p: 'Перевзули, збалансували, а другий комплект залишили на зберігання.' }
 ];
@@ -57,7 +57,7 @@ const kyivNow = () => {
   const n = kyivNow();
   const open = n.h >= 8 && n.h < 18;
   $('#status').classList.toggle('open', open);
-  $('#status-text').textContent = open ? 'Зараз відчинено · до 18:00' : `Зараз зачинено · відкриємось о 8:00${n.h >= 18 ? ' завтра' : ''}`;
+  $('#status-text').textContent = open ? 'Зараз відчинено · до 18:00' : 'Зараз поза графіком · в інший час — за домовленістю';
   $('#year').textContent = n.y;
 }
 
@@ -85,9 +85,9 @@ const renderSlots = () => {
     const past = isToday && 8 + i <= n.h;
     const off = past || busy(key, i);
     return `<label class="opt"><input type="radio" name="time" value="${t}"${off ? ' disabled' : ''}><span>${t}</span></label>`;
-  }).join('');
-  const free = $$('#slots input:not(:disabled)').length;
-  $('#slot-hint').textContent = free ? `· вільно ${free}` : '· на цей день усе зайнято';
+  }).join('') + '<label class="opt opt-wide"><input type="radio" name="time" value="інший час (за домовленістю)"><span>Інший час — за домовленістю</span></label>';
+  const free = $$('#slots input:not(:disabled)').length - 1;
+  $('#slot-hint').textContent = free ? `· вільно ${free}` : '· у графіку все зайнято';
 };
 $('#days').addEventListener('change', () => { renderSlots(); $('#slots').closest('.f').classList.remove('bad'); });
 $('#slots').addEventListener('change', () => $('#slots').closest('.f').classList.remove('bad'));
@@ -106,6 +106,11 @@ phone.addEventListener('input', () => { phone.value = fmt(phone.value); phone.cl
 phone.addEventListener('focus', () => { if (!phone.value) phone.value = '+380 '; });
 phone.addEventListener('blur', () => { if (phone.value.trim() === '+380') phone.value = ''; });
 $('#f-name').addEventListener('input', e => e.target.closest('.f').classList.remove('bad'));
+
+/* ---------- demo toast ---------- */
+const toastEl = $('#toast');
+let toastT;
+const toast = msg => { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600); };
 
 /* ---------- modal ---------- */
 const modal = $('#modal'), form = $('#form'), done = $('#done');
@@ -136,7 +141,8 @@ document.addEventListener('click', e => {
   if (b) { e.preventDefault(); openModal(b.dataset.book, b); return; }
   if (e.target.closest('[data-close]')) closeModal();
   const ph = e.target.closest('[data-placeholder]');
-  if (ph) e.preventDefault();
+  if (ph) { e.preventDefault(); toast('Демо: месенджери підключимо пізніше'); }
+  if (e.target.closest('[data-demo-call]')) { e.preventDefault(); toast('Демо: дзвінки поки вимкнені. Скористайтеся кнопкою «Записатися»'); }
 });
 
 form.addEventListener('submit', e => {

@@ -137,6 +137,11 @@ h1{font-size:clamp(44px,7.2vw,96px)}
 .foot a{text-decoration:none}.foot a:hover{text-decoration:underline}
 .foot .muted{color:#8b8d90}
 
+/* demo toast */
+.toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;font-weight:500;max-width:calc(100% - 32px);text-align:center;transition:opacity .25s,transform .25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.badge-sub{color:var(--mute);font-weight:400}
+
 /* mobile dock */
 .dock{display:none}
 
@@ -176,6 +181,7 @@ legend{padding:0;margin-bottom:10px;font-weight:600;font-size:14px}
 .opt input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 .opt input:disabled+span{background:transparent;color:#b3b4b1;text-decoration:line-through;border:1.5px dashed var(--line)}
 .opt input:disabled{cursor:not-allowed}
+.opt-wide{grid-column:1/-1}
 .days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
 .days .opt{flex:0 0 76px;scroll-snap-align:start}
 .days .opt span{min-height:72px;align-content:center;gap:2px;line-height:1.1}
@@ -239,6 +245,7 @@ legend{padding:0;margin-bottom:10px;font-weight:600;font-size:14px}
   .dock-call{flex:0 0 54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg)}
   .dock-call svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
   .foot{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
