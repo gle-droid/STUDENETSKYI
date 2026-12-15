@@ -84,8 +84,10 @@ h1{font-size:clamp(44px,7.2vw,96px)}
 .svc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .price{font:700 20px var(--h);font-variant-numeric:tabular-nums}
 .price i{font-style:normal;color:var(--mute);font-weight:600;font-size:15px}
-.svc-link{background:none;border:0;padding:8px 0;font:600 15px var(--b);color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;min-height:44px}
+.svc-link{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:8px 0;font:600 15px var(--b);color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;min-height:44px}
 .svc-link:hover{text-decoration-color:var(--acc)}
+.svc-link svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.svc-link:hover svg{transform:translateX(3px)}
 
 /* why */
 .band{background:var(--rub);color:#f1f1ef}

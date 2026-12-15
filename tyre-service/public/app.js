@@ -37,8 +37,7 @@ $('#services-list').innerHTML = SERVICES.map(s => `
     <h3>${s.name}</h3>
     <p>${s.text}</p>
     <div class="svc-foot">
-      <span class="price" data-price="${s.id}"><i>від</i> ___ <i>грн</i></span>
-      <button class="svc-link" type="button" data-book="${s.id}">Записатися</button>
+      <button class="svc-link" type="button" data-book="${s.id}">Записатися <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
     </div>
   </article>`).join('');
 
