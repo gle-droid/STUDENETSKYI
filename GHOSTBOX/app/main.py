@@ -64,7 +64,20 @@ def build_dispatcher(services: Services, storage: BaseStorage) -> Dispatcher:
 
 def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleMiddleware | None = None) -> None:
     """Attach services, middlewares and routers to a dispatcher (also used by the tests)."""
-    from app.handlers import ai_menu, antichat, business, business_menu, errors, fakechat, groups, menu, print_menu, private, start
+    from app.handlers import (
+        ai_menu,
+        antichat,
+        business,
+        business_menu,
+        errors,
+        fakechat,
+        groups,
+        menu,
+        print_menu,
+        private,
+        spam_consent,
+        start,
+    )
     from app.handlers import settings as settings_handlers
 
     dp["services"] = services
@@ -83,6 +96,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         errors.router,
         start.router,
         business.router,
+        spam_consent.router,
         fakechat.router,
         ai_menu.router,
         antichat.router,

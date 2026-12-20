@@ -55,3 +55,8 @@ class PrintCb(CallbackData, prefix="pr"):
 class FcCb(CallbackData, prefix="fc"):
     action: str
     value: str = ""
+
+
+class SpamOkCb(CallbackData, prefix="so"):
+    token: str
+    yes: bool

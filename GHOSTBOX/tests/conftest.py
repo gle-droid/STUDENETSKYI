@@ -133,10 +133,25 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         print_menu,
         private,
         settings,
+        spam_consent,
         start,
     )
 
-    routers = [errors, start, business, fakechat, ai_menu, antichat, settings, menu, business_menu, print_menu, groups, private]
+    routers = [
+        errors,
+        start,
+        business,
+        spam_consent,
+        fakechat,
+        ai_menu,
+        antichat,
+        settings,
+        menu,
+        business_menu,
+        print_menu,
+        groups,
+        private,
+    ]
     for module in routers:
         detach_router(module.router)
     configure_dispatcher(dp, services, throttle=ThrottleMiddleware(limit=1000, window=1))

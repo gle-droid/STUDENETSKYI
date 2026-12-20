@@ -1,4 +1,7 @@
-"""`.spam`: send a user-provided text N times with a safe interval, stoppable at any time."""
+"""`.spam`: send a text N times in batches of 4, pausing between batches; stoppable at any time.
+
+Telegram limits (FloodWait, blocks, bans) are respected: a long FloodWait or a refusal stops the task.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "spam"
 GROUP_MIN_INTERVAL = 3.0  # Telegram allows ~20 messages per minute in a group
+BATCH_SIZE = 4  # messages per cycle
+BATCH_PAUSE = 1.0  # minimal pause between two batches, seconds
 MAX_TEXT_LENGTH = 1000
 
 
@@ -63,17 +68,19 @@ class SpamService:
         sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=self.config.spam_max_flood_wait)
         try:
             while cfg["sent"] < cfg["count"]:
-                try:
-                    await sender.send_text(cfg["text"])
-                except FloodWaitTooLong as exc:
-                    raise TaskStopped("failed", t(target.lang, "spam.flood_stop", seconds=exc.retry_after)) from exc
-                except (TelegramForbiddenError, TelegramBadRequest) as exc:
-                    raise TaskStopped("failed", str(exc)[:200]) from exc
-                cfg["sent"] += 1
-                if cfg["sent"] % 10 == 0:
+                batch = min(BATCH_SIZE, cfg["count"] - cfg["sent"])
+                for _ in range(batch):
+                    try:
+                        await sender.send_text(cfg["text"])
+                    except FloodWaitTooLong as exc:
+                        raise TaskStopped("failed", t(target.lang, "spam.flood_stop", seconds=exc.retry_after)) from exc
+                    except (TelegramForbiddenError, TelegramBadRequest) as exc:
+                        raise TaskStopped("failed", str(exc)[:200]) from exc
+                    cfg["sent"] += 1
+                if cfg["sent"] % 20 < BATCH_SIZE:
                     await self.tasks.save_progress(handle)
                 if cfg["sent"] < cfg["count"]:
-                    await asyncio.sleep(float(cfg["interval"]))
+                    await asyncio.sleep(max(float(cfg["interval"]), BATCH_PAUSE))
         except TaskStopped as exc:
             await notify_target(
                 self.bot,
@@ -83,7 +90,6 @@ class SpamService:
             await self.audit.log(target.user_id, "spam.finish", "failed", task_id=handle.task_id, sent=cfg["sent"])
             raise
         await self.audit.log(target.user_id, "spam.finish", task_id=handle.task_id, sent=cfg["sent"])
-        await notify_target(self.bot, target, t(target.lang, "spam.finished", sent=cfg["sent"], count=cfg["count"]))
 
     async def stop(self, user_id: int, chat_id: int | None) -> list[TaskHandle]:
         handles = await self.tasks.cancel_where(user_id, chat_id, TASK_TYPE)

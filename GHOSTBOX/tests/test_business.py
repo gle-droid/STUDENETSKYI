@@ -150,3 +150,41 @@ async def test_bull_in_business_chat_auto_replies_one_to_three(app: App, monkeyp
     await asyncio.gather(*business._bull_tasks)
     assert len([c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]) == len(sent)
 
+
+async def _wait_sent(app: App, chat_id: int, expected: int, limit: float = 5.0) -> int:
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + limit
+    while True:
+        sent = len([c for c in app.env.calls.all(SendMessage) if c.chat_id == chat_id and c.text == "x"])
+        if sent >= expected or loop.time() > deadline:
+            return sent
+        await asyncio.sleep(0.05)
+
+
+async def test_spam_count_only_sends_quietly_in_batches(app: App, monkeypatch) -> None:
+    import app.services.spam_service as spam_service
+
+    monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
+    await connect(app)
+    dm_before = len([c for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID])
+    await app.owner_in_business_chat().send('.spam "x" 10 0.1')
+    assert await _wait_sent(app, PARTNER_ID, 10) == 10
+    dm_after = len([c for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID])
+    assert dm_after == dm_before, "no 'started' / 'finished' status messages"
+
+
+async def test_large_spam_needs_the_recipients_consent(app: App, monkeypatch) -> None:
+    import app.services.spam_service as spam_service
+
+    monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
+    await connect(app)
+    await app.owner_in_business_chat().send('.spam "x" 60 0.1')
+    ask = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None][-1]
+    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "nothing is sent before consent"
+    yes = ask.reply_markup.inline_keyboard[0][0]
+    await app.owner_in_business_chat().click(yes)
+    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "the sender cannot approve for the recipient"
+    await app.partner_in_business_chat().click(yes)
+    assert await _wait_sent(app, PARTNER_ID, 60) == 60

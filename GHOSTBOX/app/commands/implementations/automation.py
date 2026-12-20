@@ -20,7 +20,7 @@ PERSONAL = frozenset({ChatKind.PRIVATE, ChatKind.BUSINESS})
 
 @dataclass(frozen=True)
 class SpamArgs:
-    text: str
+    text: str | None  # None: `.spam 10` — the replied-to message's text or the default text
     count: int
     interval: float | None
 
@@ -28,8 +28,13 @@ class SpamArgs:
 def make_spam_parser(max_count: int, min_interval: float):  # type: ignore[no-untyped-def]
     def parse(parsed: ParsedCommand) -> SpamArgs:
         tokens = parsed.tokens
-        if len(tokens) < 2:
+        if not tokens:
             raise UsageError("usage.missing_args")
+        if len(tokens) == 1 and not tokens[0].quoted:
+            count = parse_int(tokens[0].value, 1, max_count)
+            if count is None:
+                raise UsageError("usage.spam_count", max=max_count)
+            return SpamArgs(None, count, None)
         if tokens[0].quoted:
             text, rest = tokens[0].value, [t.value for t in tokens[1:]]
         else:
@@ -55,14 +60,32 @@ def make_spam_parser(max_count: int, min_interval: float):  # type: ignore[no-un
 
 async def spam(ctx: CommandContext, args: SpamArgs) -> None:
     services = ctx.services
+    config = services.config
+    text = args.text
+    if text is None:
+        replied = ctx.message.reply_to_message
+        text = (replied.text or replied.caption) if replied else None
+        text = (text or ctx.t("spam.default_text")).strip()[:MAX_TEXT_LENGTH]
     interval = args.interval if args.interval is not None else float(ctx.prefs.get("spam.interval"))
+    if args.count > config.spam_free_count:
+        if ctx.kind is ChatKind.GROUP:
+            raise CommandError("spam.group_max", max=config.spam_free_count)
+        if ctx.kind is ChatKind.BUSINESS:
+            # Many messages to another person only with their explicit consent.
+            from app.handlers.spam_consent import ask_consent
+
+            await ask_consent(ctx, text, args.count, interval)
+            return
+    await start_spam(services, target_of(ctx), text, args.count, interval)
+
+
+async def start_spam(services, target, text: str, count: int, interval: float) -> None:  # type: ignore[no-untyped-def]
     try:
-        handle = await services.spam.start(target_of(ctx), args.text, args.count, interval)
+        await services.spam.start(target, text, count, interval)
     except TaskConflict:
         raise CommandError("spam.already") from None
     except TooManyTasks:
         raise CommandError("spam.too_many_tasks", max=services.config.max_active_tasks_per_user) from None
-    await ctx.reply(services.spam.started_text(ctx.lang, handle), reply_markup=services.spam.started_markup(ctx.lang, handle))
 
 
 def parse_unspam(parsed: ParsedCommand) -> bool:
@@ -78,8 +101,6 @@ async def unspam(ctx: CommandContext, everywhere: bool) -> None:
     handles = await ctx.services.spam.stop(ctx.user.id, None if everywhere else ctx.chat_id)
     if not handles:
         raise CommandError("spam.none")
-    for handle in handles:
-        await ctx.reply(ctx.t("spam.stopped", sent=handle.config.get("sent", 0), count=handle.config.get("count", 0)))
 
 
 async def echo(ctx: CommandContext, _: None) -> None:
