@@ -50,17 +50,3 @@ class PrintCb(CallbackData, prefix="pr"):
     chat_id: int
     page: int = 0
     minutes: int = 0
-
-
-class FcCb(CallbackData, prefix="fc"):
-    action: str
-    value: str = ""
-
-
-class SpamOkCb(CallbackData, prefix="so"):
-    token: str
-    choice: str  # once / 1d / 7d / no
-
-
-class SpamRevokeCb(CallbackData, prefix="sr"):
-    user_id: int  # GHOSTBOX id of the sender who holds the permission

@@ -36,7 +36,6 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
         "pro.body",
         status=status,
         price=config.pro_price_stars,
-        free_spam=config.free_spam_max,
         spam=config.spam_max_count,
         free_ai=config.free_ai_daily_requests,
         ai=config.ai_daily_requests_per_user,

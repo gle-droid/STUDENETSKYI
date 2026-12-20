@@ -18,15 +18,6 @@ async def test_trial_is_given_once_and_payment_extends(app: App) -> None:
     assert after > before and await pro.is_pro(user.id)
 
 
-async def test_spam_over_free_limit_needs_pro(app: App) -> None:
-    await connect(app)
-    user = await app.services.users.get_by_telegram_id(OWNER_ID)
-    await app.services.settings.set(user.id, "pro.until", 0)
-    await app.owner_in_business_chat().send('.spam "x" 150')
-    texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
-    assert any("Pro" in text for text in texts[-2:])
-
-
 async def test_bot_is_paid_after_the_trial(app: App) -> None:
     await connect(app)
     user = await app.services.users.get_by_telegram_id(OWNER_ID)

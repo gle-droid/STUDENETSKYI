@@ -23,7 +23,7 @@ from app.commands.parser import parse_command
 from app.commands.registry import ChatKind
 from app.container import Services
 from app.database.models import User
-from app.handlers.spam_consent import is_stop_word, revoke
+from app.handlers.stop_word import is_stop_word, stop_spam
 from app.i18n import t
 from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
@@ -205,8 +205,8 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
     if not outgoing and is_stop_word(message.text):
-        # The other person says "стоп": drop the spam permission and stop sending right away.
-        await revoke(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
+        # The other person says "стоп": stop sending to them right away.
+        await stop_spam(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
         if await services.roast_mode.disable(user.id, message.chat.id):
             await notify_user(bot, user.telegram_id, t(lang, "roast.stopped_by_partner", chat=h(chat.title)))
         if await services.meme_mode.disable(user.id, message.chat.id):

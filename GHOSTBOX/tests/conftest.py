@@ -137,7 +137,6 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         private,
         pro,
         settings,
-        spam_consent,
         start,
     )
 
@@ -146,7 +145,6 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         start,
         pro,
         business,
-        spam_consent,
         ai_menu,
         antichat,
         settings,

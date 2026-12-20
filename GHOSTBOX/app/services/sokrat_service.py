@@ -114,6 +114,7 @@ class SokratService:
     mode = SOKRAT
     name = "sokrat"  # prefix for audit actions and texts
     chat_action = "typing"
+
     def __init__(
         self,
         bot: Bot,

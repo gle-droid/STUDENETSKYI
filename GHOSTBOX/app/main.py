@@ -75,7 +75,6 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         print_menu,
         private,
         pro,
-        spam_consent,
         start,
     )
     from app.handlers import settings as settings_handlers
@@ -97,7 +96,6 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         start.router,
         pro.router,
         business.router,
-        spam_consent.router,
         ai_menu.router,
         antichat.router,
         settings_handlers.router,

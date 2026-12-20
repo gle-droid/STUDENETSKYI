@@ -115,12 +115,10 @@ class Settings(BaseSettings):
     max_archive_size_mb: int = Field(default=45, ge=1, le=2000)
     max_media_file_mb: int = Field(default=20, ge=1, le=2000)
     message_retention_days: int = Field(default=30, ge=1, le=365)
-    spam_max_count: int = Field(default=300, ge=1, le=300)
+    spam_max_count: int = Field(default=100, ge=1, le=100)  # hard cap, no way above it
     pro_price_stars: int = Field(default=99, ge=1, le=10000)
     pro_trial_days: int = Field(default=5, ge=0, le=60)
-    free_spam_max: int = Field(default=100, ge=1, le=100)  # without Pro
     free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key
-    spam_free_count: int = Field(default=100, ge=1, le=100)  # above this the recipient must agree first
     spam_min_interval: float = Field(default=0.1, ge=0.05, le=60)
     spam_default_interval: float = Field(default=0.3, ge=0.05, le=60)
     spam_max_flood_wait: int = Field(default=60, ge=1, le=3600)

@@ -60,25 +60,12 @@ def make_spam_parser(max_count: int, min_interval: float):  # type: ignore[no-un
 
 async def spam(ctx: CommandContext, args: SpamArgs) -> None:
     services = ctx.services
-    config = services.config
     text = args.text
     if text is None:
         replied = ctx.message.reply_to_message
         text = (replied.text or replied.caption) if replied else None
         text = (text or ctx.t("spam.default_text")).strip()[:MAX_TEXT_LENGTH]
     interval = args.interval if args.interval is not None else float(ctx.prefs.get("spam.interval"))
-    if args.count > config.free_spam_max and not await services.pro.is_pro(ctx.user.id):
-        raise CommandError("pro.spam_needed", max=config.free_spam_max, price=config.pro_price_stars)
-    if args.count > config.spam_free_count:
-        if ctx.kind is ChatKind.GROUP:
-            raise CommandError("spam.group_max", max=config.spam_free_count)
-        if ctx.kind is ChatKind.BUSINESS:
-            # Many messages to another person only with their permission for this chat.
-            from app.handlers.spam_consent import ask_consent, use_consent
-
-            if not await use_consent(services, ctx.user.id, ctx.chat_id):
-                await ask_consent(ctx, text, args.count, interval)
-                return
     await start_spam(services, target_of(ctx), text, args.count, interval)
 
 

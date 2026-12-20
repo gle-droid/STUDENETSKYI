@@ -175,37 +175,26 @@ async def test_spam_count_only_sends_quietly_in_batches(app: App, monkeypatch) -
     assert dm_after == dm_before, "no 'started' / 'finished' status messages"
 
 
-async def test_large_spam_needs_the_recipients_consent(app: App, monkeypatch) -> None:
+async def test_spam_is_capped_at_100(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send('.spam "x" 101 0.1')
+    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "over 100 is never sent"
+    assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None]
+
+
+async def test_partner_stop_word_stops_spam(app: App, monkeypatch) -> None:
+    import asyncio
+
     import app.services.spam_service as spam_service
 
     monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
     await connect(app)
-
-    def requests() -> list:
-        return [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None]
-
-    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
-    assert len(requests()) == 1
-    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "nothing is sent before consent"
-    week = requests()[-1].reply_markup.inline_keyboard[0][0]
-    await app.owner_in_business_chat().click(week)
-    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "the sender cannot approve for the recipient"
-    await app.partner_in_business_chat().click(week)
-    assert await _wait_sent(app, PARTNER_ID, 120, limit=10) == 120
-
-    # The permission lasts: no new request for the next run in this chat.
-    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
-    assert len(requests()) == 1
-    assert await _wait_sent(app, PARTNER_ID, 124, limit=2) >= 124
-
-    # "стоп" from the recipient revokes it and stops sending at once.
+    await app.owner_in_business_chat().send('.spam "x" 100 0.1')
+    assert await _wait_sent(app, PARTNER_ID, 5, limit=2) >= 5
     await app.partner_in_business_chat().send("стоп")
-    import asyncio
-
     await asyncio.sleep(0.3)
     stopped_at = await _wait_sent(app, PARTNER_ID, 10_000, limit=0.1)
-    assert stopped_at < 240
-    assert await _wait_sent(app, PARTNER_ID, 10_000, limit=1.5) == stopped_at  # also outlasts the command cooldown
-    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
-    dm = [c.text for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID][-2:]
-    assert len(requests()) == 2, f"after revoking, a new request is needed: {dm}"
+    assert stopped_at < 100
+    assert await _wait_sent(app, PARTNER_ID, 10_000, limit=1.0) == stopped_at
+    dm = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
+    assert any("стоп" in text for text in dm[-2:])
