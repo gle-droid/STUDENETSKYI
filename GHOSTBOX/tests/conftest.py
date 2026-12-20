@@ -132,6 +132,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         menu,
         print_menu,
         private,
+        pro,
         settings,
         spam_consent,
         start,
@@ -140,6 +141,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
     routers = [
         errors,
         start,
+        pro,
         business,
         spam_consent,
         fakechat,

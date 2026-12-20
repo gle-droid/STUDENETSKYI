@@ -31,7 +31,7 @@ from app.utils.logging import setup_logging
 
 logger = logging.getLogger("ghostbox")
 
-BOT_COMMANDS = ("start", "menu", "help", "settings", "stop", "cancel")
+BOT_COMMANDS = ("start", "menu", "pro", "help", "settings", "stop", "cancel")
 
 
 # ---------------------------------------------------------------------- migrations
@@ -75,6 +75,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         menu,
         print_menu,
         private,
+        pro,
         spam_consent,
         start,
     )
@@ -95,6 +96,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
     dp.include_routers(
         errors.router,
         start.router,
+        pro.router,
         business.router,
         spam_consent.router,
         fakechat.router,

@@ -23,6 +23,7 @@ from app.services.fakechat_service import FakechatRenderer
 from app.services.message_store import MessageStore
 from app.services.moderation_service import ModerationService
 from app.services.privacy_service import PrivacyService, RetentionService
+from app.services.pro_service import ProService
 from app.services.roast_service import RoastService
 from app.services.settings_service import SettingsService
 from app.services.sokrat_service import SokratService
@@ -45,6 +46,7 @@ class Services:
     audit: AuditLog
     users: UserService
     settings: SettingsService
+    pro: ProService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -81,6 +83,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     modes = ChatModes(db)
     cache = ContextCache()
     ai = AIService(db, config, secrets)
+    pro = ProService(settings, config)
+    ai.pro = pro
     tasks = TaskManager(db, config.max_active_tasks_per_user)
     store = MessageStore(db, bot, config)
     archive = ArchiveService(db, bot, store, config)
@@ -96,6 +100,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         audit=audit,
         users=UserService(db),
         settings=settings,
+        pro=pro,
         business=business,
         modes=modes,
         context_cache=cache,

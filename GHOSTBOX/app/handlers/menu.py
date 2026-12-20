@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from datetime import UTC, datetime
+
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup
 
@@ -37,6 +40,7 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
     markup = InlineKeyboardMarkup(
         inline_keyboard=[
             [btn(t(lang, "menu.functions"), NavCb(to="functions").pack(), PRIMARY)],
+            [btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), SUCCESS)],
             [business],
             [btn(t(lang, "menu.ai"), NavCb(to="ai").pack()), btn(t(lang, "menu.settings"), NavCb(to="settings").pack())],
             [btn(t(lang, "menu.help"), NavCb(to="help").pack()), btn(t(lang, "menu.profile"), NavCb(to="profile").pack())],
@@ -128,7 +132,15 @@ async def profile_screen(services: Services, user: User, lang: str, prefs: Prefs
             ai_requests=requests,
         )
     )
-    return Screen("profile", text, InlineKeyboardMarkup(inline_keyboard=[[back_button(lang, "main")]]))
+    until = await services.pro.until(user.id)
+    if until > time.time():
+        text += "\n\n" + t(lang, "profile.pro_on", until=datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y"))
+    else:
+        text += "\n\n" + t(lang, "profile.pro_off")
+    markup = InlineKeyboardMarkup(
+        inline_keyboard=[[btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), SUCCESS)], [back_button(lang, "main")]]
+    )
+    return Screen("profile", text, markup)
 
 
 # ---------------------------------------------------------------------- callbacks

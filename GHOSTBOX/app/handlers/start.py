@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -24,12 +26,18 @@ async def cmd_start(
     await state.clear()
     if user_created:
         await services.audit.log(user.id, "user.registered")
+    trial = await services.pro.start_trial(user.id)
+    if trial:
+        await services.audit.log(user.id, "pro.trial")
     if command.args == "fakechat":
         from app.handlers.fakechat import start_wizard
 
         await start_wizard(services, message.chat.id, lang, state)
         return
-    await services.ui.show(message.chat.id, lang, await main_screen(services, user, lang))
+    screen = await main_screen(services, user, lang)
+    if trial:
+        screen = replace(screen, text=screen.text + "\n\n" + t(lang, "pro.trial_started", days=services.config.pro_trial_days))
+    await services.ui.show(message.chat.id, lang, screen)
 
 
 @router.message(Command("menu"))

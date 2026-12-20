@@ -93,6 +93,7 @@ class AIService:
             anthropic_fallbacks=config.ai_anthropic_fallbacks,
             openai_max_tokens_param=config.ai_openai_max_tokens_param,
         )
+        self.pro = None  # ProService, set by the container: free users get fewer shared-key requests
         self._global_limit = asyncio.Semaphore(8)
         self._user_limits: dict[int, asyncio.Semaphore] = {}
 
@@ -151,7 +152,7 @@ class AIService:
         if resolved is None:
             raise AINotConfigured("no provider/model/key")
         if not resolved.own_key:
-            await self._check_quota(user_id)
+            await self._check_quota(user_id, shared=not resolved.own_key)
 
         limit = min(max_chars or resolved.max_chars, self.config.max_message_length)
         system_prompt = system
@@ -193,13 +194,16 @@ class AIService:
             return self.config.ai_base_url
         return None
 
-    async def _check_quota(self, user_id: int) -> None:
+    async def _check_quota(self, user_id: int, shared: bool = True) -> None:
         today = datetime.now(UTC).date()
         async with self.db.session() as s:
             usage = await AIUsageRepo(s).get(user_id, today)
         if usage is None:
             return
-        if self.config.ai_daily_requests_per_user and usage.requests >= self.config.ai_daily_requests_per_user:
+        limit = self.config.ai_daily_requests_per_user
+        if shared and self.pro is not None and not await self.pro.is_pro(user_id):
+            limit = min(limit, self.config.free_ai_daily_requests) if limit else self.config.free_ai_daily_requests
+        if limit and usage.requests >= limit:
             raise AIQuotaExceeded("requests")
         tokens = usage.input_tokens + usage.output_tokens
         if self.config.ai_daily_tokens_per_user and tokens >= self.config.ai_daily_tokens_per_user:

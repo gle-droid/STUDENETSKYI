@@ -109,6 +109,8 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "spam.interval": SettingDef(config.spam_default_interval, _float_range(config.spam_min_interval, 60.0)),
         "print.minutes": SettingDef(config.print_default_minutes, _int_range(1, config.print_max_minutes)),
         "commands.disabled": SettingDef([], _str_list(100, 32)),
+        "pro.until": SettingDef(0, _int_range(0, 2**40)),  # GHOSTBOX Pro expiry, unix time
+        "pro.trial_used": SettingDef(False, _bool),
     }
 
 
@@ -174,7 +176,7 @@ class SettingsService:
         await self.set(user_id, key, new_value)
         return new_value
 
-    async def reset(self, user_id: int, keep: tuple[str, ...] = ("lang", "timezone")) -> None:
+    async def reset(self, user_id: int, keep: tuple[str, ...] = ("lang", "timezone", "pro.until", "pro.trial_used")) -> None:
         prefs = await self.prefs(user_id)
         kept = {k: prefs.get(k) for k in keep if not prefs.is_default(k)}
         async with self.db.session() as s:

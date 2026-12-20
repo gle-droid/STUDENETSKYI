@@ -83,10 +83,12 @@ async def bull(ctx: CommandContext, args: BullArgs) -> None:
         raise CommandError("dispatch.need_reply_right")
     if ctx.kind is ChatKind.BUSINESS:
         # In a private chat .bull is an auto-reply mode: 1–3 phrases after each incoming message.
-        until = int(time.time()) + BULL_AUTO_HOURS * 3600
+        pro = await ctx.services.pro.is_pro(ctx.user.id)
+        until = None if pro else int(time.time()) + BULL_AUTO_HOURS * 3600
         await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BULL, True, {"until": until})
         await ctx.services.audit.log(ctx.user.id, "bull.auto_on", chat_id=ctx.chat_id)
-        await ctx.reply_dm(ctx.t("bull.auto_on", chat=h(ctx.chat_title), hours=BULL_AUTO_HOURS))
+        key = "bull.auto_on_pro" if pro else "bull.auto_on"
+        await ctx.reply_dm(ctx.t(key, chat=h(ctx.chat_title), hours=BULL_AUTO_HOURS))
         return
     key = (ctx.user.id, ctx.chat_id)
     last = _last_bull.get(key)
