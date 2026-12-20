@@ -43,6 +43,7 @@ def run_migrations(config: Settings) -> None:
     cfg = Config(str(BASE_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BASE_DIR / "migrations"))
     cfg.set_main_option("sqlalchemy.url", config.database_url.replace("%", "%%"))
+    cfg.attributes["skip_logging"] = True  # keep the app's own logging handlers
     command.upgrade(cfg, "head")
 
 
