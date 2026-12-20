@@ -59,4 +59,8 @@ class FcCb(CallbackData, prefix="fc"):
 
 class SpamOkCb(CallbackData, prefix="so"):
     token: str
-    yes: bool
+    choice: str  # once / 1d / 7d / no
+
+
+class SpamRevokeCb(CallbackData, prefix="sr"):
+    user_id: int  # GHOSTBOX id of the sender who holds the permission

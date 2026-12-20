@@ -180,11 +180,32 @@ async def test_large_spam_needs_the_recipients_consent(app: App, monkeypatch) ->
 
     monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
     await connect(app)
-    await app.owner_in_business_chat().send('.spam "x" 60 0.1')
-    ask = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None][-1]
+
+    def requests() -> list:
+        return [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None]
+
+    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
+    assert len(requests()) == 1
     assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "nothing is sent before consent"
-    yes = ask.reply_markup.inline_keyboard[0][0]
-    await app.owner_in_business_chat().click(yes)
+    week = requests()[-1].reply_markup.inline_keyboard[0][2]
+    await app.owner_in_business_chat().click(week)
     assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "the sender cannot approve for the recipient"
-    await app.partner_in_business_chat().click(yes)
-    assert await _wait_sent(app, PARTNER_ID, 60) == 60
+    await app.partner_in_business_chat().click(week)
+    assert await _wait_sent(app, PARTNER_ID, 120, limit=10) == 120
+
+    # The permission lasts: no new request for the next run in this chat.
+    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
+    assert len(requests()) == 1
+    assert await _wait_sent(app, PARTNER_ID, 124, limit=2) >= 124
+
+    # "стоп" from the recipient revokes it and stops sending at once.
+    await app.partner_in_business_chat().send("стоп")
+    import asyncio
+
+    await asyncio.sleep(0.3)
+    stopped_at = await _wait_sent(app, PARTNER_ID, 10_000, limit=0.1)
+    assert stopped_at < 240
+    assert await _wait_sent(app, PARTNER_ID, 10_000, limit=1.5) == stopped_at  # also outlasts the command cooldown
+    await app.owner_in_business_chat().send('.spam "x" 120 0.1')
+    dm = [c.text for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID][-2:]
+    assert len(requests()) == 2, f"after revoking, a new request is needed: {dm}"

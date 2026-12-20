@@ -71,11 +71,12 @@ async def spam(ctx: CommandContext, args: SpamArgs) -> None:
         if ctx.kind is ChatKind.GROUP:
             raise CommandError("spam.group_max", max=config.spam_free_count)
         if ctx.kind is ChatKind.BUSINESS:
-            # Many messages to another person only with their explicit consent.
-            from app.handlers.spam_consent import ask_consent
+            # Many messages to another person only with their permission for this chat.
+            from app.handlers.spam_consent import ask_consent, use_consent
 
-            await ask_consent(ctx, text, args.count, interval)
-            return
+            if not await use_consent(services, ctx.user.id, ctx.chat_id):
+                await ask_consent(ctx, text, args.count, interval)
+                return
     await start_spam(services, target_of(ctx), text, args.count, interval)
 
 

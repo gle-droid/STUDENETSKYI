@@ -23,6 +23,7 @@ from app.commands.parser import parse_command
 from app.commands.registry import ChatKind
 from app.container import Services
 from app.database.models import User
+from app.handlers.spam_consent import is_stop_word, revoke
 from app.i18n import t
 from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
@@ -202,6 +203,9 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
             return
     if not chat.is_allowed:
         return  # GHOSTBOX ignores chats the owner did not allow
+    if not outgoing and is_stop_word(message.text):
+        # The other person says "стоп": drop the spam permission and stop sending right away.
+        await revoke(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(
