@@ -41,7 +41,13 @@ FULL_RIGHTS = BusinessBotRights(
 
 
 @pytest.fixture
-def config(tmp_path: Path) -> Settings:
+def config_overrides() -> dict[str, object]:
+    """Override in a test module to change settings (e.g. turn on AI)."""
+    return {}
+
+
+@pytest.fixture
+def config(tmp_path: Path, config_overrides: dict[str, object]) -> Settings:
     return load_settings(
         bot_token="4242424242:TEST-TOKEN-FOR-GHOSTBOX-INTEGRATION-OK",
         database_url=f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}",
@@ -49,7 +55,7 @@ def config(tmp_path: Path) -> Settings:
         log_dir=tmp_path / "logs",
         default_language="ru",
         default_timezone="Europe/Kyiv",
-        ai_provider="none",
+        **{"ai_provider": "none", **config_overrides},
     )
 
 
