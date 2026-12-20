@@ -72,8 +72,8 @@ async def test_sokrat_answers_partner_in_business_chat(app: App, fake_ai: FakeFa
     app.services.sokrat.debounce = 0.01
     app.services.sokrat.cooldown = 0
     await connect(app)
-    await app.owner_in_business_chat().send(".sokrat 1")
-    await app.partner_in_business_chat().send("в чём смысл жизни?")
+    await app.owner_in_business_chat().send(".sokrat")
+    await app.partner_in_business_chat().send("мне обидно, что ты не пришёл")
     for _ in range(100):
         replies = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
         if replies:
@@ -81,6 +81,15 @@ async def test_sokrat_answers_partner_in_business_chat(app: App, fake_ai: FakeFa
         await asyncio.sleep(0.02)
     assert replies and replies[0].text == "Ответ от ИИ. Всё работает."
     assert replies[0].business_connection_id is not None
+    assert "признай его чувство" in fake_ai.provider.requests[-1].system  # the tone is picked by the model
+
+
+async def test_roast_works_without_message_history(app: App, fake_ai: FakeFactory) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".roast")
+    replies = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert replies and replies[-1].text == "Ответ от ИИ. Всё работает."
+    assert "мало" in fake_ai.provider.requests[-1].messages[-1]["content"]
 
 
 async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, fake_ai: FakeFactory) -> None:

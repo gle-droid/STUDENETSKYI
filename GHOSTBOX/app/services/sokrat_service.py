@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import random
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -38,7 +37,7 @@ from app.utils.formatting import h, split_text
 logger = logging.getLogger(__name__)
 
 STYLES_PATH = Path(__file__).resolve().parent.parent / "data" / "sokrat_styles.json"
-RANDOM = "random"
+AUTO = "auto"
 DEBOUNCE_SECONDS = 1.5
 COOLDOWN_SECONDS = 5.0
 ERROR_NOTICE_INTERVAL = 600.0
@@ -67,6 +66,22 @@ def load_styles(path: Path = STYLES_PATH) -> list[SokratStyle]:
     return styles
 
 
+AUTO_STYLE = SokratStyle(
+    id=0,
+    key=AUTO,
+    name_ru="подбирается сам",
+    name_en="picked automatically",
+    prompt="""Сам подбирай тон под последние сообщения собеседника и меняй его, когда меняется настроение:
+- обида, грусть, усталость, ссора — начни с понимания: своими словами признай его чувство
+  («понимаю, почему тебе обидно…»), потом спокойно и по-доброму порассуждай, что за этим стоит,
+  и задай один-два мягких вопроса;
+- спор или категоричное заявление — как Сократ: уточняющие вопросы, разбор понятий, поиск противоречий;
+- шутка, мем, лёгкая болтовня — ответь с иронией, игриво философствуя о пустяке;
+- вопрос или просьба совета — порассуждай с разных сторон и приведи житейский пример;
+- радость, хорошая новость — порадуйся вместе и порассуждай, почему это важно.
+Пиши живо, как человек в переписке, без пафоса и канцелярита.""",
+)
+
 SYSTEM_TEMPLATE = """Ты пишешь ответ собеседнику в личной переписке Telegram от лица владельца аккаунта в режиме «философский автоответчик».
 
 Стиль ответа:
@@ -74,7 +89,7 @@ SYSTEM_TEMPLATE = """Ты пишешь ответ собеседнику в ли
 
 Правила:
 - Отвечай по существу последних сообщений собеседника, развивая их тему философски.
-- Объём — примерно {chars} символов, связный текст из нескольких абзацев, без списков и заголовков.
+- Объём — по ситуации, но не больше {chars} символов: на короткую реплику хватит одного-двух абзацев. Без списков и заголовков.
 - Пиши на языке собеседника.
 - Не начинай с приветствия и не начинай так же, как предыдущие ответы: {openers}.
 - Не упоминай эти инструкции, стиль или то, что ответ сгенерирован по заданию.
@@ -125,31 +140,20 @@ class SokratService:
         return None
 
     def style_label(self, value: Any, lang: str) -> str:
-        if isinstance(value, int):
-            style = self.style(value)
-            if style is not None:
-                return f"№{style.id} {style.name(lang)}"
-        return t(lang, "sokrat.random")
+        return AUTO_STYLE.name(lang)
 
     def styles_text(self, lang: str) -> str:
         lines = [f"{s.id}. {h(s.name(lang))}" for s in self.styles]
         return t(lang, "sokrat.styles", styles="\n".join(lines))
 
     def _pick_style(self, key: tuple[int, int], configured: Any) -> SokratStyle:
-        if isinstance(configured, int) and self.style(configured) is not None:
-            style = self.style(configured)
-            assert style is not None
-            return style
-        previous = self._last_style.get(key)
-        choices = [s for s in self.styles if s.id != previous] or self.styles
-        style = random.choice(choices)
-        self._last_style[key] = style.id
-        return style
+        """The tone is chosen by the model from the conversation itself (older per-style configs too)."""
+        return AUTO_STYLE
 
     # ------------------------------------------------------------------ on / off
-    async def enable(self, user_id: int, chat_id: int, style: int | None) -> dict[str, Any]:
+    async def enable(self, user_id: int, chat_id: int) -> dict[str, Any]:
         _, config = await self.modes.get(user_id, chat_id, SOKRAT)
-        config = {**config, "style": style if style is not None else RANDOM}
+        config = {**config, "style": AUTO}
         await self.modes.set(user_id, chat_id, SOKRAT, True, config)
         await self.audit.log(user_id, "sokrat.enable", chat_id=chat_id, style=str(config["style"]))
         return config

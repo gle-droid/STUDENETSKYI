@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from dataclasses import dataclass
 
 from app.commands.context import CommandContext
-from app.commands.errors import CommandError, UsageError
+from app.commands.errors import CommandError
 from app.commands.implementations.automation import ALL, PERSONAL
 from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
@@ -52,38 +51,16 @@ async def roast(ctx: CommandContext, text: str | None) -> None:
     await services.audit.log(ctx.user.id, "roast", kind=ctx.kind.value, chat_id=ctx.chat_id, snippets=len(material.snippets))
 
 
-@dataclass(frozen=True)
-class SokratArgs:
-    list_only: bool
-    style: int | None
+def parse_sokrat(parsed: ParsedCommand) -> None:
+    """`.sokrat` takes nothing: the tone is picked automatically (old `.sokrat 3` still just turns it on)."""
+    return None
 
 
-def make_sokrat_parser(style_count: int):  # type: ignore[no-untyped-def]
-    def parse(parsed: ParsedCommand) -> SokratArgs:
-        values = [t.value.lower() for t in parsed.tokens]
-        if not values:
-            return SokratArgs(False, None)
-        if len(values) > 1:
-            raise UsageError("usage.too_many_args")
-        if values[0] in {"list", "список", "styles", "стили"}:
-            return SokratArgs(True, None)
-        if values[0] in {"random", "случайный"}:
-            return SokratArgs(False, None)
-        if values[0].isdigit() and 1 <= int(values[0]) <= style_count:
-            return SokratArgs(False, int(values[0]))
-        raise UsageError("usage.style")
-
-    return parse
-
-
-async def sokrat(ctx: CommandContext, args: SokratArgs) -> None:
+async def sokrat(ctx: CommandContext, _: None) -> None:
     service = ctx.services.sokrat
-    if args.list_only:
-        await ctx.reply(service.styles_text(ctx.lang))
-        return
     if not await ctx.services.ai.is_available(ctx.user.id):
         raise CommandError("dispatch.need_ai")
-    config = await service.enable(ctx.user.id, ctx.chat_id, args.style)
+    config = await service.enable(ctx.user.id, ctx.chat_id)
     await ctx.reply(ctx.t("sokrat.enabled", chat=h(ctx.chat_title), style=h(service.style_label(config.get("style"), ctx.lang))))
 
 
@@ -108,5 +85,5 @@ def register(registry: CommandRegistry, style_count: int) -> None:
             cooldown=30,
         )
     )
-    registry.add(CommandSpec("sokrat", "sokrat", sokrat, PERSONAL, parse=make_sokrat_parser(style_count), sends_to_chat=True))
+    registry.add(CommandSpec("sokrat", "sokrat", sokrat, PERSONAL, parse=parse_sokrat, sends_to_chat=True))
     registry.add(CommandSpec("unsokrat", "sokrat", unsokrat, PERSONAL, parse=no_args, toggleable=False))

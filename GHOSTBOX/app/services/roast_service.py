@@ -29,7 +29,9 @@ MAX_REPLY_CHARS = 900
 SYSTEM_PROMPT = """Ты пишешь короткую остроумную прожарку (roast) человека для дружеской переписки в Telegram.
 
 Правила:
-- Опирайся только на присланные сообщения: подмечай манеру письма, темы, противоречия и привычки.
+- Опирайся на присланные сообщения: подмечай манеру письма, темы, противоречия и привычки.
+- Если сообщений мало или нет совсем, всё равно прожарь: обыграй имя, немногословность, саму ситуацию
+  и любую мелочь из того, что есть. Не выдумывай конкретных фактов о человеке.
 - 3–6 предложений, не больше {chars} символов, без вступлений, пояснений и кавычек вокруг ответа.
 - Пиши на языке сообщений.
 - {profanity}
@@ -50,9 +52,14 @@ class RoastMaterial:
 
     @property
     def enough(self) -> bool:
+        """Anything to go on: a text, a message or at least the person's name."""
         if self.explicit:
             return sum(len(s) for s in self.snippets) >= MIN_EXPLICIT_CHARS
-        return len(self.snippets) >= MIN_SNIPPETS or sum(len(s) for s in self.snippets) >= MIN_CHARS
+        return bool(self.snippets or self.target_name)
+
+    @property
+    def scarce(self) -> bool:
+        return not self.explicit and len(self.snippets) < MIN_SNIPPETS and sum(len(s) for s in self.snippets) < MIN_CHARS
 
 
 class RoastService:
@@ -112,7 +119,8 @@ class RoastService:
         if len(body) > MAX_INPUT_CHARS:
             body = body[-MAX_INPUT_CHARS:]
         who = f"Имя: {material.target_name}\n" if material.target_name else ""
-        prompt = f"{who}<messages>\n{body}\n</messages>\n\nНапиши прожарку автора этих сообщений."
+        note = "\nСообщений мало — прожарь по тому, что есть." if material.scarce else ""
+        prompt = f"{who}<messages>\n{body or '(сообщений нет)'}\n</messages>{note}\n\nНапиши прожарку этого человека."
         return await self.ai.generate(
             user_id,
             system=system,
