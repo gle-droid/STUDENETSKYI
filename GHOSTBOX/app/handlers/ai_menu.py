@@ -73,7 +73,7 @@ async def ai_screen(services: Services, user: User, lang: str, notice: str | Non
 
     buttons = []
     providers = services.ai.allowed_providers()
-    if providers:
+    if len(providers) > 1:  # one allowed provider: nothing to choose
         buttons.append([btn(t(lang, "ai.btn_provider", value=provider_label(lang, view.provider)), AiCb(action="provider").pack())])
     buttons.append([btn(t(lang, "ai.btn_model"), AiCb(action="model").pack())])
     buttons.append(
