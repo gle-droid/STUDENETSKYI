@@ -188,7 +188,8 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         return
     user, prefs, lang = context
     outgoing = _is_outgoing(message, info)
-    if not outgoing and await _muted(services, user.id, message.chat.id):
+    paid = await services.pro.has_access(user.id, user.telegram_id)
+    if paid and not outgoing and await _muted(services, user.id, message.chat.id):
         # Muted chat: delete first, skip every database write so the message disappears fast.
         if info.can("can_delete_all_messages"):
             try:
@@ -201,8 +202,8 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if outgoing and message.sender_business_bot is None and message.text:
         if await _handle_command(services, bot, message, info, user, prefs, lang, chat.is_allowed):
             return
-    if not chat.is_allowed:
-        return  # GHOSTBOX ignores chats the owner did not allow
+    if not chat.is_allowed or not paid:
+        return  # chats the owner did not allow, or the trial is over without Pro
     if not outgoing and is_stop_word(message.text):
         # The other person says "стоп": drop the spam permission and stop sending right away.
         await revoke(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
@@ -253,6 +254,8 @@ async def on_business_edit(message: Message, bot: Bot, services: Services) -> No
     if context is None:
         return
     user, prefs, lang = context
+    if not await services.pro.has_access(user.id, user.telegram_id):
+        return
     if not await services.business.is_chat_allowed(user.id, message.chat.id):
         return
     outgoing = _is_outgoing(message, info)
@@ -280,6 +283,8 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     if context is None:
         return
     user, prefs, lang = context
+    if not await services.pro.has_access(user.id, user.telegram_id):
+        return
     if not (prefs.get("storage.enabled") or prefs.get("antidelete.enabled")):
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
