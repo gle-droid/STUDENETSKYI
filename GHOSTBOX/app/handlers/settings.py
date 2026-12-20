@@ -214,7 +214,7 @@ async def on_setting(
         await answer(callback, t(lang, "settings.saved"))
         return
     if key == "spam_int":
-        options = sorted({max(services.config.spam_min_interval, v) for v in (1.0, 1.2, 2.0, 3.0, 5.0)})
+        options = sorted({max(services.config.spam_min_interval, v) for v in (0.1, 0.3, 0.5, 1.0, 2.0, 5.0)})
         current = float(prefs.get("spam.interval"))
         nxt = next((v for v in options if v > current), options[0])
         await settings.set(user.id, "spam.interval", nxt)
