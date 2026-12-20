@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup
 
 from app.commands.context import CommandContext
@@ -23,11 +22,9 @@ def settings_markup(ctx: CommandContext) -> InlineKeyboardMarkup:
 
 
 async def _reply_with_settings_button(ctx: CommandContext, text: str) -> None:
-    try:
-        await ctx.reply(text, reply_markup=settings_markup(ctx))
-    except TelegramBadRequest:
-        # Some clients/servers reject tg:// links in buttons — the text alone still helps.
-        await ctx.reply(text)
+    # Telegram rejects tg:// links in inline buttons (BUTTON_URL_INVALID), and in business chats
+    # the error was swallowed by notify_user, so nothing arrived. Send the instructions as text.
+    await ctx.reply(text)
 
 
 async def ghost(ctx: CommandContext, _: None) -> None:
