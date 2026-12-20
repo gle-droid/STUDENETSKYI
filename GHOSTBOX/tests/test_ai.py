@@ -85,7 +85,7 @@ async def test_sokrat_answers_partner_in_business_chat(app: App, fake_ai: FakeFa
     assert "признай его чувство" in fake_ai.provider.requests[-1].system  # the tone is picked by the model
 
 
-async def test_auto_roast_answers_every_partner_message_until_stop(app: App, fake_ai: FakeFactory) -> None:
+async def test_auto_roast_answers_every_partner_message_until_unroast(app: App, fake_ai: FakeFactory) -> None:
     app.services.roast_mode.debounce = 0.01
     app.services.roast_mode.cooldown = 0
     await connect(app)
@@ -107,10 +107,12 @@ async def test_auto_roast_answers_every_partner_message_until_stop(app: App, fak
     assert len(await partner_replies(2)) == 2
 
     await app.partner_in_business_chat().send("стоп")
-    assert not await app.services.roast_mode.is_enabled(1, PARTNER_ID)
+    assert await app.services.roast_mode.is_enabled(1, PARTNER_ID), "only the owner turns auto-roast off"
+    assert len(await partner_replies(3)) == 3
+    await app.owner_in_business_chat().send(".unroast")
     await app.partner_in_business_chat().send("ещё сообщение")
     await asyncio.sleep(0.1)
-    assert len(await partner_replies(3)) == 2
+    assert len(await partner_replies(4)) == 3
 
 
 async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, fake_ai: FakeFactory) -> None:
@@ -146,7 +148,7 @@ async def test_disallowed_personal_provider_falls_back_to_default(app: App, fake
     assert resolved is not None and resolved.provider == "anthropic" and resolved.model == "claude-opus-5-5"
 
 
-async def test_auto_meme_sends_an_internet_picture_and_stops_on_stop_word(app: App) -> None:
+async def test_auto_meme_sends_an_internet_picture_until_unmeme(app: App) -> None:
     from aiogram.methods import SendPhoto
 
     from app.services.meme_source import MemeSource
@@ -178,4 +180,6 @@ async def test_auto_meme_sends_an_internet_picture_and_stops_on_stop_word(app: A
     assert photos[0].business_connection_id is not None
 
     await app.partner_in_business_chat().send("стоп")
+    assert await app.services.meme_mode.is_enabled(1, PARTNER_ID), "only the owner turns auto-memes off"
+    await app.owner_in_business_chat().send(".unmeme")
     assert not await app.services.meme_mode.is_enabled(1, PARTNER_ID)

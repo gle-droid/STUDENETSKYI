@@ -207,10 +207,6 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if not outgoing and is_stop_word(message.text):
         # The other person says "стоп": stop sending to them right away.
         await stop_spam(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
-        if await services.roast_mode.disable(user.id, message.chat.id):
-            await notify_user(bot, user.telegram_id, t(lang, "roast.stopped_by_partner", chat=h(chat.title)))
-        if await services.meme_mode.disable(user.id, message.chat.id):
-            await notify_user(bot, user.telegram_id, t(lang, "meme.stopped_by_partner", chat=h(chat.title)))
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(
@@ -237,7 +233,7 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     sokrat_on = await services.modes.is_enabled(user.id, message.chat.id, SOKRAT)
     roast_on = await services.modes.is_enabled(user.id, message.chat.id, ROAST)
     meme_on = await services.modes.is_enabled(user.id, message.chat.id, MEME)
-    if cached.text and (sokrat_on or roast_on or meme_on) and not is_stop_word(message.text):
+    if cached.text and (sokrat_on or roast_on or meme_on):
         target = TaskTarget(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,

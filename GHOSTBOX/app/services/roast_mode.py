@@ -1,7 +1,7 @@
 """Auto-roast: in a business chat every new message from the partner gets a short AI roast.
 
 Same machinery as `.sokrat` (batching, cooldown, daily limit, errors to the owner's DM),
-only the reply is a roast. The partner can end it by writing "стоп" (see the business handler).
+only the reply is a roast.
 """
 
 from __future__ import annotations

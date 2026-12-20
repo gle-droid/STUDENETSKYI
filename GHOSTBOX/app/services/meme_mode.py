@@ -1,7 +1,7 @@
 """Auto-memes: in a business chat every new partner message gets a random absurd picture.
 
 Same machinery as `.sokrat` and auto-roast (batching, cooldown, daily limit, errors to the
-owner's DM, "стоп" from the partner turns it off). Pictures come from the internet through
+owner's DM). Pictures come from the internet through
 `MemeSource`; no AI request is made.
 """
 
