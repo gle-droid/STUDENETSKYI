@@ -149,3 +149,4 @@ async def test_bull_in_business_chat_auto_replies_one_to_three(app: App, monkeyp
     await app.partner_in_business_chat().send("ещё")
     await asyncio.gather(*business._bull_tasks)
     assert len([c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]) == len(sent)
+

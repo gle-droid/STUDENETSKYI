@@ -94,8 +94,9 @@ async def on_connection(connection: BusinessConnection, services: Services) -> N
 
 # ---------------------------------------------------------------------- messages
 def _is_outgoing(message: Message, info: ConnectionInfo) -> bool:
-    if message.sender_business_bot is not None:
-        return True
+    # Only the account owner's own messages are outgoing. A message sent by a bot on behalf of
+    # the OTHER person (their own Business connection) has sender_business_bot set too, so that
+    # field alone must never make a message "ours": the other side could then run commands here.
     return message.from_user is not None and message.from_user.id == info.owner_telegram_id
 
 
