@@ -55,7 +55,11 @@ def config(tmp_path: Path, config_overrides: dict[str, object]) -> Settings:
         log_dir=tmp_path / "logs",
         default_language="ru",
         default_timezone="Europe/Kyiv",
-        **{"ai_provider": "none", **config_overrides},
+        **{
+            "ai_provider": "none",
+            "ai_allowed_providers": ["anthropic", "openai", "gemini", "openai_compatible"],
+            **config_overrides,
+        },
     )
 
 
