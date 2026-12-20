@@ -1,4 +1,4 @@
-"""Chat archive (.antichat): choose a chat, period and media, then receive a ZIP."""
+"""Chat archive (.antichat): choose a chat, period and media, then receive one HTML file."""
 
 from __future__ import annotations
 

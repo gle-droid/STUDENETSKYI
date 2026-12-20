@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import zipfile
-
 from app.i18n.en import STRINGS as EN
 from app.i18n.ru import STRINGS as RU
 from app.services.archive_service import ArchiveRequest
@@ -23,8 +21,8 @@ async def test_archive_escapes_html_and_is_per_user(app: App) -> None:
     assert owner is not None
     result = await app.services.archive.build(ArchiveRequest(owner.id, OWNER_ID, PARTNER_ID, None, None, True, "ru", "Europe/Kyiv"))
     try:
-        with zipfile.ZipFile(result.path) as archive:
-            html = archive.read("index.html").decode()
+        assert result.path.suffix == ".html"
+        html = result.path.read_text(encoding="utf-8")
         assert "<script>alert(" not in html
         assert "&lt;script&gt;" in html
     finally:
