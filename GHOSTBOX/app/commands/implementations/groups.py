@@ -100,7 +100,7 @@ async def unmute(ctx: CommandContext, raw: str | None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("mute", Category.GROUPS, "🔇", ("mute", "unmute"), order=10))
+    registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute"), order=5))
     restrict = frozenset({Requirement.GROUP_RESTRICT})
     registry.add(CommandSpec("mute", "mute", mute, MUTE_CONTEXTS, parse=parse_mute, group_requirements=restrict))
     registry.add(CommandSpec("unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict))

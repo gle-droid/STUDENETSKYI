@@ -29,7 +29,6 @@ class Category(StrEnum):
     AI = "ai"
     HUMOR = "humor"
     MESSAGES = "messages"
-    GROUPS = "groups"
     TOOLS = "tools"
 
 
@@ -38,7 +37,6 @@ CATEGORY_ORDER = [
     Category.AI,
     Category.HUMOR,
     Category.MESSAGES,
-    Category.GROUPS,
     Category.TOOLS,
 ]
 
