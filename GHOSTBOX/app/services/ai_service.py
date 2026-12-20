@@ -105,18 +105,21 @@ class AIService:
         async with self.db.session() as s:
             row = await AISettingsRepo(s).get(user_id)
         default_provider = None if self.config.ai_provider is AIProviderName.NONE else self.config.ai_provider.value
-        provider = (row.provider if row and row.provider else None) or default_provider
-        if not provider or provider not in self.config.ai_allowed_providers:
+        allowed = self.config.ai_allowed_providers
+        # A provider choice that is no longer allowed (its model and key go with it) falls back to the bot's default.
+        choice = row if row and (not row.provider or row.provider in allowed) else None
+        provider = (choice.provider if choice and choice.provider else None) or default_provider
+        if not provider or provider not in allowed:
             return None
-        model = row.model if row and row.model else None
+        model = choice.model if choice and choice.model else None
         if model is None and provider == default_provider:
             model = self.config.ai_model
         if not model:
             return None
         own_key: str | None = None
-        if row and row.api_key_encrypted:
+        if choice and choice.api_key_encrypted:
             try:
-                own_key = self.secrets.decrypt(row.api_key_encrypted)
+                own_key = self.secrets.decrypt(choice.api_key_encrypted)
             except SecretBoxError:
                 logger.warning("cannot decrypt personal AI key of user %s", user_id)
         key = own_key

@@ -114,3 +114,12 @@ async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, 
     assert "свой" in (app.env.chat(OWNER_ID).messages[-1].caption or "")
     await app.owner.send('.roast "проверка ключа"')
     assert fake_ai.keys[-1] == PERSONAL_KEY
+
+
+async def test_disallowed_personal_provider_falls_back_to_default(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    await app.services.ai.set_provider(user.id, "openai_compatible")
+    app.config.ai_allowed_providers = ["anthropic"]
+    resolved = await app.services.ai.resolve(user.id)
+    assert resolved is not None and resolved.provider == "anthropic" and resolved.model == "claude-opus-5-5"
