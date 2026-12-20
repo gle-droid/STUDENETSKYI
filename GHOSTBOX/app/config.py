@@ -115,7 +115,7 @@ class Settings(BaseSettings):
     max_archive_size_mb: int = Field(default=45, ge=1, le=2000)
     max_media_file_mb: int = Field(default=20, ge=1, le=2000)
     message_retention_days: int = Field(default=30, ge=1, le=365)
-    spam_max_count: int = Field(default=1000, ge=1, le=1000)
+    spam_max_count: int = Field(default=500, ge=1, le=500)
     spam_free_count: int = Field(default=50, ge=1, le=1000)  # above this the recipient must agree first
     spam_min_interval: float = Field(default=0.1, ge=0.05, le=60)
     spam_default_interval: float = Field(default=0.3, ge=0.05, le=60)
