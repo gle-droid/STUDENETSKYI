@@ -29,11 +29,6 @@ async def cmd_start(
     trial = await services.pro.start_trial(user.id)
     if trial:
         await services.audit.log(user.id, "pro.trial")
-    if command.args == "fakechat":
-        from app.handlers.fakechat import start_wizard
-
-        await start_wizard(services, message.chat.id, lang, state)
-        return
     screen = await main_screen(services, user, lang)
     if trial:
         screen = replace(screen, text=screen.text + "\n\n" + t(lang, "pro.trial_started", days=services.config.pro_trial_days))

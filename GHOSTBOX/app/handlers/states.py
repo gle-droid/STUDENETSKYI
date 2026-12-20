@@ -14,12 +14,3 @@ class AiInput(StatesGroup):
 
 class ArchiveInput(StatesGroup):
     custom_period = State()
-
-
-class FakechatWizard(StatesGroup):
-    name1 = State()
-    name2 = State()
-    avatar1 = State()
-    avatar2 = State()
-    theme = State()
-    messages = State()

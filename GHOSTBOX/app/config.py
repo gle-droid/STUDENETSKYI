@@ -136,9 +136,6 @@ class Settings(BaseSettings):
     media_download_workers: int = Field(default=3, ge=1, le=16)
 
     # --- Rendering ------------------------------------------------------
-    font_path: Path | None = None
-    font_bold_path: Path | None = None
-    emoji_font_path: Path | None = None
 
     @field_validator("admin_ids", "allowed_user_ids", mode="before")
     @classmethod
@@ -202,11 +199,6 @@ class Settings(BaseSettings):
     @field_validator("ai_model", "ai_base_url", "redis_url", "webhook_url", "telegram_api_server", mode="before")
     @classmethod
     def _empty_str(cls, value: object) -> object:
-        return None if value in ("", None) else value
-
-    @field_validator("font_path", "font_bold_path", "emoji_font_path", mode="before")
-    @classmethod
-    def _empty_path(cls, value: object) -> object:
         return None if value in ("", None) else value
 
     @model_validator(mode="after")

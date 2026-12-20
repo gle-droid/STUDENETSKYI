@@ -19,7 +19,6 @@ from app.services.business_service import BusinessService
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
-from app.services.fakechat_service import FakechatRenderer
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
@@ -67,7 +66,6 @@ class Services:
     antidelete: AntideleteService
     archive: ArchiveService
     moderation: ModerationService
-    fakechat: FakechatRenderer
     privacy: PrivacyService
     retention: RetentionService
     dispatcher: CommandDispatcher
@@ -125,7 +123,6 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         antidelete=AntideleteService(bot, store),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
-        fakechat=FakechatRenderer(config.font_path, config.font_bold_path, config.emoji_font_path),
         privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
         retention=RetentionService(db, config, store, settings, archive),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)

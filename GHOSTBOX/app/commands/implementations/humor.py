@@ -1,4 +1,4 @@
-"""Humor: .bull, .fakechat."""
+"""Humor: .bull."""
 
 from __future__ import annotations
 
@@ -7,15 +7,12 @@ import random
 import time
 from dataclasses import dataclass
 
-from aiogram.types import InlineKeyboardMarkup
-
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
 from app.commands.implementations.automation import ALL
 from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
-from app.keyboards.common import PRIMARY, url_btn
 from app.services.bull_service import MAX_BATCH, MAX_PHRASE_LENGTH, BullLimitError
 from app.utils.formatting import h, truncate
 
@@ -109,25 +106,7 @@ async def unbull(ctx: CommandContext, _: None) -> None:
     await ctx.reply_dm(ctx.t("bull.auto_off" if was else "bull.auto_not_on", chat=h(ctx.chat_title)))
 
 
-async def fakechat(ctx: CommandContext, _: None) -> None:
-    if ctx.kind is not ChatKind.PRIVATE:
-        me = await ctx.bot.me()
-        markup = InlineKeyboardMarkup(
-            inline_keyboard=[[url_btn(ctx.t("btn.open_bot"), f"https://t.me/{me.username}?start=fakechat", PRIMARY)]]
-        )
-        await ctx.reply(ctx.t("fakechat.redirect"), reply_markup=markup)
-        return
-    from app.handlers.fakechat import start_wizard
-
-    state = ctx.extra.get("state")
-    if state is None:
-        raise CommandError("err.generic")
-    await start_wizard(ctx.services, ctx.message.chat.id, ctx.lang, state)
-
-
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("bull", Category.HUMOR, "😈", ("bull", "unbull"), order=10))
-    registry.add_feature(Feature("fakechat", Category.HUMOR, "🎭", ("fakechat",), order=20))
     registry.add(CommandSpec("bull", "bull", bull, ALL, parse=parse_bull))
     registry.add(CommandSpec("unbull", "bull", unbull, frozenset({ChatKind.BUSINESS}), parse=no_args))
-    registry.add(CommandSpec("fakechat", "fakechat", fakechat, ALL, parse=no_args))

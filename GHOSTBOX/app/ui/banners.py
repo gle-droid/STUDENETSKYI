@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from app.services.fakechat_service import BOLD_CANDIDATES, EMOJI_BITMAP_SIZE, EMOJI_CANDIDATES, FONT_CANDIDATES
+from app.ui.fonts import BOLD_CANDIDATES, EMOJI_BITMAP_SIZE, EMOJI_CANDIDATES, FONT_CANDIDATES
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,6 @@ BANNERS: dict[str, BannerSpec] = {
         BannerSpec("privacy", "Приватность", "Privacy", "🔒", (120, 132, 160)),
         BannerSpec("archive", "Архив\nчата", "Chat\narchive", "📦", (255, 176, 46)),
         BannerSpec("tasks", "Активные\nзадачи", "Active\ntasks", "⏱", (64, 196, 200)),
-        BannerSpec("fakechat", "Фейковая\nпереписка", "Fake\nchat", "🎭", (255, 86, 86)),
         BannerSpec("pro", "GHOSTBOX\nPro", "GHOSTBOX\nPro", "👑", (255, 196, 40)),
     )
 }
