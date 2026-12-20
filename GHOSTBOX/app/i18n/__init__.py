@@ -1,0 +1,36 @@
+"""Minimal i18n: `t(lang, key, **params)` with Russian as the reference language."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from app.i18n.en import STRINGS as EN
+from app.i18n.ru import STRINGS as RU
+
+logger = logging.getLogger(__name__)
+
+LANGUAGES: dict[str, dict[str, str]] = {"ru": RU, "en": EN}
+LANGUAGE_NAMES = {"ru": "Русский", "en": "English"}
+
+
+class _SafeDict(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
+        return "{" + key + "}"
+
+
+def t(lang: str, key: str, **params: Any) -> str:
+    table = LANGUAGES.get(lang, RU)
+    template = table.get(key)
+    if template is None:
+        template = RU.get(key)
+        if template is None:
+            logger.error("missing i18n key %s", key)
+            return key
+    if not params:
+        return template
+    return template.format_map(_SafeDict(params))
+
+
+def has_key(lang: str, key: str) -> bool:
+    return key in LANGUAGES.get(lang, RU)

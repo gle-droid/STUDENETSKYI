@@ -1,0 +1,115 @@
+"""Service container: builds every service once and wires dependencies explicitly."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from aiogram import Bot
+
+from app.commands.dispatcher import CommandDispatcher
+from app.commands.registry import CommandRegistry
+from app.config import Settings
+from app.database.database import Database
+from app.services.ai_service import AIService
+from app.services.antidelete_service import AntideleteService
+from app.services.archive_service import ArchiveService
+from app.services.audit import AuditLog
+from app.services.bull_service import BullService
+from app.services.business_service import BusinessService
+from app.services.chat_modes import ChatModes
+from app.services.context_cache import ContextCache
+from app.services.echo_service import EchoService
+from app.services.fakechat_service import FakechatRenderer
+from app.services.message_store import MessageStore
+from app.services.moderation_service import ModerationService
+from app.services.privacy_service import PrivacyService, RetentionService
+from app.services.roast_service import RoastService
+from app.services.settings_service import SettingsService
+from app.services.sokrat_service import SokratService
+from app.services.spam_service import SpamService
+from app.services.task_manager import TaskManager
+from app.services.typing_service import TypingService
+from app.services.user_service import UserService
+from app.utils.crypto import SecretBox
+
+
+@dataclass
+class Services:
+    config: Settings
+    db: Database
+    bot: Bot
+    registry: CommandRegistry
+    secrets: SecretBox
+    audit: AuditLog
+    users: UserService
+    settings: SettingsService
+    business: BusinessService
+    modes: ChatModes
+    context_cache: ContextCache
+    ai: AIService
+    tasks: TaskManager
+    spam: SpamService
+    typing: TypingService
+    echo: EchoService
+    sokrat: SokratService
+    roast: RoastService
+    bull: BullService
+    store: MessageStore
+    antidelete: AntideleteService
+    archive: ArchiveService
+    moderation: ModerationService
+    fakechat: FakechatRenderer
+    privacy: PrivacyService
+    retention: RetentionService
+    dispatcher: CommandDispatcher
+
+    async def close(self) -> None:
+        await self.sokrat.shutdown()
+        await self.tasks.shutdown()
+        await self.store.stop_workers()
+        await self.ai.close()
+
+
+def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRegistry) -> Services:
+    secrets = SecretBox(config.encryption_key.get_secret_value() if config.encryption_key else None)
+    audit = AuditLog(db)
+    settings = SettingsService(db, config)
+    modes = ChatModes(db)
+    cache = ContextCache()
+    ai = AIService(db, config, secrets)
+    tasks = TaskManager(db, config.max_active_tasks_per_user)
+    store = MessageStore(db, bot, config)
+    archive = ArchiveService(db, bot, store, config)
+    business = BusinessService(db, bot, settings)
+    sokrat = SokratService(bot, ai, modes, cache, config, audit)
+    services = Services(
+        config=config,
+        db=db,
+        bot=bot,
+        registry=registry,
+        secrets=secrets,
+        audit=audit,
+        users=UserService(db),
+        settings=settings,
+        business=business,
+        modes=modes,
+        context_cache=cache,
+        ai=ai,
+        tasks=tasks,
+        spam=SpamService(bot, tasks, config, audit),
+        typing=TypingService(bot, tasks, config, audit),
+        echo=EchoService(modes),
+        sokrat=sokrat,
+        roast=RoastService(ai, db, cache),
+        bull=BullService(settings),
+        store=store,
+        antidelete=AntideleteService(bot, store),
+        archive=archive,
+        moderation=ModerationService(bot, db, audit),
+        fakechat=FakechatRenderer(config.font_path, config.font_bold_path, config.emoji_font_path),
+        privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
+        retention=RetentionService(db, config, store, settings, archive),
+        dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)
+    )
+    services.dispatcher = CommandDispatcher(registry, services)
+    return services

@@ -1,0 +1,275 @@
+"""Application configuration loaded from environment variables (and an optional .env file).
+
+Every secret (bot token, AI keys, encryption key) lives only in the environment.
+`load_settings()` validates the configuration at startup and raises `ConfigError`
+with a readable explanation instead of a raw stack trace.
+"""
+
+from __future__ import annotations
+
+import re
+from enum import StrEnum
+from functools import lru_cache
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from typing import Annotated
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{30,}$")
+
+# Telegram cloud Bot API limits (https://core.telegram.org/bots/api#senddocument, #getfile).
+TELEGRAM_UPLOAD_LIMIT_MB = 50
+TELEGRAM_DOWNLOAD_LIMIT_MB = 20
+
+
+class ConfigError(RuntimeError):
+    """Raised when the environment does not contain a usable configuration."""
+
+
+class AIProviderName(StrEnum):
+    NONE = "none"
+    ANTHROPIC = "anthropic"
+    OPENAI_COMPATIBLE = "openai_compatible"
+
+
+def _split_ints(value: object) -> list[int]:
+    if value is None or value == "":
+        return []
+    if isinstance(value, (list, tuple)):
+        return [int(v) for v in value]
+    return [int(part) for part in str(value).replace(";", ",").split(",") if part.strip()]
+
+
+def _split_strs(value: object) -> list[str]:
+    if value is None or value == "":
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(v).strip() for v in value if str(v).strip()]
+    return [part.strip() for part in str(value).split(",") if part.strip()]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BASE_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- Telegram -------------------------------------------------------
+    bot_token: SecretStr
+    telegram_api_server: str | None = None  # self-hosted Bot API server URL (raises file limits)
+    webhook_url: str | None = None  # e.g. https://bot.example.com ; empty = long polling
+    webhook_path: str = "/telegram/webhook"
+    webhook_secret: SecretStr | None = None
+    webhook_host: str = "0.0.0.0"
+    webhook_port: int = 8080
+
+    # --- Storage --------------------------------------------------------
+    database_url: str = f"sqlite+aiosqlite:///{(BASE_DIR / 'storage' / 'ghostbox.db').as_posix()}"
+    redis_url: str | None = None
+    storage_dir: Path = BASE_DIR / "storage"
+    log_dir: Path = BASE_DIR / "logs"
+    auto_migrate: bool = True
+
+    # --- Access ---------------------------------------------------------
+    admin_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
+    allowed_user_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)  # empty = public bot
+    encryption_key: SecretStr | None = None  # Fernet key, needed to store personal AI keys
+
+    # --- Localisation ---------------------------------------------------
+    default_language: str = "ru"
+    default_timezone: str = "Europe/Kyiv"
+
+    # --- Logging --------------------------------------------------------
+    log_level: str = "INFO"
+    log_retention_days: int = Field(default=90, ge=1, le=3650)
+
+    # --- AI -------------------------------------------------------------
+    ai_provider: AIProviderName = AIProviderName.NONE
+    ai_api_key: SecretStr | None = None
+    ai_model: str | None = None
+    ai_base_url: str | None = None  # OpenAI-compatible endpoint, e.g. https://api.openai.com/v1
+    ai_timeout: float = Field(default=60.0, gt=0, le=600)
+    ai_max_retries: int = Field(default=2, ge=0, le=6)
+    ai_max_tokens: int = Field(default=4096, ge=256, le=64000)
+    ai_effort: str | None = "low"  # Anthropic output_config.effort; empty = provider default
+    ai_anthropic_fallbacks: bool = True  # server-side refusal fallback on supported Claude models
+    ai_openai_max_tokens_param: str = "max_tokens"  # some endpoints want max_completion_tokens
+    ai_shared_key_enabled: bool = True  # users without a personal key use AI_API_KEY
+    ai_daily_requests_per_user: int = Field(default=200, ge=0)
+    ai_daily_tokens_per_user: int = Field(default=300_000, ge=0)
+    ai_allowed_providers: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["anthropic", "openai_compatible"]
+    )
+
+    # --- Limits ---------------------------------------------------------
+    max_message_length: int = Field(default=4000, ge=200, le=4096)
+    max_archive_size_mb: int = Field(default=45, ge=1, le=2000)
+    max_media_file_mb: int = Field(default=20, ge=1, le=2000)
+    message_retention_days: int = Field(default=30, ge=1, le=365)
+    spam_max_count: int = Field(default=50, ge=1, le=500)
+    spam_min_interval: float = Field(default=1.0, ge=0.3, le=60)
+    spam_default_interval: float = Field(default=1.2, ge=0.3, le=60)
+    spam_max_flood_wait: int = Field(default=60, ge=1, le=3600)
+    max_active_tasks_per_user: int = Field(default=5, ge=1, le=100)
+    print_max_minutes: int = Field(default=60, ge=1, le=720)
+    print_default_minutes: int = Field(default=10, ge=1, le=720)
+    sokrat_daily_replies_per_chat: int = Field(default=100, ge=1, le=10_000)
+    archive_workers: int = Field(default=2, ge=1, le=8)
+    media_download_workers: int = Field(default=3, ge=1, le=16)
+
+    # --- Rendering ------------------------------------------------------
+    font_path: Path | None = None
+    font_bold_path: Path | None = None
+    emoji_font_path: Path | None = None
+
+    @field_validator("admin_ids", "allowed_user_ids", mode="before")
+    @classmethod
+    def _parse_int_lists(cls, value: object) -> list[int]:
+        try:
+            return _split_ints(value)
+        except ValueError as exc:  # pragma: no cover - error message path
+            raise ValueError("must be a comma-separated list of numeric Telegram IDs") from exc
+
+    @field_validator("ai_allowed_providers", mode="before")
+    @classmethod
+    def _parse_providers(cls, value: object) -> list[str]:
+        providers = _split_strs(value)
+        valid = {p.value for p in AIProviderName if p is not AIProviderName.NONE}
+        unknown = [p for p in providers if p not in valid]
+        if unknown:
+            raise ValueError(f"unknown providers {unknown}; valid: {sorted(valid)}")
+        return providers
+
+    @field_validator("bot_token")
+    @classmethod
+    def _check_token(cls, value: SecretStr) -> SecretStr:
+        if not TOKEN_RE.match(value.get_secret_value().strip()):
+            raise ValueError("does not look like a token from @BotFather (expected '123456:ABC...')")
+        return SecretStr(value.get_secret_value().strip())
+
+    @field_validator("default_timezone")
+    @classmethod
+    def _check_tz(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"unknown IANA time zone '{value}'") from exc
+        return value
+
+    @field_validator("default_language")
+    @classmethod
+    def _check_lang(cls, value: str) -> str:
+        if value not in {"ru", "en"}:
+            raise ValueError("supported languages: ru, en")
+        return value
+
+    @field_validator("ai_effort", mode="before")
+    @classmethod
+    def _empty_effort(cls, value: object) -> object:
+        return None if value in ("", None) else value
+
+    @field_validator("ai_api_key", "encryption_key", "webhook_secret", mode="before")
+    @classmethod
+    def _empty_secret(cls, value: object) -> object:
+        return None if value in ("", None) else value
+
+    @field_validator("ai_model", "ai_base_url", "redis_url", "webhook_url", "telegram_api_server", mode="before")
+    @classmethod
+    def _empty_str(cls, value: object) -> object:
+        return None if value in ("", None) else value
+
+    @field_validator("font_path", "font_bold_path", "emoji_font_path", mode="before")
+    @classmethod
+    def _empty_path(cls, value: object) -> object:
+        return None if value in ("", None) else value
+
+    @model_validator(mode="after")
+    def _check_consistency(self) -> "Settings":
+        if self.ai_provider is not AIProviderName.NONE:
+            if not self.ai_model:
+                raise ValueError("AI_MODEL is required when AI_PROVIDER is set")
+            if self.ai_provider is AIProviderName.OPENAI_COMPATIBLE and not self.ai_base_url:
+                raise ValueError("AI_BASE_URL is required for AI_PROVIDER=openai_compatible")
+        if self.webhook_url and not self.webhook_secret:
+            raise ValueError("WEBHOOK_SECRET is required when WEBHOOK_URL is set")
+        if self.spam_default_interval < self.spam_min_interval:
+            raise ValueError("SPAM_DEFAULT_INTERVAL must be >= SPAM_MIN_INTERVAL")
+        if self.encryption_key is not None:
+            from cryptography.fernet import Fernet
+
+            try:
+                Fernet(self.encryption_key.get_secret_value().encode())
+            except (ValueError, TypeError) as exc:
+                raise ValueError(
+                    "ENCRYPTION_KEY must be a Fernet key "
+                    "(generate: python -c \"from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())\")"
+                ) from exc
+        return self
+
+    # --- Derived values -------------------------------------------------
+    @property
+    def upload_limit_bytes(self) -> int:
+        """Maximum size of a file the bot may upload (archives)."""
+        limit_mb = self.max_archive_size_mb
+        if not self.telegram_api_server:
+            limit_mb = min(limit_mb, TELEGRAM_UPLOAD_LIMIT_MB)
+        return limit_mb * 1024 * 1024
+
+    @property
+    def download_limit_bytes(self) -> int:
+        """Maximum size of a file the bot may download (stored media)."""
+        limit_mb = self.max_media_file_mb
+        if not self.telegram_api_server:
+            limit_mb = min(limit_mb, TELEGRAM_DOWNLOAD_LIMIT_MB)
+        return limit_mb * 1024 * 1024
+
+    @property
+    def media_dir(self) -> Path:
+        return self.storage_dir / "media"
+
+    @property
+    def tmp_dir(self) -> Path:
+        return self.storage_dir / "tmp"
+
+    @property
+    def ai_enabled(self) -> bool:
+        return self.ai_provider is not AIProviderName.NONE
+
+    def secret_values(self) -> list[str]:
+        """Secrets that must never appear in logs."""
+        values = [self.bot_token.get_secret_value()]
+        for secret in (self.ai_api_key, self.encryption_key, self.webhook_secret):
+            if secret is not None:
+                values.append(secret.get_secret_value())
+        return [v for v in values if v]
+
+
+def _format_validation_error(exc: ValidationError) -> str:
+    lines = ["GHOSTBOX configuration error:"]
+    for err in exc.errors():
+        field = ".".join(str(part) for part in err.get("loc", ())) or "settings"
+        message = err.get("msg", "invalid value")
+        if err.get("type") == "missing":
+            message = "is required but not set"
+        lines.append(f"  - {field.upper()}: {message}")
+    lines.append("Copy .env.example to .env and fill in the values (see README.md).")
+    return "\n".join(lines)
+
+
+def load_settings(**overrides: object) -> Settings:
+    """Load and validate settings; raise ConfigError with a readable message on failure."""
+    try:
+        return Settings(**overrides)  # type: ignore[arg-type]
+    except ValidationError as exc:
+        raise ConfigError(_format_validation_error(exc)) from None
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return load_settings()
