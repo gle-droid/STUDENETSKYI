@@ -22,5 +22,6 @@ RUN useradd --system --uid 10001 ghostbox \
     && chown -R ghostbox:ghostbox storage logs
 USER ghostbox
 
-VOLUME ["/app/storage", "/app/logs"]
+# Persistent data lives in /app/storage: mount a volume there (docker-compose does;
+# on Railway add a volume at /app/storage and set RAILWAY_RUN_UID=0 so it is writable).
 CMD ["python", "-m", "app"]
