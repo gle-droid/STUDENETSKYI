@@ -591,4 +591,8 @@ STRINGS: dict[str, str] = {
     "botcmd.settings": "Settings",
     "botcmd.stop": "Stop all tasks",
     "botcmd.cancel": "Cancel the current action",
+    "bmute.done": "🔇 Chat «{chat}» muted {duration}. The other person's incoming messages will be deleted right away. Undo: <code>.unmute</code> in that chat.",
+    "bmute.off": "🔊 Chat «{chat}» is unmuted.",
+    "bmute.not_on": "Chat «{chat}» was not muted.",
+    "bmute.no_rights": "To mute a private chat the bot needs the “Delete messages” right in Telegram Business settings.",
 }

@@ -14,6 +14,7 @@ import time
 from aiogram import Bot, Router
 from aiogram.types import BusinessConnection, BusinessMessagesDeleted, InlineKeyboardMarkup, Message
 
+from app.commands.implementations.groups import MUTE
 from app.commands.parser import parse_command
 from app.commands.registry import ChatKind
 from app.container import Services
@@ -133,6 +134,17 @@ async def _handle_command(
     return True
 
 
+async def _muted(services: Services, user_id: int, chat_id: int) -> bool:
+    enabled, config = await services.modes.get(user_id, chat_id, MUTE)
+    if not enabled:
+        return False
+    until = config.get("until")
+    if until is not None and until <= time.time():
+        await services.modes.set(user_id, chat_id, MUTE, False, {})
+        return False
+    return True
+
+
 @router.business_message()
 async def on_business_message(message: Message, bot: Bot, services: Services) -> None:
     if not message.business_connection_id:
@@ -152,6 +164,11 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
             return
     if not chat.is_allowed:
         return  # GHOSTBOX ignores chats the owner did not allow
+    if not outgoing and await _muted(services, user.id, message.chat.id):
+        if info.can("can_delete_all_messages"):
+            sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+            await sender.delete([message.message_id])
+        return
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(

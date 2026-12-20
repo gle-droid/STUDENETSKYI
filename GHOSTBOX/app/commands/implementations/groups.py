@@ -1,7 +1,8 @@
-"""Group moderation: .mute, .unmute."""
+""".mute/.unmute: restrict a group member, or silence the partner of a Business chat."""
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from app.commands.context import CommandContext
@@ -13,6 +14,8 @@ from app.utils.formatting import h
 from app.utils.validators import Duration, DurationError, parse_duration
 
 GROUP = frozenset({ChatKind.GROUP})
+MUTE_CONTEXTS = frozenset({ChatKind.GROUP, ChatKind.BUSINESS})
+MUTE = "mute"  # chat mode key for business chats
 
 
 @dataclass(frozen=True)
@@ -20,6 +23,7 @@ class MuteArgs:
     target: str | None  # None = the replied-to user
     duration: Duration
     reason: str | None
+    implicit: bool = False  # no arguments given
 
 
 def _looks_like_duration(value: str) -> bool:
@@ -33,7 +37,7 @@ def _looks_like_duration(value: str) -> bool:
 def parse_mute(parsed: ParsedCommand) -> MuteArgs:
     values = [t.value for t in parsed.tokens]
     if not values:
-        raise UsageError("usage.missing_args")
+        return MuteArgs(None, Duration(None), None, implicit=True)
     target: str | None = None
     if not _looks_like_duration(values[0]) or values[0].startswith("@"):
         target, values = values[0], values[1:]
@@ -54,7 +58,24 @@ def parse_unmute(parsed: ParsedCommand) -> str | None:
     return values[0] if values else None
 
 
+async def _business_mute(ctx: CommandContext, args: MuteArgs) -> None:
+    if args.target is not None:
+        raise UsageError("usage.too_many_args")
+    if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
+        await ctx.reply_dm(ctx.t("bmute.no_rights"))
+        return
+    until = None if args.duration.forever else int(time.time()) + (args.duration.seconds or 0)
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, True, {"until": until})
+    duration = ctx.services.moderation.describe(args.duration, ctx.lang)
+    await ctx.reply_dm(ctx.t("bmute.done", chat=h(ctx.chat_title), duration=duration))
+
+
 async def mute(ctx: CommandContext, args: MuteArgs) -> None:
+    if ctx.is_business:
+        await _business_mute(ctx, args)
+        return
+    if args.implicit:
+        raise UsageError("usage.missing_args")
     service = ctx.services.moderation
     target = await service.resolve_target(ctx.message, args.target)
     actor = ctx.message.from_user.id if ctx.message.from_user and ctx.message.sender_chat is None else None
@@ -67,6 +88,11 @@ async def mute(ctx: CommandContext, args: MuteArgs) -> None:
 
 
 async def unmute(ctx: CommandContext, raw: str | None) -> None:
+    if ctx.is_business:
+        was = await ctx.services.modes.is_enabled(ctx.user.id, ctx.chat_id, MUTE)
+        await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, False, {})
+        await ctx.reply_dm(ctx.t("bmute.off" if was else "bmute.not_on", chat=h(ctx.chat_title)))
+        return
     service = ctx.services.moderation
     target = await service.resolve_target(ctx.message, raw)
     had_record = await service.unmute(chat_id=ctx.chat_id, target=target)
@@ -76,5 +102,5 @@ async def unmute(ctx: CommandContext, raw: str | None) -> None:
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("mute", Category.GROUPS, "🔇", ("mute", "unmute"), order=10))
     restrict = frozenset({Requirement.GROUP_RESTRICT})
-    registry.add(CommandSpec("mute", "mute", mute, GROUP, parse=parse_mute, requirements=restrict))
-    registry.add(CommandSpec("unmute", "mute", unmute, GROUP, parse=parse_unmute, requirements=restrict))
+    registry.add(CommandSpec("mute", "mute", mute, MUTE_CONTEXTS, parse=parse_mute, group_requirements=restrict))
+    registry.add(CommandSpec("unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict))

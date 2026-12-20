@@ -115,3 +115,17 @@ async def test_antichat_builds_and_sends_zip(app: App) -> None:
     document = app.env.calls.last(SendDocument)
     assert document.chat_id == OWNER_ID
     assert "3 сообщений" in (document.caption or "")
+
+
+async def test_mute_in_business_chat_deletes_partner_messages(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".mute 1h")
+    assert any("заглушён" in (c.text or "") for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID)
+    before = app.env.calls.count(DeleteBusinessMessages)
+    await app.partner_in_business_chat().send("ты тут?")
+    assert app.env.calls.count(DeleteBusinessMessages) == before + 1
+    await app.owner_in_business_chat().send(".unmute")
+    count = app.env.calls.count(DeleteBusinessMessages)
+    await app.partner_in_business_chat().send("ау")
+    assert app.env.calls.count(DeleteBusinessMessages) == count
+    assert count > before
