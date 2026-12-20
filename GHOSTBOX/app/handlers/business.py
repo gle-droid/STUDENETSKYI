@@ -12,6 +12,7 @@ import logging
 import time
 
 from aiogram import Bot, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BusinessConnection, BusinessMessagesDeleted, InlineKeyboardMarkup, Message
 
 from app.commands.implementations.groups import MUTE
@@ -157,6 +158,14 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         return
     user, prefs, lang = context
     outgoing = _is_outgoing(message, info)
+    if not outgoing and await _muted(services, user.id, message.chat.id):
+        # Muted chat: delete first, skip every database write so the message disappears fast.
+        if info.can("can_delete_all_messages"):
+            try:
+                await bot.delete_business_messages(info.connection_id, [message.message_id])
+            except TelegramAPIError as exc:
+                logger.warning("mute delete failed: %s", exc)
+        return
     chat = await services.business.touch_chat(info, message.chat)
 
     if outgoing and message.sender_business_bot is None and message.text:
@@ -164,11 +173,6 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
             return
     if not chat.is_allowed:
         return  # GHOSTBOX ignores chats the owner did not allow
-    if not outgoing and await _muted(services, user.id, message.chat.id):
-        if info.can("can_delete_all_messages"):
-            sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
-            await sender.delete([message.message_id])
-        return
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(
