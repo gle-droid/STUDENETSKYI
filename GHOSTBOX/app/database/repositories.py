@@ -227,12 +227,18 @@ class SettingsRepo:
         return {row.setting_key: row.setting_value for row in rows}
 
     async def set(self, user_id: int, key: str, value: Any) -> None:
-        row = await self.s.scalar(select(UserSetting).where(UserSetting.user_id == user_id, UserSetting.setting_key == key))
-        if row is None:
-            self.s.add(UserSetting(user_id=user_id, setting_key=key, setting_value=value))
+        """Insert or update in one statement: updates of a new user handled at once must not collide."""
+        if self.s.bind.dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert
         else:
-            row.setting_value = value
-        await self.s.flush()
+            from sqlalchemy.dialects.sqlite import insert
+        stmt = insert(UserSetting).values(user_id=user_id, setting_key=key, setting_value=value)
+        stmt = stmt.on_conflict_do_update(index_elements=["user_id", "setting_key"], set_={"setting_value": value})
+        await self.s.execute(stmt)
+        # Rows of this user already loaded in the session would be stale now.
+        for obj in list(self.s.identity_map.values()):
+            if isinstance(obj, UserSetting) and obj.user_id == user_id and obj.setting_key == key:
+                self.s.expire(obj)
 
     async def delete_all(self, user_id: int) -> None:
         await self.s.execute(delete(UserSetting).where(UserSetting.user_id == user_id))
