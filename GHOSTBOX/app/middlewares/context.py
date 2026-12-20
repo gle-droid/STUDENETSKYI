@@ -97,3 +97,36 @@ class UserContextMiddleware(BaseMiddleware):
         data["prefs"] = prefs
         data["lang"] = self.services.settings.resolve_language(prefs, tg_user.language_code)
         return await handler(event, data)
+
+
+class ChannelMiddleware(BaseMiddleware):
+    """Required channel: in the DM with the bot (messages and buttons) show the subscribe screen first.
+
+    Commands in Business chats and groups are checked by the command dispatcher.
+    """
+
+    def __init__(self, services: Services) -> None:
+        self.services = services
+
+    async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
+        gate = self.services.channel
+        tg_user = getattr(event, "from_user", None)
+        if not gate.enabled or tg_user is None or tg_user.is_bot or "user" not in data:
+            return await handler(event, data)
+        if isinstance(event, Message) and (event.chat.type != ChatType.PRIVATE or event.successful_payment is not None):
+            return await handler(event, data)
+        if isinstance(event, CallbackQuery) and event.data == "n:sub_check":
+            return await handler(event, data)
+        if await gate.allows(tg_user.id):
+            return await handler(event, data)
+        from app.handlers.common import answer, menu_message
+        from app.handlers.subscribe import subscribe_screen
+
+        lang = data.get("lang", "ru")
+        screen = subscribe_screen(self.services, lang)
+        if isinstance(event, CallbackQuery):
+            await answer(event, t(lang, "sub.required_alert"), show_alert=True)
+            await self.services.ui.show(tg_user.id, lang, screen, edit=menu_message(event))
+        else:
+            await self.services.ui.show(tg_user.id, lang, screen)
+        return None

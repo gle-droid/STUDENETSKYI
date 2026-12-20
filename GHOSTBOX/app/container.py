@@ -16,6 +16,7 @@ from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
 from app.services.bull_service import BullService
 from app.services.business_service import BusinessService
+from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
@@ -49,6 +50,7 @@ class Services:
     users: UserService
     settings: SettingsService
     pro: ProService
+    channel: ChannelGate
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -88,7 +90,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     modes = ChatModes(db)
     cache = ContextCache()
     ai = AIService(db, config, secrets)
-    pro = ProService(settings, config)
+    channel = ChannelGate(bot, config)
+    pro = ProService(settings, config, channel)
     ai.pro = pro
     tasks = TaskManager(db, config.max_active_tasks_per_user)
     store = MessageStore(db, bot, config)
@@ -106,6 +109,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         users=UserService(db),
         settings=settings,
         pro=pro,
+        channel=channel,
         business=business,
         modes=modes,
         context_cache=cache,

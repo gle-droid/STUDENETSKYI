@@ -11,6 +11,7 @@ import time
 from datetime import UTC, datetime
 
 from app.config import Settings
+from app.services.channel_gate import ChannelGate
 from app.services.settings_service import SettingsService
 
 SUBSCRIPTION_PERIOD = 30 * 86400  # the only period Telegram Stars subscriptions support
@@ -18,9 +19,10 @@ PAYLOAD = "ghostbox_pro"
 
 
 class ProService:
-    def __init__(self, settings: SettingsService, config: Settings) -> None:
+    def __init__(self, settings: SettingsService, config: Settings, channel: ChannelGate | None = None) -> None:
         self.settings = settings
         self.config = config
+        self.channel = channel
 
     async def until(self, user_id: int) -> int:
         return int((await self.settings.prefs(user_id)).get("pro.until") or 0)
@@ -35,6 +37,8 @@ class ProService:
         """
         if telegram_id is not None and telegram_id in self.config.admin_ids:
             return True
+        if telegram_id is not None and self.channel is not None and not await self.channel.allows(telegram_id):
+            return False  # not subscribed to the required channel
         if await self.is_pro(user_id):
             return True
         return await self.start_trial(user_id)

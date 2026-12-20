@@ -30,3 +30,39 @@ async def test_bot_is_paid_after_the_trial(app: App) -> None:
     await app.owner_in_business_chat().send(".unbull")
     texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
     assert "Пробный период закончился" not in texts[-1]
+
+
+async def test_required_channel_gate(app: App) -> None:
+    from aiogram.methods import EditMessageMedia, SendPhoto
+
+    gate = app.services.channel
+    gate.channel = "@ghostboxassist"
+    members: set[int] = set()
+
+    async def is_member(telegram_id: int) -> bool:
+        return telegram_id in members
+
+    gate._is_member = is_member  # type: ignore[method-assign]
+
+    # DM: the subscribe screen instead of the menu.
+    await app.owner.send("/start")
+    photo = app.env.calls.last(SendPhoto)
+    assert "Подпишись на канал" in (photo.caption or "")
+    buttons = [b for row in photo.reply_markup.inline_keyboard for b in row]
+    assert buttons[0].url == "https://t.me/ghostboxassist"
+    await app.owner.click(buttons[1])  # "I subscribed" without subscribing
+    assert "Подпишись на канал" in (app.env.calls.last(SendPhoto).caption or "")
+
+    # Commands in Business chats are blocked too.
+    await connect(app)
+    await app.owner_in_business_chat().send(".bull")
+    texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
+    assert "t.me/ghostboxassist" in texts[-1]
+
+    members.add(OWNER_ID)
+    await app.owner.click(buttons[1])
+    edits = app.env.calls.all(EditMessageMedia)
+    assert edits and "Подпишись" not in (edits[-1].media.caption or "")
+    await app.owner_in_business_chat().send(".bull")
+    texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
+    assert "t.me/ghostboxassist" not in texts[-1]

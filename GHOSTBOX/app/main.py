@@ -25,7 +25,7 @@ from app.config import BASE_DIR, Settings, get_settings
 from app.container import Services, build_services
 from app.database.database import Database
 from app.i18n import t
-from app.middlewares.context import AccessMiddleware, ThrottleMiddleware, UserContextMiddleware
+from app.middlewares.context import AccessMiddleware, ChannelMiddleware, ThrottleMiddleware, UserContextMiddleware
 from app.services.sokrat_service import load_styles
 from app.utils.logging import setup_logging
 
@@ -76,6 +76,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         private,
         pro,
         start,
+        subscribe,
     )
     from app.handlers import settings as settings_handlers
 
@@ -84,15 +85,18 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
     access = AccessMiddleware(services)
     throttle = throttle or ThrottleMiddleware()
     context = UserContextMiddleware(services)
+    channel = ChannelMiddleware(services)
     for observer in (dp.message, dp.callback_query):
         observer.outer_middleware(access)
         observer.middleware(throttle)
         observer.middleware(context)
+        observer.middleware(channel)
 
     # Order matters: commands first, then input steps of open dialogs (FSM), then menus,
     # and the catch-all handlers for DMs and groups last.
     dp.include_routers(
         errors.router,
+        subscribe.router,
         start.router,
         pro.router,
         business.router,

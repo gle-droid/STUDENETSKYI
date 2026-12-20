@@ -98,6 +98,9 @@ class CommandDispatcher:
             where = ", ".join(ctx.t(f"ctx.{k.value}") for k in ChatKind if k in spec.contexts)
             await ctx.reply(ctx.t("dispatch.wrong_context", name=name, where=where))
             return
+        if spec.name != "help" and not await self.services.channel.allows(ctx.user.telegram_id):
+            await ctx.reply(ctx.t("sub.required", url=self.services.channel.url))
+            return
         if spec.name != "help" and not await self.services.pro.has_access(ctx.user.id, ctx.user.telegram_id):
             await ctx.reply(ctx.t("pro.required", price=self.services.config.pro_price_stars))
             return

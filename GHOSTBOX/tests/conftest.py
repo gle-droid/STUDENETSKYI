@@ -58,6 +58,7 @@ def config(tmp_path: Path, config_overrides: dict[str, object]) -> Settings:
         **{
             "ai_provider": "none",
             "ai_allowed_providers": ["anthropic", "openai", "gemini", "openai_compatible"],
+            "required_channel": "",
             **config_overrides,
         },
     )
@@ -138,10 +139,12 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         pro,
         settings,
         start,
+        subscribe,
     )
 
     routers = [
         errors,
+        subscribe,
         start,
         pro,
         business,

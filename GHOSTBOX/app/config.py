@@ -115,6 +115,7 @@ class Settings(BaseSettings):
     max_archive_size_mb: int = Field(default=45, ge=1, le=2000)
     max_media_file_mb: int = Field(default=20, ge=1, le=2000)
     message_retention_days: int = Field(default=30, ge=1, le=365)
+    required_channel: str = ""  # e.g. @ghostboxassist: users must be subscribed to use the bot; empty = off
     spam_max_count: int = Field(default=100, ge=1, le=100)  # hard cap, no way above it
     pro_price_stars: int = Field(default=99, ge=1, le=10000)
     pro_trial_days: int = Field(default=5, ge=0, le=60)
@@ -142,6 +143,20 @@ class Settings(BaseSettings):
             return _split_ints(value)
         except ValueError as exc:  # pragma: no cover - error message path
             raise ValueError("must be a comma-separated list of numeric Telegram IDs") from exc
+
+    @field_validator("required_channel", mode="before")
+    @classmethod
+    def _parse_channel(cls, value: object) -> str:
+        """Accept @name, name, t.me/name or https://t.me/name; keep it as @name."""
+        text = str(value or "").strip()
+        for prefix in ("https://", "http://", "t.me/", "telegram.me/"):
+            text = text.removeprefix(prefix)
+        text = text.strip("/").lstrip("@")
+        if not text:
+            return ""
+        if not text.replace("_", "").isalnum():
+            raise ValueError("must be a public channel username, e.g. @ghostboxassist")
+        return "@" + text
 
     @field_validator("meme_subreddits", mode="before")
     @classmethod
