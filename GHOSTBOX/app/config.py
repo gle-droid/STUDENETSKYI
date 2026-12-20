@@ -33,6 +33,8 @@ class ConfigError(RuntimeError):
 class AIProviderName(StrEnum):
     NONE = "none"
     ANTHROPIC = "anthropic"
+    OPENAI = "openai"
+    GEMINI = "gemini"
     OPENAI_COMPATIBLE = "openai_compatible"
 
 
@@ -104,7 +106,9 @@ class Settings(BaseSettings):
     ai_shared_key_enabled: bool = True  # users without a personal key use AI_API_KEY
     ai_daily_requests_per_user: int = Field(default=200, ge=0)
     ai_daily_tokens_per_user: int = Field(default=300_000, ge=0)
-    ai_allowed_providers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["anthropic", "openai_compatible"])
+    ai_allowed_providers: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["anthropic", "openai", "gemini", "openai_compatible"]
+    )
 
     # --- Limits ---------------------------------------------------------
     max_message_length: int = Field(default=4000, ge=200, le=4096)

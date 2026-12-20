@@ -25,7 +25,12 @@ from app.utils.formatting import h, truncate
 logger = logging.getLogger(__name__)
 router = Router(name="ai_menu")
 
-MODEL_EXAMPLES = {"anthropic": "claude-opus-5-5", "openai_compatible": "gpt-4o-mini"}
+MODEL_EXAMPLES = {
+    "anthropic": "claude-opus-5-5",
+    "openai": "gpt-5",
+    "gemini": "gemini-2.5-flash",
+    "openai_compatible": "gpt-4o-mini",
+}
 
 
 def _next(options: list[str], current: str | None) -> str:

@@ -121,7 +121,7 @@ class AIService:
         key = own_key
         if key is None and self.config.ai_shared_key_enabled and provider == default_provider and self.config.ai_api_key:
             key = self.config.ai_api_key.get_secret_value()
-        if provider == "anthropic" and not key:
+        if provider in ("anthropic", "openai", "gemini") and not key:
             return None
         if provider == "openai_compatible" and not self.config.ai_base_url:
             return None

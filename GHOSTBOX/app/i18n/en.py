@@ -568,6 +568,8 @@ STRINGS: dict[str, str] = {
     "settings.summary": "Language: <b>{lang}</b>\nTime zone: <b>{tz}</b>\nNotifications: {notif}",
     "settings.btn_lang_value": "🌐 Language: {value}",
     "ai.provider.anthropic": "Anthropic (Claude)",
+    "ai.provider.openai": "OpenAI (ChatGPT)",
+    "ai.provider.gemini": "Google Gemini",
     "ai.provider.openai_compatible": "OpenAI-compatible API",
     "ai.test_prompt": "Reply with one short sentence: GHOSTBOX AI works.",
     "ai.btn_key_set": "🔑 Set my own key",

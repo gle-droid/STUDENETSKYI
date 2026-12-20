@@ -225,6 +225,9 @@ class OpenAICompatibleProvider:
                     retry_after = response.headers.get("retry-after")
                     if retry_after and retry_after.replace(".", "", 1).isdigit():
                         delay = max(delay, min(float(retry_after), 20.0))
+                elif status == 400 and "temperature" in payload and "temperature" in response.text:
+                    payload.pop("temperature")  # reasoning models (e.g. gpt-5) accept only the default
+                    continue
                 else:
                     raise AIBadRequest(f"status {status}: {response.text[:200]}")
             if attempt < self.max_retries:
@@ -260,6 +263,14 @@ class OpenAICompatibleProvider:
 
 
 # --------------------------------------------------------------------------- factory
+# Hosted providers reached through their official OpenAI-style chat-completions endpoints:
+# name -> (base URL, max-tokens parameter name).
+HOSTED_OPENAI_STYLE: dict[str, tuple[str, str]] = {
+    "openai": ("https://api.openai.com/v1", "max_completion_tokens"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "max_tokens"),
+}
+
+
 @dataclass(frozen=True)
 class ProviderSpec:
     name: str
@@ -326,6 +337,18 @@ class ProviderFactory:
                 timeout=self.timeout,
                 max_retries=self.max_retries,
                 max_tokens_param=self.openai_max_tokens_param,
+            )
+        if spec.name in HOSTED_OPENAI_STYLE:
+            if not spec.api_key:
+                raise AINotConfigured(f"{spec.name} requires an API key")
+            base_url, tokens_param = HOSTED_OPENAI_STYLE[spec.name]
+            return OpenAICompatibleProvider(
+                api_key=spec.api_key,
+                base_url=base_url,
+                timeout=self.timeout,
+                max_retries=self.max_retries,
+                max_tokens_param=tokens_param,
+                name=spec.name,
             )
         raise AINotConfigured(f"unknown provider {spec.name}")
 

@@ -569,6 +569,8 @@ STRINGS: dict[str, str] = {
     "settings.summary": "Язык: <b>{lang}</b>\nЧасовой пояс: <b>{tz}</b>\nУведомления: {notif}",
     "settings.btn_lang_value": "🌐 Язык: {value}",
     "ai.provider.anthropic": "Anthropic (Claude)",
+    "ai.provider.openai": "OpenAI (ChatGPT)",
+    "ai.provider.gemini": "Google Gemini",
     "ai.provider.openai_compatible": "OpenAI-совместимый API",
     "ai.test_prompt": "Ответь одной короткой фразой: ИИ GHOSTBOX работает.",
     "ai.btn_key_set": "🔑 Указать свой ключ",
