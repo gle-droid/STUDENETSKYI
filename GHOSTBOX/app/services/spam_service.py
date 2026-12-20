@@ -1,4 +1,4 @@
-"""`.spam`: send a text N times in batches of 4, pausing between batches; stoppable at any time.
+"""`.spam`: send a text N times in batches of 9, pausing between batches; stoppable at any time.
 
 Telegram limits (FloodWait, blocks, bans) are respected: a long FloodWait or a refusal stops the task.
 """
@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "spam"
 GROUP_MIN_INTERVAL = 3.0  # Telegram allows ~20 messages per minute in a group
-BATCH_SIZE = 4  # messages per cycle
+BATCH_SIZE = 9  # messages per cycle
 BATCH_PAUSE = 1.0  # minimal pause between two batches, seconds
 MAX_TEXT_LENGTH = 1000
 
