@@ -24,5 +24,5 @@ class AuditLog:
         try:
             async with self.db.session() as s:
                 await LogRepo(s).add(user_id, action, status, safe)
-        except Exception:  # noqa: BLE001 - audit must never break the feature
+        except Exception:
             logger.exception("failed to write audit log")

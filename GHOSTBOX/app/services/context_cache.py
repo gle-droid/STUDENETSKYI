@@ -52,9 +52,7 @@ class ContextCache:
             return
         for index, item in enumerate(bucket):
             if item.message_id == message_id:
-                bucket[index] = CachedMessage(
-                    item.message_id, item.sender_id, item.sender_name, item.is_owner, text, item.ts
-                )
+                bucket[index] = CachedMessage(item.message_id, item.sender_id, item.sender_name, item.is_owner, text, item.ts)
                 return
 
     def recent(self, owner_key: int, chat_id: int, limit: int = 30) -> list[CachedMessage]:

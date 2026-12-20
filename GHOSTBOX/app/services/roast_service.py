@@ -61,9 +61,7 @@ class RoastService:
         self.db = db
         self.cache = cache
 
-    async def collect(
-        self, *, user_id: int, kind: str, message: Message, explicit_text: str | None
-    ) -> RoastMaterial:
+    async def collect(self, *, user_id: int, kind: str, message: Message, explicit_text: str | None) -> RoastMaterial:
         reply = message.reply_to_message
         if explicit_text and explicit_text.strip():
             target = reply.from_user if reply and reply.from_user else None

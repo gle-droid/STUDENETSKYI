@@ -101,9 +101,7 @@ _ANTHROPIC_FALLBACK_MODELS = {
 }
 _ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # `output_config.effort` is supported on Claude Opus 4.5 and on 4.6+/5.x families.
-_EFFORT_MODEL_RE = re.compile(
-    r"^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-[5-9]|(?:opus|sonnet)-4-[6-9]|opus-4-5)"
-)
+_EFFORT_MODEL_RE = re.compile(r"^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-[5-9]|(?:opus|sonnet)-4-[6-9]|opus-4-5)")
 
 
 class AnthropicProvider:
@@ -139,9 +137,7 @@ class AnthropicProvider:
             params["output_config"] = {"effort": self._effort}
         try:
             if self._fallbacks and model in _ANTHROPIC_FALLBACK_MODELS:
-                response = await self._client.beta.messages.create(
-                    **params, betas=[_ANTHROPIC_FALLBACK_BETA], fallbacks="default"
-                )
+                response = await self._client.beta.messages.create(**params, betas=[_ANTHROPIC_FALLBACK_BETA], fallbacks="default")
             else:
                 response = await self._client.messages.create(**params)
         except anthropic.APITimeoutError as exc:
@@ -339,5 +335,5 @@ class ProviderFactory:
         for provider in providers:
             try:
                 await provider.close()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.debug("provider close failed", exc_info=True)

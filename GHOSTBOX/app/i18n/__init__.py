@@ -19,7 +19,7 @@ class _SafeDict(dict[str, Any]):
         return "{" + key + "}"
 
 
-def t(lang: str, key: str, **params: Any) -> str:
+def t(lang: str, key: str, /, **params: Any) -> str:
     table = LANGUAGES.get(lang, RU)
     template = table.get(key)
     if template is None:

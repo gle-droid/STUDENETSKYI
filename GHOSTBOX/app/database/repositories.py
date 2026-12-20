@@ -87,9 +87,7 @@ class ConnectionRepo:
         self.s = session
 
     async def get(self, connection_id: str) -> BusinessConnection | None:
-        return await self.s.scalar(
-            select(BusinessConnection).where(BusinessConnection.connection_id == connection_id)
-        )
+        return await self.s.scalar(select(BusinessConnection).where(BusinessConnection.connection_id == connection_id))
 
     async def upsert(
         self,
@@ -144,10 +142,7 @@ class ConnectionRepo:
 
     async def latest_for_user(self, user_id: int) -> BusinessConnection | None:
         return await self.s.scalar(
-            select(BusinessConnection)
-            .where(BusinessConnection.user_id == user_id)
-            .order_by(BusinessConnection.updated_at.desc())
-            .limit(1)
+            select(BusinessConnection).where(BusinessConnection.user_id == user_id).order_by(BusinessConnection.updated_at.desc()).limit(1)
         )
 
 
@@ -216,9 +211,7 @@ class ChatRepo:
         )
 
     async def set_allowed(self, user_id: int, chat_id: int, allowed: bool) -> bool:
-        result = await self.s.execute(
-            update(Chat).where(Chat.user_id == user_id, Chat.chat_id == chat_id).values(is_allowed=allowed)
-        )
+        result = await self.s.execute(update(Chat).where(Chat.user_id == user_id, Chat.chat_id == chat_id).values(is_allowed=allowed))
         return bool(result.rowcount)
 
     async def set_all_allowed(self, user_id: int, allowed: bool) -> None:
@@ -234,9 +227,7 @@ class SettingsRepo:
         return {row.setting_key: row.setting_value for row in rows}
 
     async def set(self, user_id: int, key: str, value: Any) -> None:
-        row = await self.s.scalar(
-            select(UserSetting).where(UserSetting.user_id == user_id, UserSetting.setting_key == key)
-        )
+        row = await self.s.scalar(select(UserSetting).where(UserSetting.user_id == user_id, UserSetting.setting_key == key))
         if row is None:
             self.s.add(UserSetting(user_id=user_id, setting_key=key, setting_value=value))
         else:
@@ -253,9 +244,7 @@ class ChatSettingsRepo:
 
     async def get(self, user_id: int, chat_id: int, feature: str) -> ChatSetting | None:
         return await self.s.scalar(
-            select(ChatSetting).where(
-                ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id, ChatSetting.feature == feature
-            )
+            select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id, ChatSetting.feature == feature)
         )
 
     async def set(
@@ -263,9 +252,7 @@ class ChatSettingsRepo:
     ) -> ChatSetting:
         row = await self.get(user_id, chat_id, feature)
         if row is None:
-            row = ChatSetting(
-                user_id=user_id, chat_id=chat_id, feature=feature, is_enabled=enabled, configuration=configuration or {}
-            )
+            row = ChatSetting(user_id=user_id, chat_id=chat_id, feature=feature, is_enabled=enabled, configuration=configuration or {})
             self.s.add(row)
         else:
             row.is_enabled = enabled
@@ -281,16 +268,10 @@ class ChatSettingsRepo:
         return (await self.s.scalars(query)).all()
 
     async def for_chat(self, user_id: int, chat_id: int) -> Sequence[ChatSetting]:
-        return (
-            await self.s.scalars(
-                select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id)
-            )
-        ).all()
+        return (await self.s.scalars(select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id))).all()
 
     async def disable_all(self, user_id: int) -> int:
-        result = await self.s.execute(
-            update(ChatSetting).where(ChatSetting.user_id == user_id).values(is_enabled=False)
-        )
+        result = await self.s.execute(update(ChatSetting).where(ChatSetting.user_id == user_id).values(is_enabled=False))
         return int(result.rowcount or 0)
 
     async def delete_all(self, user_id: int) -> None:
@@ -348,9 +329,9 @@ class MessageRepo:
     async def chat_bounds(self, user_id: int, chat_id: int) -> tuple[datetime | None, datetime | None, int]:
         row = (
             await self.s.execute(
-                select(
-                    func.min(StoredMessage.timestamp), func.max(StoredMessage.timestamp), func.count(StoredMessage.id)
-                ).where(StoredMessage.user_id == user_id, StoredMessage.chat_id == chat_id)
+                select(func.min(StoredMessage.timestamp), func.max(StoredMessage.timestamp), func.count(StoredMessage.id)).where(
+                    StoredMessage.user_id == user_id, StoredMessage.chat_id == chat_id
+                )
             )
         ).one()
         return row[0], row[1], int(row[2] or 0)
@@ -376,9 +357,7 @@ class MessageRepo:
     async def delete_older_than(self, user_id: int, before: datetime) -> int:
         ids = select(StoredMessage.id).where(StoredMessage.user_id == user_id, StoredMessage.timestamp < before)
         await self.s.execute(delete(MediaFile).where(MediaFile.message_id.in_(ids)))
-        result = await self.s.execute(
-            delete(StoredMessage).where(StoredMessage.user_id == user_id, StoredMessage.timestamp < before)
-        )
+        result = await self.s.execute(delete(StoredMessage).where(StoredMessage.user_id == user_id, StoredMessage.timestamp < before))
         return int(result.rowcount or 0)
 
     async def delete_all(self, user_id: int, chat_id: int | None = None) -> int:
@@ -404,9 +383,7 @@ class MediaRepo:
 
     async def owner_user_id(self, media_id: int) -> int | None:
         return await self.s.scalar(
-            select(StoredMessage.user_id)
-            .join(MediaFile, MediaFile.message_id == StoredMessage.id)
-            .where(MediaFile.id == media_id)
+            select(StoredMessage.user_id).join(MediaFile, MediaFile.message_id == StoredMessage.id).where(MediaFile.id == media_id)
         )
 
     async def set_status(self, media_id: int, status: str, file_path: str | None = None) -> None:
@@ -416,9 +393,7 @@ class MediaRepo:
         await self.s.execute(update(MediaFile).where(MediaFile.id == media_id).values(**values))
 
     async def pending(self, limit: int = 100) -> Sequence[MediaFile]:
-        return (
-            await self.s.scalars(select(MediaFile).where(MediaFile.status == "pending").order_by(MediaFile.id).limit(limit))
-        ).all()
+        return (await self.s.scalars(select(MediaFile).where(MediaFile.status == "pending").order_by(MediaFile.id).limit(limit))).all()
 
     async def stats(self, user_id: int) -> tuple[int, int]:
         row = (
@@ -474,16 +449,12 @@ class TaskRepo:
     async def running_for_user(self, user_id: int) -> Sequence[ActiveTask]:
         return (
             await self.s.scalars(
-                select(ActiveTask)
-                .where(ActiveTask.user_id == user_id, ActiveTask.status == "running")
-                .order_by(ActiveTask.started_at)
+                select(ActiveTask).where(ActiveTask.user_id == user_id, ActiveTask.status == "running").order_by(ActiveTask.started_at)
             )
         ).all()
 
     async def purge_finished(self, before: datetime) -> int:
-        result = await self.s.execute(
-            delete(ActiveTask).where(ActiveTask.status != "running", ActiveTask.finished_at < before)
-        )
+        result = await self.s.execute(delete(ActiveTask).where(ActiveTask.status != "running", ActiveTask.finished_at < before))
         return int(result.rowcount or 0)
 
 
@@ -567,9 +538,7 @@ class GroupMemberRepo:
         self.s = session
 
     async def upsert(self, chat_id: int, user_id: int, username: str | None, first_name: str | None) -> None:
-        row = await self.s.scalar(
-            select(GroupMember).where(GroupMember.chat_id == chat_id, GroupMember.user_id == user_id)
-        )
+        row = await self.s.scalar(select(GroupMember).where(GroupMember.chat_id == chat_id, GroupMember.user_id == user_id))
         uname = username.lower() if username else None
         if row is None:
             self.s.add(GroupMember(chat_id=chat_id, user_id=user_id, username=uname, first_name=first_name))
@@ -636,9 +605,7 @@ class LogRepo:
 
     async def recent(self, user_id: int, limit: int = 10) -> Sequence[ActionLog]:
         return (
-            await self.s.scalars(
-                select(ActionLog).where(ActionLog.user_id == user_id).order_by(ActionLog.created_at.desc()).limit(limit)
-            )
+            await self.s.scalars(select(ActionLog).where(ActionLog.user_id == user_id).order_by(ActionLog.created_at.desc()).limit(limit))
         ).all()
 
     async def purge_older_than(self, before: datetime) -> int:

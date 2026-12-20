@@ -37,9 +37,7 @@ class ChatModes:
     async def is_enabled(self, user_id: int, chat_id: int, feature: str) -> bool:
         return (await self.get(user_id, chat_id, feature))[0]
 
-    async def set(
-        self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None = None
-    ) -> None:
+    async def set(self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None = None) -> None:
         async with self.db.session() as s:
             row = await ChatSettingsRepo(s).set(user_id, chat_id, feature, enabled, configuration)
             self._cache[(user_id, chat_id, feature)] = (row.is_enabled, dict(row.configuration or {}))

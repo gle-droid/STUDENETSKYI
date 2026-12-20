@@ -40,10 +40,8 @@ class TaskTarget:
 async def notify_target(bot: Bot, target: TaskTarget, text: str, reply_markup: InlineKeyboardMarkup | None = None) -> None:
     if target.kind == "group":
         try:
-            await call_with_retry(
-                lambda: bot.send_message(chat_id=target.chat_id, text=text, reply_markup=reply_markup), max_flood_wait=30
-            )
-        except Exception:  # noqa: BLE001 - notification is best effort
+            await call_with_retry(lambda: bot.send_message(chat_id=target.chat_id, text=text, reply_markup=reply_markup), max_flood_wait=30)
+        except Exception:
             pass
         return
     await notify_user(bot, target.owner_telegram_id, text, reply_markup=reply_markup)

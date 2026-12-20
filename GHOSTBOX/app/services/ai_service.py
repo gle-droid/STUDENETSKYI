@@ -168,9 +168,7 @@ class AIService:
         overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
         async with self._global_limit, semaphore:
             try:
-                response = await asyncio.wait_for(
-                    provider.complete(request, model=resolved.model), timeout=overall_timeout
-                )
+                response = await asyncio.wait_for(provider.complete(request, model=resolved.model), timeout=overall_timeout)
             except TimeoutError as exc:
                 raise AITimeout("overall timeout") from exc
         await self._record_usage(user_id, response.input_tokens, response.output_tokens)
@@ -211,7 +209,7 @@ class AIService:
         try:
             async with self.db.session() as s:
                 await AIUsageRepo(s).add(user_id, datetime.now(UTC).date(), input_tokens, output_tokens)
-        except Exception:  # noqa: BLE001 - usage stats must not break replies
+        except Exception:
             logger.exception("failed to record AI usage")
 
     async def usage_today(self, user_id: int) -> tuple[int, int]:
@@ -316,9 +314,7 @@ def clean_ai_text(text: str) -> str:
     text = (text or "").strip()
     if len(text) >= 2 and (text[0], text[-1]) in _WRAPPING_QUOTES:
         opening, closing = text[0], text[-1]
-        wraps_once = text.count(opening) == 2 if opening == closing else (
-            text.count(opening) == 1 and text.count(closing) == 1
-        )
+        wraps_once = text.count(opening) == 2 if opening == closing else (text.count(opening) == 1 and text.count(closing) == 1)
         if wraps_once:
             text = text[1:-1].strip()
     text = re.sub(r"\n{3,}", "\n\n", text)

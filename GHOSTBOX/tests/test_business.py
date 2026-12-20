@@ -1,0 +1,117 @@
+"""Telegram Business: connection events, dot-commands in personal chats, antidelete, echo."""
+
+from __future__ import annotations
+
+from aiogram.methods import DeleteBusinessMessages, SendDocument, SendMessage
+
+from app.services.chat_modes import ECHO
+from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
+
+
+def dm_texts(app: App) -> list[str]:
+    return [m.text or m.caption or "" for m in app.owner_dm().messages if m.from_user and m.from_user.is_bot]
+
+
+async def connect(app: App) -> None:
+    await app.owner.send("/start")
+    await app.owner_in_business_chat().enable_business_connection()
+
+
+async def owner_user_id(app: App) -> int:
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert user is not None
+    return user.id
+
+
+async def test_connection_is_announced_with_rights(app: App) -> None:
+    await connect(app)
+    last = dm_texts(app)[-1]
+    assert "Telegram Business подключён" in last
+    assert "✅" in last
+    info = await app.services.business.get(CONNECTION_ID)
+    assert info is not None and info.is_enabled and info.can("can_reply")
+
+
+async def test_command_in_business_chat_is_deleted_and_answered_in_dm(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete on")
+    delete = app.env.calls.last(DeleteBusinessMessages)
+    assert delete.business_connection_id == CONNECTION_ID
+    assert "Антиудаление включено" in dm_texts(app)[-1]
+    # nothing was written into the conversation with Марина except the owner's own command
+    replies = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert replies == []
+
+
+async def test_antidelete_reports_deleted_and_edited_messages(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete on")
+    partner = app.partner_in_business_chat()
+    await partner.send("встречаемся в 19:00")
+    message = partner.chat.messages[-1]
+    await partner.edit(message, "встречаемся в 20:00")
+    assert any("Сообщение изменено" in text and "19:00" in text and "20:00" in text for text in dm_texts(app))
+
+    await app.owner_in_business_chat().delete_business_messages([message.message_id])
+    notice = dm_texts(app)[-1]
+    assert "Удалённое сообщение" in notice
+    assert "20:00" in notice
+    assert "Марина" in notice
+
+
+async def test_whitelist_mode_blocks_commands_until_chat_is_allowed(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.services.business.set_chat_mode(user_id, "whitelist")
+    await app.owner_in_business_chat().send(".echo")
+    notice = app.owner_dm().messages[-1]
+    assert "не разрешён" in (notice.text or "")
+    assert not await app.services.modes.is_enabled(user_id, PARTNER_ID, ECHO)
+    allow = notice.reply_markup.inline_keyboard[0][0]
+    await app.owner.click(allow, message=notice)
+    assert await app.services.business.is_chat_allowed(user_id, PARTNER_ID)
+    await app.owner_in_business_chat().send(".echo")
+    assert await app.services.modes.is_enabled(user_id, PARTNER_ID, ECHO)
+
+
+async def test_echo_repeats_only_the_partner(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".echo")
+    await app.partner_in_business_chat().send("привет!")
+    echoed = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert [c.text for c in echoed] == ["привет!"]
+    assert echoed[0].business_connection_id == CONNECTION_ID
+    await app.owner_in_business_chat().send("а это пишу я")
+    echoed = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert len(echoed) == 1, "the owner's own messages are never echoed"
+    await app.owner_in_business_chat().send(".unecho")
+    await app.partner_in_business_chat().send("ещё")
+    assert len([c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]) == 1
+
+
+async def test_disconnect_stops_tasks_and_notifies(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send('.spam "тест" 50 5')
+    user_id = await owner_user_id(app)
+    assert app.services.tasks.find(user_id)
+    await app.owner_in_business_chat().disable_business_connection()
+    assert "отключён" in dm_texts(app)[-1]
+    assert not app.services.tasks.find(user_id)
+
+
+async def test_antichat_builds_and_sends_zip(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete on")
+    for text in ("раз", "два", "три"):
+        await app.partner_in_business_chat().send(text)
+    await app.owner.send(".antichat")
+    choice = app.owner_dm().messages[-1]
+    chat_button = choice.reply_markup.inline_keyboard[0][0]
+    assert "Марина" in chat_button.text
+    await app.owner.click(chat_button, message=choice)
+    options = app.owner_dm().require_message(choice.message_id)
+    build = next(b for row in options.reply_markup.inline_keyboard for b in row if "Собрать" in b.text)
+    await app.owner.click(build, message=options)
+    document = app.env.calls.last(SendDocument)
+    assert document.chat_id == OWNER_ID
+    assert "3 сообщений" in (document.caption or "")

@@ -1,0 +1,237 @@
+"""Telegram Business updates: connection changes, messages, edits and deletions.
+
+Updates arrive with a `business_connection_id`; the owner is the account that connected
+GHOSTBOX. Messages from the owner are "outgoing", messages from the other person
+"incoming". Messages a bot sent on the owner's behalf carry `sender_business_bot` and are
+never answered (loop protection).
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+
+from aiogram import Bot, Router
+from aiogram.types import BusinessConnection, BusinessMessagesDeleted, InlineKeyboardMarkup, Message
+
+from app.commands.parser import parse_command
+from app.commands.registry import ChatKind
+from app.container import Services
+from app.database.models import User
+from app.i18n import t
+from app.integrations.telegram import ChatSender, notify_user
+from app.keyboards.callbacks import ChatCb, NavCb
+from app.keyboards.common import PRIMARY, SUCCESS, btn
+from app.services.business_service import ConnectionInfo, chat_title
+from app.services.chat_modes import ECHO, SOKRAT
+from app.services.context_cache import CachedMessage
+from app.services.notify import TaskTarget
+from app.services.settings_service import Prefs
+from app.utils.formatting import display_name, h
+from app.utils.media import message_text
+
+logger = logging.getLogger(__name__)
+router = Router(name="business")
+
+_cmd_delete_warned: set[int] = set()
+
+
+async def owner_context(services: Services, info: ConnectionInfo) -> tuple[User, Prefs, str] | None:
+    user = await services.users.get(info.user_id)
+    if user is None or user.is_blocked:
+        return None
+    config = services.config
+    if config.allowed_user_ids and user.telegram_id not in config.allowed_user_ids and user.telegram_id not in config.admin_ids:
+        return None  # private mode: connections of other accounts are ignored
+    prefs = await services.settings.prefs(user.id)
+    return user, prefs, services.settings.resolve_language(prefs, user.language_code)
+
+
+def rights_lines(lang: str, info: ConnectionInfo) -> str:
+    from app.services.business_service import USED_RIGHTS
+
+    lines = [t(lang, "biz.rights")]
+    lines += [f"{'✅' if info.can(k) else '❌'} {t(lang, f'right.{k}')}" for k in USED_RIGHTS]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------- connection
+@router.business_connection()
+async def on_connection(connection: BusinessConnection, services: Services) -> None:
+    change = await services.business.apply_update(connection)
+    info = change.info
+    context = await owner_context(services, info)
+    if context is None:
+        return
+    user, _, lang = context
+    menu = InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "biz.btn_chats"), NavCb(to="chats").pack(), PRIMARY)]])
+    if not info.is_enabled:
+        # The owner disconnected GHOSTBOX: stop everything that acts in their chats.
+        # Chat modes (echo, Socrates) stay saved: no updates arrive while disconnected.
+        cancelled = await services.tasks.cancel_where(user.id, status="disconnected")
+        services.sokrat.reset_context(user.id)
+        await services.audit.log(user.id, "business.disconnected", tasks=len(cancelled))
+        if change.created or change.enabled_changed:
+            await notify_user(services.bot, user.telegram_id, t(lang, "biz.event_disconnected"))
+        return
+    if change.created or change.enabled_changed:
+        await services.audit.log(user.id, "business.connected", rights=[k for k, v in info.rights.items() if v])
+        await notify_user(
+            services.bot, user.telegram_id, t(lang, "biz.event_connected", rights=rights_lines(lang, info)), reply_markup=menu
+        )
+        return
+    if change.added_rights or change.removed_rights:
+        changes = [t(lang, "biz.right_added", right=t(lang, f"right.{k}")) for k in change.added_rights]
+        changes += [t(lang, "biz.right_removed", right=t(lang, f"right.{k}")) for k in change.removed_rights]
+        await services.audit.log(user.id, "business.rights_changed", added=change.added_rights, removed=change.removed_rights)
+        await notify_user(services.bot, user.telegram_id, t(lang, "biz.event_rights_changed", changes="\n".join(changes)))
+
+
+# ---------------------------------------------------------------------- messages
+def _is_outgoing(message: Message, info: ConnectionInfo) -> bool:
+    if message.sender_business_bot is not None:
+        return True
+    return message.from_user is not None and message.from_user.id == info.owner_telegram_id
+
+
+def _cached(message: Message, outgoing: bool) -> CachedMessage:
+    sender = message.from_user
+    name = display_name(sender.first_name, sender.last_name, sender.username) if sender else "?"
+    return CachedMessage(
+        message_id=message.message_id,
+        sender_id=sender.id if sender else None,
+        sender_name=name,
+        is_owner=outgoing,
+        text=message_text(message) or "",
+        ts=time.time(),
+    )
+
+
+async def _handle_command(
+    services: Services, bot: Bot, message: Message, info: ConnectionInfo, user: User, prefs: Prefs, lang: str, allowed: bool
+) -> bool:
+    """Run a dot-command typed by the owner. Returns True if the message was a known command."""
+    parsed = parse_command(message.text)
+    if parsed is None or services.registry.get(parsed.name) is None:
+        return False  # ".net" or "...": ordinary text, leave it alone
+    title = chat_title(message.chat)
+    if not allowed:
+        markup = InlineKeyboardMarkup(
+            inline_keyboard=[[btn(t(lang, "dispatch.btn_allow_chat"), ChatCb(action="allow_now", chat_id=message.chat.id).pack(), SUCCESS)]]
+        )
+        await notify_user(
+            bot, user.telegram_id, t(lang, "dispatch.chat_not_allowed", chat=h(title), name=h(parsed.name)), reply_markup=markup
+        )
+        return True
+    if prefs.get("business.delete_commands"):
+        sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id)
+        deleted = info.can("can_delete_all_messages") and await sender.delete([message.message_id])
+        if not deleted and user.id not in _cmd_delete_warned:
+            _cmd_delete_warned.add(user.id)
+            await notify_user(bot, user.telegram_id, t(lang, "biz.cmd_not_deleted"))
+    await services.dispatcher.dispatch(bot=bot, message=message, kind=ChatKind.BUSINESS, user=user, lang=lang, prefs=prefs, connection=info)
+    return True
+
+
+@router.business_message()
+async def on_business_message(message: Message, bot: Bot, services: Services) -> None:
+    if not message.business_connection_id:
+        return
+    info = await services.business.get(message.business_connection_id)
+    if info is None or not info.is_enabled:
+        return
+    context = await owner_context(services, info)
+    if context is None:
+        return
+    user, prefs, lang = context
+    outgoing = _is_outgoing(message, info)
+    chat = await services.business.touch_chat(info, message.chat)
+
+    if outgoing and message.sender_business_bot is None and message.text:
+        if await _handle_command(services, bot, message, info, user, prefs, lang, chat.is_allowed):
+            return
+    if not chat.is_allowed:
+        return  # GHOSTBOX ignores chats the owner did not allow
+
+    if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
+        await services.store.store(
+            user_id=user.id,
+            connection_id=info.connection_id,
+            message=message,
+            is_outgoing=outgoing,
+            with_media=bool(prefs.get("storage.media")),
+        )
+    cached = _cached(message, outgoing)
+    services.context_cache.add(user.id, message.chat.id, cached)
+
+    if outgoing:
+        return  # echo and Socrates only react to the other person
+    if not info.can("can_reply"):
+        return
+    if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
+        sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+        await services.echo.handle_incoming(user.id, sender, message)
+    if cached.text and await services.modes.is_enabled(user.id, message.chat.id, SOKRAT):
+        target = TaskTarget(
+            user_id=user.id,
+            owner_telegram_id=user.telegram_id,
+            chat_id=message.chat.id,
+            chat_title=chat.title,
+            kind=ChatKind.BUSINESS.value,
+            business_connection_id=info.connection_id,
+            lang=lang,
+        )
+        services.sokrat.on_incoming(target, cached)
+
+
+@router.edited_business_message()
+async def on_business_edit(message: Message, bot: Bot, services: Services) -> None:
+    if not message.business_connection_id:
+        return
+    info = await services.business.get(message.business_connection_id)
+    if info is None or not info.is_enabled:
+        return
+    context = await owner_context(services, info)
+    if context is None:
+        return
+    user, prefs, lang = context
+    if not await services.business.is_chat_allowed(user.id, message.chat.id):
+        return
+    outgoing = _is_outgoing(message, info)
+    text = message_text(message)
+    if text:
+        services.context_cache.update_text(user.id, message.chat.id, message.message_id, text)
+
+    if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
+        result = await services.store.record_edit(user.id, message)
+        notify = prefs.get("antidelete.enabled") and prefs.get("antidelete.edits") and (not outgoing or prefs.get("antidelete.own"))
+        if result is not None and notify:
+            await services.antidelete.notify_edited(
+                owner_telegram_id=user.telegram_id, lang=lang, chat_title=chat_title(message.chat), result=result
+            )
+    if not outgoing and info.can("can_reply") and await services.modes.is_enabled(user.id, message.chat.id, ECHO):
+        await services.echo.handle_edit(ChatSender(bot, message.chat.id, business_connection_id=info.connection_id), message)
+
+
+@router.deleted_business_messages()
+async def on_business_deleted(event: BusinessMessagesDeleted, services: Services) -> None:
+    info = await services.business.get(event.business_connection_id)
+    if info is None:
+        return
+    context = await owner_context(services, info)
+    if context is None:
+        return
+    user, prefs, lang = context
+    if not (prefs.get("storage.enabled") or prefs.get("antidelete.enabled")):
+        return
+    rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
+    if rows and prefs.get("antidelete.enabled"):
+        sent = await services.antidelete.notify_deleted(
+            owner_telegram_id=user.telegram_id,
+            lang=lang,
+            tz=str(prefs.get("timezone")),
+            prefs=prefs,
+            chat_title=chat_title(event.chat),
+            rows=rows,
+        )
+        await services.audit.log(user.id, "antidelete.notified", chat_id=event.chat.id, found=len(rows), sent=sent)

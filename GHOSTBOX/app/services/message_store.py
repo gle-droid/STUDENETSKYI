@@ -204,9 +204,7 @@ class MessageStore:
             MediaInfo(media.media_type, media.file_id, media.file_unique_id, media.file_size, media.mime_type, media.file_name)
         )
         file_id, unique = media.file_id, media.file_unique_id or str(media.id)
-        relative = Path("media") / str(int(owner)) / str(int(chat_id)) / (
-            f"{int(message_id)}_{_SAFE_NAME.sub('', unique)[:64]}.{info_ext}"
-        )
+        relative = Path("media") / str(int(owner)) / str(int(chat_id)) / (f"{int(message_id)}_{_SAFE_NAME.sub('', unique)[:64]}.{info_ext}")
         destination = self.config.storage_dir / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         status = "saved"

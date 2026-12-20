@@ -11,11 +11,11 @@ import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
-from typing import Annotated
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     webhook_secret: SecretStr | None = None
     webhook_host: str = "0.0.0.0"
     webhook_port: int = 8080
+    telegram_auto_settings: bool = False  # on start: enable Business Mode + read group messages via setMySettings
 
     # --- Storage --------------------------------------------------------
     database_url: str = f"sqlite+aiosqlite:///{(BASE_DIR / 'storage' / 'ghostbox.db').as_posix()}"
@@ -103,9 +104,7 @@ class Settings(BaseSettings):
     ai_shared_key_enabled: bool = True  # users without a personal key use AI_API_KEY
     ai_daily_requests_per_user: int = Field(default=200, ge=0)
     ai_daily_tokens_per_user: int = Field(default=300_000, ge=0)
-    ai_allowed_providers: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["anthropic", "openai_compatible"]
-    )
+    ai_allowed_providers: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["anthropic", "openai_compatible"])
 
     # --- Limits ---------------------------------------------------------
     max_message_length: int = Field(default=4000, ge=200, le=4096)
@@ -190,7 +189,7 @@ class Settings(BaseSettings):
         return None if value in ("", None) else value
 
     @model_validator(mode="after")
-    def _check_consistency(self) -> "Settings":
+    def _check_consistency(self) -> Settings:
         if self.ai_provider is not AIProviderName.NONE:
             if not self.ai_model:
                 raise ValueError("AI_MODEL is required when AI_PROVIDER is set")
@@ -208,7 +207,7 @@ class Settings(BaseSettings):
             except (ValueError, TypeError) as exc:
                 raise ValueError(
                     "ENCRYPTION_KEY must be a Fernet key "
-                    "(generate: python -c \"from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())\")"
+                    '(generate: python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())")'
                 ) from exc
         return self
 

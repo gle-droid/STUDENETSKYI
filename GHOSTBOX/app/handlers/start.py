@@ -1,0 +1,64 @@
+"""/start, /menu, /help, /settings, /stop and /cancel in the DM with the bot."""
+
+from __future__ import annotations
+
+from aiogram import F, Router
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.types import Message
+
+from app.container import Services
+from app.database.models import User
+from app.handlers.menu import help_screen, main_screen
+from app.i18n import t
+from app.services.settings_service import Prefs
+
+router = Router(name="start")
+router.message.filter(F.chat.type == "private")
+
+
+@router.message(CommandStart())
+async def cmd_start(
+    message: Message, command: CommandObject, services: Services, user: User, lang: str, state: FSMContext, user_created: bool
+) -> None:
+    await state.clear()
+    if user_created:
+        await services.audit.log(user.id, "user.registered")
+    if command.args == "fakechat":
+        from app.handlers.fakechat import start_wizard
+
+        await start_wizard(services, message.chat.id, lang, state)
+        return
+    await services.ui.show(message.chat.id, lang, await main_screen(services, user, lang))
+
+
+@router.message(Command("menu"))
+async def cmd_menu(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await services.ui.show(message.chat.id, lang, await main_screen(services, user, lang))
+
+
+@router.message(Command("help"))
+async def cmd_help(message: Message, services: Services, lang: str) -> None:
+    await services.ui.show(message.chat.id, lang, help_screen(lang))
+
+
+@router.message(Command("settings"))
+async def cmd_settings(message: Message, services: Services, user: User, lang: str, prefs: Prefs, state: FSMContext) -> None:
+    from app.handlers.settings import settings_screen
+
+    await state.clear()
+    await services.ui.show(message.chat.id, lang, await settings_screen(services, user, lang, prefs))
+
+
+@router.message(Command("stop"))
+async def cmd_stop(message: Message, services: Services, user: User, lang: str) -> None:
+    handles = await services.tasks.cancel_where(user.id, status="cancelled")
+    await services.audit.log(user.id, "stop", count=len(handles))
+    await message.answer(t(lang, "stop.done", count=len(handles)) if handles else t(lang, "stop.none"))
+
+
+@router.message(Command("cancel"))
+async def cmd_cancel(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer(t(lang, "cancelled"))

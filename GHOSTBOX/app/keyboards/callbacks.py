@@ -49,6 +49,7 @@ class ArcCb(CallbackData, prefix="ar"):
 class PrintCb(CallbackData, prefix="pr"):
     chat_id: int
     page: int = 0
+    minutes: int = 0
 
 
 class FcCb(CallbackData, prefix="fc"):

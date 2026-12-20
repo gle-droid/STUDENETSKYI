@@ -15,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus, MessageEntityType
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
-from aiogram.types import ChatMemberRestricted, ChatPermissions, Message, User as TgUser
+from aiogram.types import ChatMemberRestricted, ChatPermissions, Message
+from aiogram.types import User as TgUser
 
 from app.commands.errors import CommandError
 from app.database.database import Database
@@ -93,7 +94,7 @@ class ModerationService:
         try:
             async with self.db.session() as s:
                 await GroupMemberRepo(s).upsert(chat_id, user.id, user.username, user.first_name)
-        except Exception:  # noqa: BLE001 - cache only
+        except Exception:
             logger.exception("failed to remember group member")
 
     # ------------------------------------------------------------------ target
@@ -136,9 +137,7 @@ class ModerationService:
             raise CommandError("mute.not_member")
 
     # ------------------------------------------------------------------ actions
-    async def mute(
-        self, *, chat_id: int, actor_id: int | None, target: Target, duration: Duration, reason: str | None
-    ) -> datetime | None:
+    async def mute(self, *, chat_id: int, actor_id: int | None, target: Target, duration: Duration, reason: str | None) -> datetime | None:
         await self._check_target(chat_id, actor_id, target)
         expires_at = datetime.now(UTC) + timedelta(seconds=duration.seconds) if duration.seconds else None
         try:
@@ -220,9 +219,7 @@ class ModerationService:
                 await ModerationRepo(s).set_status(record.id, "expired")
             processed += 1
             try:
-                await self.bot.send_message(
-                    chat_id=record.chat_id, text=t(lang, "mute.auto_unmuted", user=mention(target))
-                )
+                await self.bot.send_message(chat_id=record.chat_id, text=t(lang, "mute.auto_unmuted", user=mention(target)))
             except TelegramAPIError:
                 pass
         return processed

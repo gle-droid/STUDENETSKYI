@@ -161,9 +161,7 @@ class ChatSender:
             max_flood_wait=self.max_flood_wait,
         )
 
-    async def edit_caption(
-        self, message_id: int, caption: str | None, entities: Sequence[MessageEntity] | None = None
-    ) -> None:
+    async def edit_caption(self, message_id: int, caption: str | None, entities: Sequence[MessageEntity] | None = None) -> None:
         await call_with_retry(
             lambda: self.bot.edit_message_caption(
                 chat_id=self.chat_id,
@@ -213,7 +211,8 @@ class ChatSender:
                 return bool(
                     await call_with_retry(
                         lambda: self.bot.delete_business_messages(
-                            business_connection_id=self.business_connection_id, message_ids=ids  # type: ignore[arg-type]
+                            business_connection_id=self.business_connection_id,
+                            message_ids=ids,  # type: ignore[arg-type]
                         ),
                         max_flood_wait=self.max_flood_wait,
                     )
@@ -240,9 +239,7 @@ async def notify_user(
     """Send a service message to a user's DM with the bot; swallow 'bot blocked' errors."""
     try:
         return await call_with_retry(
-            lambda: bot.send_message(
-                chat_id=telegram_id, text=text, reply_markup=reply_markup, parse_mode=parse_mode
-            ),
+            lambda: bot.send_message(chat_id=telegram_id, text=text, reply_markup=reply_markup, parse_mode=parse_mode),
             max_flood_wait=30,
         )
     except TelegramForbiddenError:

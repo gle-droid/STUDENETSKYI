@@ -39,9 +39,9 @@ EMOJI_BITMAP_SIZE = 109  # NotoColorEmoji only has bitmap strikes at this size
 
 LINE_RE = re.compile(r"^\s*(?:\[(\d{1,2}):(\d{2})\]\s*)?([12])\s*[:：]\s?(.*)$")
 EMOJI_RE = re.compile(
-    "(?:[\U0001F1E6-\U0001F1FF]{2})|(?:[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002B00-\U00002BFF\U0001F1E6-\U0001F1FF]"
-    "[\U0001F3FB-\U0001F3FF\uFE0F\u20E3]*"
-    "(?:\u200D[\U0001F000-\U0001FAFF\U00002600-\U000027BF][\U0001F3FB-\U0001F3FF\uFE0F]*)*)"
+    "(?:[\U0001f1e6-\U0001f1ff]{2})|(?:[\U0001f000-\U0001faff\U00002600-\U000027bf\U00002b00-\U00002bff\U0001f1e6-\U0001f1ff]"
+    "[\U0001f3fb-\U0001f3ff\ufe0f\u20e3]*"
+    "(?:\u200d[\U0001f000-\U0001faff\U00002600-\U000027bf][\U0001f3fb-\U0001f3ff\ufe0f]*)*)"
 )
 
 THEMES = {
@@ -176,9 +176,7 @@ class FakechatRenderer:
     SCALE = 2
     WIDTH = 540
 
-    def __init__(
-        self, font_path: Path | None = None, bold_path: Path | None = None, emoji_path: Path | None = None
-    ) -> None:
+    def __init__(self, font_path: Path | None = None, bold_path: Path | None = None, emoji_path: Path | None = None) -> None:
         self.font_path = _first_existing(FONT_CANDIDATES, font_path)
         self.bold_path = _first_existing(BOLD_CANDIDATES, bold_path) or self.font_path
         self.emoji_path = _first_existing(EMOJI_CANDIDATES, emoji_path)
@@ -186,7 +184,7 @@ class FakechatRenderer:
 
     # ------------------------------------------------------------------ text runs
     def _px(self, value: float) -> int:
-        return int(round(value * self.SCALE))
+        return round(value * self.SCALE)
 
     def _runs(self, text: str) -> list[tuple[str, bool]]:
         runs: list[tuple[str, bool]] = []
@@ -310,8 +308,9 @@ class FakechatRenderer:
         font = _font(self.bold_path, int(size * 0.4))
         draw = ImageDraw.Draw(avatar)
         box = draw.textbbox((0, 0), letters, font=font)
-        draw.text(((size - (box[2] - box[0])) / 2 - box[0], (size - (box[3] - box[1])) / 2 - box[1]), letters,
-                  font=font, fill=(255, 255, 255))
+        draw.text(
+            ((size - (box[2] - box[0])) / 2 - box[0], (size - (box[3] - box[1])) / 2 - box[1]), letters, font=font, fill=(255, 255, 255)
+        )
         return avatar
 
     # ------------------------------------------------------------------ render
@@ -361,7 +360,7 @@ class FakechatRenderer:
         draw.text((px(64), px(34)), "online", font=small, fill=theme["header_sub"])
 
         small_avatar = px(30)
-        for message, lines, bubble_w, bubble_h, top, extra_line in layouts:
+        for message, lines, bubble_w, bubble_h, top, _extra_line in layouts:
             outgoing = message.side == 2
             if outgoing:
                 x0 = width - px(12) - small_avatar - px(8) - bubble_w

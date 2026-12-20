@@ -30,6 +30,8 @@ from app.services.spam_service import SpamService
 from app.services.task_manager import TaskManager
 from app.services.typing_service import TypingService
 from app.services.user_service import UserService
+from app.ui.banners import BannerStore
+from app.ui.screen import ScreenPresenter
 from app.utils.crypto import SecretBox
 
 
@@ -62,6 +64,8 @@ class Services:
     privacy: PrivacyService
     retention: RetentionService
     dispatcher: CommandDispatcher
+    banners: BannerStore
+    ui: ScreenPresenter
 
     async def close(self) -> None:
         await self.sokrat.shutdown()
@@ -82,6 +86,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     archive = ArchiveService(db, bot, store, config)
     business = BusinessService(db, bot, settings)
     sokrat = SokratService(bot, ai, modes, cache, config, audit)
+    banners = BannerStore(config.storage_dir / "banners")
     services = Services(
         config=config,
         db=db,
@@ -110,6 +115,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
         retention=RetentionService(db, config, store, settings, archive),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)
+        banners=banners,
+        ui=ScreenPresenter(bot, banners),
     )
     services.dispatcher = CommandDispatcher(registry, services)
     return services

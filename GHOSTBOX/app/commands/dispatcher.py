@@ -57,6 +57,7 @@ class CommandDispatcher:
         prefs: Prefs,
         connection: ConnectionInfo | None = None,
         text: str | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> tuple[DispatchResult, CommandContext | None]:
         parsed = parse_command(text if text is not None else message.text)
         if parsed is None:
@@ -86,6 +87,7 @@ class CommandDispatcher:
             command=parsed,
             spec=spec,
             connection=connection,
+            extra=dict(extra or {}),
         )
         await self._run(ctx, spec, parsed)
         return DispatchResult.HANDLED, ctx
@@ -125,9 +127,7 @@ class CommandDispatcher:
             if len(self._last_use) > 20000:
                 self._prune_cooldowns()
 
-        await self.services.audit.log(
-            ctx.user.id, f"command.{spec.name}", "started", kind=ctx.kind.value, chat_id=ctx.chat_id
-        )
+        await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "started", kind=ctx.kind.value, chat_id=ctx.chat_id)
         try:
             await spec.handler(ctx, args)
         except UsageError as exc:

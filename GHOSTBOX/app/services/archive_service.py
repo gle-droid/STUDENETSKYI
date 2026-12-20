@@ -64,8 +64,7 @@ LABELS = {
         "missing_pending": "ещё не скачано",
         "missing_disabled": "медиа не включены в архив",
         "missing_not_saved": "медиа не сохранялись",
-        "months": ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября",
-                   "октября", "ноября", "декабря"],
+        "months": ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
     },
     "en": {
         "archive": "GHOSTBOX archive",
@@ -84,8 +83,20 @@ LABELS = {
         "missing_pending": "not downloaded yet",
         "missing_disabled": "media excluded from the archive",
         "missing_not_saved": "media was not stored",
-        "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-                   "October", "November", "December"],
+        "months": [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
     },
 }
 

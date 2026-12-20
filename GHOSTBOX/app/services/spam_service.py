@@ -60,9 +60,7 @@ class SpamService:
     async def _run(self, handle: TaskHandle) -> None:
         cfg = handle.config
         target = TaskTarget.from_config(cfg)
-        sender = ChatSender(
-            self.bot, target.chat_id, target.business_connection_id, max_flood_wait=self.config.spam_max_flood_wait
-        )
+        sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=self.config.spam_max_flood_wait)
         try:
             while cfg["sent"] < cfg["count"]:
                 try:

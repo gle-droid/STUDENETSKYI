@@ -78,9 +78,7 @@ class AntideleteService:
             )
             return
 
-        header = t(
-            lang, "antidelete.notice_media", chat=h(chat_title), author=author_label(row), time=when, type=media.media_type
-        )
+        header = t(lang, "antidelete.notice_media", chat=h(chat_title), author=author_label(row), time=when, type=media.media_type)
         await notify_user(self.bot, owner, header)
         caption = truncate(row.text, TELEGRAM_CAPTION_LIMIT) if row.text else None
         source: InputFile | str | None = None
@@ -117,9 +115,7 @@ class AntideleteService:
         factory = senders.get(media_type) or senders["document"]
         return await call_with_retry(factory, max_flood_wait=30)
 
-    async def notify_edited(
-        self, *, owner_telegram_id: int, lang: str, chat_title: str, result: EditResult
-    ) -> None:
+    async def notify_edited(self, *, owner_telegram_id: int, lang: str, chat_title: str, result: EditResult) -> None:
         empty = t(lang, "antidelete.no_text")
         await notify_user(
             self.bot,

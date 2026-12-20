@@ -86,7 +86,7 @@ class RetentionService:
             days = int(prefs.get("storage.retention_days"))
             try:
                 stats["messages"] += await self.store.purge_expired(user_id, now - timedelta(days=days))
-            except Exception:  # noqa: BLE001 - one user must not stop the job
+            except Exception:
                 logger.exception("retention failed for user %s", user_id)
         async with self.db.session() as s:
             stats["logs"] = await LogRepo(s).purge_older_than(now - timedelta(days=self.config.log_retention_days))

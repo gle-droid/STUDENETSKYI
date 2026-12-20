@@ -47,7 +47,7 @@ class RedactingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             message = record.getMessage()
-        except Exception:  # noqa: BLE001 - never break logging
+        except Exception:
             return True
         redacted = self.redact(message)
         if record.exc_info:
@@ -87,9 +87,7 @@ def setup_logging(level: str, log_dir: Path, secrets: list[str]) -> None:
     console.addFilter(redactor)
     root.addHandler(console)
 
-    file_handler = RotatingFileHandler(
-        log_dir / "ghostbox.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
-    )
+    file_handler = RotatingFileHandler(log_dir / "ghostbox.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8")
     file_handler.setFormatter(fmt)
     file_handler.addFilter(redactor)
     root.addHandler(file_handler)

@@ -13,6 +13,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from app.database.database import Database
@@ -71,9 +72,7 @@ class TaskManager:
         return [
             h
             for h in self._handles.values()
-            if h.user_id == user_id
-            and (chat_id is None or h.chat_id == chat_id)
-            and (task_type is None or h.task_type == task_type)
+            if h.user_id == user_id and (chat_id is None or h.chat_id == chat_id) and (task_type is None or h.task_type == task_type)
         ]
 
     def get(self, task_id: int) -> TaskHandle | None:
@@ -101,6 +100,7 @@ class TaskManager:
                 raise TaskConflict(same[0])
             if len(self.find(user_id)) >= self.max_per_user:
                 raise TooManyTasks()
+            config = {**config, "started_at": datetime.now(UTC).isoformat()}
             async with self.db.session() as s:
                 row = await TaskRepo(s).create(user_id, chat_id, task_type, dict(config), business_connection_id)
             handle = TaskHandle(row.id, user_id, chat_id, task_type, business_connection_id, dict(config))
@@ -110,9 +110,7 @@ class TaskManager:
     async def adopt(self, row: ActiveTask, runner: Runner) -> TaskHandle:
         """Resume a task restored from the database (keeps the same id)."""
         async with self._lock:
-            handle = TaskHandle(
-                row.id, row.user_id, row.chat_id, row.task_type, row.business_connection_id, dict(row.configuration)
-            )
+            handle = TaskHandle(row.id, row.user_id, row.chat_id, row.task_type, row.business_connection_id, dict(row.configuration))
             self._launch(handle, runner)
             return handle
 
@@ -129,7 +127,7 @@ class TaskManager:
             raise
         except TaskStopped as exc:
             status, error = exc.status, exc.reason
-        except Exception as exc:  # noqa: BLE001 - recorded and logged
+        except Exception as exc:
             logger.exception("task %s#%s crashed", handle.task_type, handle.task_id)
             status, error = "failed", str(exc)
         finally:
@@ -139,7 +137,7 @@ class TaskManager:
                     await asyncio.shield(self._finish(handle, status, error))
             except asyncio.CancelledError:
                 pass
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("failed to record task %s status", handle.task_id)
             finally:
                 handle.done.set()
@@ -154,7 +152,7 @@ class TaskManager:
         try:
             async with self.db.session() as s:
                 await TaskRepo(s).update_configuration(handle.task_id, dict(handle.config))
-        except Exception:  # noqa: BLE001 - progress is best effort
+        except Exception:
             logger.warning("failed to save progress of task %s", handle.task_id, exc_info=True)
 
     async def cancel(self, task_id: int, status: str = "cancelled", user_id: int | None = None) -> TaskHandle | None:
@@ -189,7 +187,7 @@ class TaskManager:
             if resumer is not None:
                 try:
                     ok = await resumer(row)
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logger.exception("failed to resume task %s", row.id)
             if ok:
                 resumed += 1

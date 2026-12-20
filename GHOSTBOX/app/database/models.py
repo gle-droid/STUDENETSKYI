@@ -78,9 +78,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
-    connections: Mapped[list[BusinessConnection]] = relationship(
-        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
-    )
+    connections: Mapped[list[BusinessConnection]] = relationship(back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class BusinessConnection(Base):

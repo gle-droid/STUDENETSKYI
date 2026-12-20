@@ -51,7 +51,7 @@ class CommandContext:
     def is_business(self) -> bool:
         return self.kind is ChatKind.BUSINESS
 
-    def t(self, key: str, **params: Any) -> str:
+    def t(self, key: str, /, **params: Any) -> str:
         return t(self.lang, key, **params)
 
     async def reply(self, text: str, reply_markup: InlineKeyboardMarkup | None = None) -> Message | None:
