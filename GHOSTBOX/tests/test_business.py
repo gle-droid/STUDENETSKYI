@@ -187,7 +187,7 @@ async def test_large_spam_needs_the_recipients_consent(app: App, monkeypatch) ->
     await app.owner_in_business_chat().send('.spam "x" 120 0.1')
     assert len(requests()) == 1
     assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "nothing is sent before consent"
-    week = requests()[-1].reply_markup.inline_keyboard[0][2]
+    week = requests()[-1].reply_markup.inline_keyboard[0][0]
     await app.owner_in_business_chat().click(week)
     assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "the sender cannot approve for the recipient"
     await app.partner_in_business_chat().click(week)

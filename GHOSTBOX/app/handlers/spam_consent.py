@@ -1,7 +1,7 @@
 """Recipient consent for a large `.spam` in a private (Business) chat.
 
 Above `SPAM_FREE_COUNT` messages GHOSTBOX needs the other person's permission for this chat.
-They choose "once", "24 hours" or "7 days"; while it is valid no new request is sent. They can
+One tap on "Разрешить" is enough: it stays valid until they revoke it, so no new request is sent. They can
 revoke it at any moment (button or the word "стоп"/"stop"): the running spam stops at once.
 The permission is stored per (owner, chat) in `chat_settings`, so it survives restarts.
 """
@@ -36,7 +36,7 @@ router = Router(name="spam_consent")
 
 CONSENT = "spam_ok"  # chat mode key
 REQUEST_TTL = 600.0  # seconds a request waits for an answer
-CHOICES = {"once": None, "1d": 86400, "7d": 7 * 86400}
+CHOICES = {"ok": None}  # "Разрешить": valid until the recipient revokes it
 STOP_WORDS = {"стоп", "stop"}
 
 
@@ -112,7 +112,7 @@ async def ask_consent(ctx: CommandContext, text: str, count: int, interval: floa
     def choice(key: str, style: str | None = SUCCESS):  # type: ignore[no-untyped-def]
         return btn(t(ctx.lang, f"spam.consent_{key}"), SpamOkCb(token=token, choice=key).pack(), style)
 
-    markup = InlineKeyboardMarkup(inline_keyboard=[[choice("once"), choice("1d"), choice("7d")], [choice("no", DANGER)]])
+    markup = InlineKeyboardMarkup(inline_keyboard=[[choice("ok"), choice("no", DANGER)]])
     message = await ctx.bot.send_message(
         chat_id=ctx.chat_id,
         text=t(ctx.lang, "spam.consent_ask", owner=owner, count=count),
@@ -157,10 +157,10 @@ async def on_consent(callback: CallbackQuery, callback_data: SpamOkCb, bot: Bot,
 
     seconds = CHOICES[callback_data.choice]
     until = None if seconds is None else int(time.time()) + seconds
-    await services.modes.set(target.user_id, target.chat_id, CONSENT, True, {"until": until, "once": seconds is None})
+    await services.modes.set(target.user_id, target.chat_id, CONSENT, True, {"until": until, "once": False})
     await services.audit.log(target.user_id, "spam.consent_given", chat_id=target.chat_id, choice=callback_data.choice)
     if until is None:
-        status = t(lang, "spam.consent_given_once", count=item.count)
+        status = t(lang, "spam.consent_given_forever")
     else:
         status = t(lang, "spam.consent_given_until", until=datetime.fromtimestamp(until, UTC).strftime("%d.%m %H:%M UTC"))
     revoke_kb = InlineKeyboardMarkup(
