@@ -14,7 +14,8 @@ from app.database.repositories import ChatSettingsRepo
 ECHO = "echo"
 SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
-CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST)
+MEME = "meme"  # auto-memes: every partner message gets a meme picture
+CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST, MEME)
 
 
 class ChatModes:

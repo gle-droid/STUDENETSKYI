@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+import httpx
 import pytest
 from aiogram.methods import DeleteMessage, SendMessage
 from cryptography.fernet import Fernet
@@ -143,3 +144,38 @@ async def test_disallowed_personal_provider_falls_back_to_default(app: App, fake
     app.config.ai_allowed_providers = ["anthropic"]
     resolved = await app.services.ai.resolve(user.id)
     assert resolved is not None and resolved.provider == "anthropic" and resolved.model == "claude-opus-5-5"
+
+
+async def test_auto_meme_sends_an_internet_picture_and_stops_on_stop_word(app: App) -> None:
+    from aiogram.methods import SendPhoto
+
+    from app.services.meme_source import MemeSource
+
+    def reddit(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "memes": [
+                    {"url": "https://i.redd.it/nsfw.jpg", "nsfw": True, "spoiler": False},
+                    {"url": "https://v.redd.it/video", "nsfw": False, "spoiler": False},
+                    {"url": "https://i.redd.it/blob.jpg", "nsfw": False, "spoiler": False},
+                ]
+            },
+        )
+
+    app.services.meme_mode.source = MemeSource(["cursedimages"], transport=httpx.MockTransport(reddit))
+    app.services.meme_mode.debounce = 0.01
+    app.services.meme_mode.cooldown = 0
+    await connect(app)
+    await app.owner_in_business_chat().send(".meme")
+    await app.partner_in_business_chat().send("я опять проспал")
+    for _ in range(100):
+        photos = [c for c in app.env.calls.all(SendPhoto) if c.chat_id == PARTNER_ID]
+        if photos:
+            break
+        await asyncio.sleep(0.02)
+    assert photos and photos[0].photo == "https://i.redd.it/blob.jpg"  # the only safe image post
+    assert photos[0].business_connection_id is not None
+
+    await app.partner_in_business_chat().send("стоп")
+    assert not await app.services.meme_mode.is_enabled(1, PARTNER_ID)

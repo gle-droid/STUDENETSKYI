@@ -128,6 +128,10 @@ class Settings(BaseSettings):
     print_max_minutes: int = Field(default=60, ge=1, le=720)
     print_default_minutes: int = Field(default=10, ge=1, le=720)
     sokrat_daily_replies_per_chat: int = Field(default=100, ge=1, le=10_000)
+    # Auto-memes: subreddits with absurd / cursed pictures (fetched through meme-api.com)
+    meme_subreddits: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["cursedimages", "blursedimages", "hmmm", "Weird", "surrealmemes"]
+    )
     archive_workers: int = Field(default=2, ge=1, le=8)
     media_download_workers: int = Field(default=3, ge=1, le=16)
 
@@ -143,6 +147,14 @@ class Settings(BaseSettings):
             return _split_ints(value)
         except ValueError as exc:  # pragma: no cover - error message path
             raise ValueError("must be a comma-separated list of numeric Telegram IDs") from exc
+
+    @field_validator("meme_subreddits", mode="before")
+    @classmethod
+    def _parse_subreddits(cls, value: object) -> list[str]:
+        subreddits = [s.removeprefix("r/") for s in _split_strs(value)]
+        if not subreddits:
+            raise ValueError("at least one subreddit is needed")
+        return subreddits
 
     @field_validator("ai_allowed_providers", mode="before")
     @classmethod

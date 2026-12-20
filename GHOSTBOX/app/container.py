@@ -20,6 +20,8 @@ from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
 from app.services.fakechat_service import FakechatRenderer
+from app.services.meme_mode import AutoMemeService
+from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
 from app.services.moderation_service import ModerationService
 from app.services.privacy_service import PrivacyService, RetentionService
@@ -59,6 +61,7 @@ class Services:
     sokrat: SokratService
     roast: RoastService
     roast_mode: AutoRoastService
+    meme_mode: AutoMemeService
     bull: BullService
     store: MessageStore
     antidelete: AntideleteService
@@ -74,6 +77,7 @@ class Services:
     async def close(self) -> None:
         await self.sokrat.shutdown()
         await self.roast_mode.shutdown()
+        await self.meme_mode.shutdown()
         await self.tasks.shutdown()
         await self.store.stop_workers()
         await self.ai.close()
@@ -115,6 +119,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         sokrat=sokrat,
         roast=RoastService(ai, db, cache),
         roast_mode=AutoRoastService(bot, ai, modes, cache, config, audit, settings),
+        meme_mode=AutoMemeService(bot, ai, modes, cache, config, audit, MemeSource(config.meme_subreddits)),
         bull=BullService(settings),
         store=store,
         antidelete=AntideleteService(bot, store),

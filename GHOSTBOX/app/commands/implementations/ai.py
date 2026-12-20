@@ -1,4 +1,4 @@
-"""AI: .roast/.unroast, .sokrat/.unsokrat."""
+"""AI: .roast/.unroast, .meme/.unmeme, .sokrat/.unsokrat."""
 
 from __future__ import annotations
 
@@ -75,6 +75,17 @@ async def unroast(ctx: CommandContext, _: None) -> None:
     await ctx.reply(ctx.t("roast.disabled", chat=h(ctx.chat_title)))
 
 
+async def meme(ctx: CommandContext, _: None) -> None:
+    await ctx.services.meme_mode.enable(ctx.user.id, ctx.chat_id)
+    await ctx.reply(ctx.t("meme.enabled", chat=h(ctx.chat_title)))
+
+
+async def unmeme(ctx: CommandContext, _: None) -> None:
+    if not await ctx.services.meme_mode.disable(ctx.user.id, ctx.chat_id):
+        raise CommandError("meme.already_off")
+    await ctx.reply(ctx.t("meme.disabled", chat=h(ctx.chat_title)))
+
+
 async def unsokrat(ctx: CommandContext, _: None) -> None:
     if not await ctx.services.sokrat.disable(ctx.user.id, ctx.chat_id):
         raise CommandError("sokrat.already_off")
@@ -83,6 +94,7 @@ async def unsokrat(ctx: CommandContext, _: None) -> None:
 
 def register(registry: CommandRegistry, style_count: int) -> None:
     registry.add_feature(Feature("roast", Category.AI, "🔥", ("roast", "unroast"), order=10))
+    registry.add_feature(Feature("meme", Category.AI, "🖼", ("meme", "unmeme"), order=15))
     registry.add_feature(Feature("sokrat", Category.AI, "🏛", ("sokrat", "unsokrat"), order=20))
     registry.add(
         CommandSpec(
@@ -97,5 +109,8 @@ def register(registry: CommandRegistry, style_count: int) -> None:
         )
     )
     registry.add(CommandSpec("unroast", "roast", unroast, PERSONAL, parse=no_args, toggleable=False))
+    business = frozenset({ChatKind.BUSINESS})
+    registry.add(CommandSpec("meme", "meme", meme, business, parse=no_args, sends_to_chat=True))
+    registry.add(CommandSpec("unmeme", "meme", unmeme, business, parse=no_args, toggleable=False))
     registry.add(CommandSpec("sokrat", "sokrat", sokrat, PERSONAL, parse=parse_sokrat, sends_to_chat=True))
     registry.add(CommandSpec("unsokrat", "sokrat", unsokrat, PERSONAL, parse=no_args, toggleable=False))

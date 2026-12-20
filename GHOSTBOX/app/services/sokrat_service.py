@@ -113,6 +113,7 @@ class SokratService:
 
     mode = SOKRAT
     name = "sokrat"  # prefix for audit actions and texts
+    chat_action = "typing"
     def __init__(
         self,
         bot: Bot,
@@ -234,8 +235,7 @@ class SokratService:
         typing = asyncio.create_task(self._keep_typing(sender))
         try:
             text = await self._generate(user_id, key, style, batch)
-            for part in split_text(text):
-                await sender.send_text(part)
+            await self._deliver(sender, text)
         except AIError as exc:
             await self._report_error(key, target, t(target.lang, exc.key))
             await self.audit.log(user_id, f"{self.name}.reply", "ai_error", chat_id=chat_id, error=exc.key)
@@ -254,6 +254,10 @@ class SokratService:
         self._openers.setdefault(key, deque(maxlen=5)).append(opener)
         await self.modes.update_config(user_id, chat_id, self.mode, day=today, count=used + 1)
         await self.audit.log(user_id, f"{self.name}.reply", chat_id=chat_id, style=style.id, chars=len(text))
+
+    async def _deliver(self, sender: ChatSender, text: str) -> None:
+        for part in split_text(text):
+            await sender.send_text(part)
 
     async def _generate(self, user_id: int, key: tuple[int, int], style: SokratStyle, batch: list[CachedMessage]) -> str:
         resolved = await self.ai.resolve(user_id)
@@ -283,7 +287,7 @@ class SokratService:
         try:
             while True:
                 try:
-                    await sender.send_action("typing")
+                    await sender.send_action(self.chat_action)
                 except Exception:
                     return
                 await asyncio.sleep(4.5)
