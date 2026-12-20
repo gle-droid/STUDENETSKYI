@@ -56,7 +56,7 @@ STRINGS: dict[str, str] = {
     "cat.humor.desc": "Harsh banter and joke chat pictures.",
     "cat.messages.desc": "Saving deleted messages and chat archives.",
     "cat.groups.desc": "Restricting group members.",
-    "cat.tools.desc": "Ghost mode guide, emergency stop and help.",
+    "cat.tools.desc": "Emergency stop and help.",
     "category.header": "{title}\n<i>{desc}</i>\n\nPick a feature:",
     # ---------------------------------------------------------------- feature card
     "card.what": "What it does",
