@@ -134,12 +134,6 @@ STRINGS: dict[str, str] = {
     "feat.mute.perms": "The bot is an admin with “Ban users”. You are an admin with the same right.",
     "feat.mute.toggle": "<code>.mute @user 1h</code> or as a reply: <code>.mute 1h</code>. Lift with <code>.unmute @user</code>.",
     "feat.mute.limits": "Admins cannot be restricted. @username is found only among members the bot has seen in the group — otherwise reply to their message. From 1 minute; over 366 days means forever.",
-    "feat.ghost.title": "Ghost Mode",
-    "feat.ghost.desc": "How to hide your online status and read time.",
-    "feat.ghost.how": "The official Bot API cannot change an account's privacy settings. So GHOSTBOX does not pretend to “enable” it — it shows where to do it in the Telegram app.",
-    "feat.ghost.perms": "None.",
-    "feat.ghost.toggle": "<code>.ghost</code> — how to enable, <code>.unghost</code> — how to revert.",
-    "feat.ghost.limits": "Read checkmarks in Telegram private chats cannot be disabled. The bot itself never marks messages as read.",
     "feat.stop.title": "Emergency stop",
     "feat.stop.desc": "Stops all your background tasks: repeat and “typing…”.",
     "feat.stop.how": "Cancels tasks at once; remaining messages are not sent.",
@@ -198,12 +192,6 @@ STRINGS: dict[str, str] = {
     "cmd.unmute.short": "lift a restriction",
     "cmd.unmute.syntax": ".unmute @username",
     "cmd.unmute.example": ".unmute @username",
-    "cmd.ghost.short": "Ghost Mode guide",
-    "cmd.ghost.syntax": ".ghost",
-    "cmd.ghost.example": ".ghost",
-    "cmd.unghost.short": "how to turn Ghost Mode off",
-    "cmd.unghost.syntax": ".unghost",
-    "cmd.unghost.example": ".unghost",
     "cmd.stop.short": "stop all background tasks",
     "cmd.stop.syntax": ".stop",
     "cmd.stop.example": ".stop",
@@ -488,30 +476,6 @@ STRINGS: dict[str, str] = {
     "antichat.too_large": "The archive is over Telegram's limit even without media. Pick a shorter period.",
     "antichat.busy": "Another archive is being built. Wait a little.",
     "antichat.sent_dm": "📦 The archive was sent to your DM with GHOSTBOX.",
-    # ---------------------------------------------------------------- ghost
-    "ghost.text": (
-        "👻 <b>Ghost Mode</b>\n\n"
-        "Honestly: the official Bot API and Telegram Business <b>do not let bots change an account's privacy settings</b> — "
-        "neither online status nor read receipts. GHOSTBOX will not pretend to “enable invisibility”.\n\n"
-        "<b>How to do it in Telegram:</b>\n"
-        "1. Settings → Privacy and Security → <b>Last Seen & Online</b>.\n"
-        "2. Choose <b>Nobody</b> — others see “last seen recently” instead of the exact time.\n"
-        "3. In the same screen enable <b>Hide read time</b> — nobody sees when you read a message.\n"
-        "4. Add exceptions for specific people if needed.\n\n"
-        "<b>Telegram limits:</b>\n"
-        "• Read checkmarks in private chats cannot be turned off.\n"
-        "• Hiding your last seen hides others' from you (without Premium).\n"
-        "• You can read without opening the chat via the notification preview.\n\n"
-        "GHOSTBOX itself never marks messages as read for you."
-    ),
-    "unghost.text": (
-        "👁 <b>Turn Ghost Mode off</b>\n\n"
-        "1. Settings → Privacy and Security → <b>Last Seen & Online</b>.\n"
-        "2. Choose <b>Everybody</b> or <b>My Contacts</b>.\n"
-        "3. Disable <b>Hide read time</b> if you enabled it.\n\n"
-        "GHOSTBOX changed nothing in your account, so there is nothing to revert on the bot side."
-    ),
-    "ghost.btn_settings": "⚙️ Open Telegram settings",
     # ---------------------------------------------------------------- mute
     "mute.done": "🔇 User {user} is restricted {duration}.",
     "mute.done_reason": "🔇 User {user} is restricted {duration}.\nReason: {reason}",

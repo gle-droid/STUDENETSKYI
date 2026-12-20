@@ -1,8 +1,6 @@
-"""Tools: .ghost/.unghost, .stop, .help."""
+"""Tools: .stop, .help."""
 
 from __future__ import annotations
-
-from aiogram.types import InlineKeyboardMarkup
 
 from app.commands.context import CommandContext
 from app.commands.errors import UsageError
@@ -10,29 +8,8 @@ from app.commands.implementations.automation import ALL
 from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
-from app.keyboards.common import PRIMARY, url_btn
 from app.ui.texts import command_details, command_list
 from app.utils.formatting import split_text
-
-TELEGRAM_SETTINGS_URL = "tg://settings"
-
-
-def settings_markup(ctx: CommandContext) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[url_btn(ctx.t("ghost.btn_settings"), TELEGRAM_SETTINGS_URL, PRIMARY)]])
-
-
-async def _reply_with_settings_button(ctx: CommandContext, text: str) -> None:
-    # Telegram rejects tg:// links in inline buttons (BUTTON_URL_INVALID), and in business chats
-    # the error was swallowed by notify_user, so nothing arrived. Send the instructions as text.
-    await ctx.reply(text)
-
-
-async def ghost(ctx: CommandContext, _: None) -> None:
-    await _reply_with_settings_button(ctx, ctx.t("ghost.text"))
-
-
-async def unghost(ctx: CommandContext, _: None) -> None:
-    await _reply_with_settings_button(ctx, ctx.t("unghost.text"))
 
 
 async def stop(ctx: CommandContext, _: None) -> None:
@@ -63,10 +40,7 @@ async def help_(ctx: CommandContext, name: str | None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("ghost", Category.TOOLS, "👻", ("ghost", "unghost"), order=10))
     registry.add_feature(Feature("stop", Category.TOOLS, "⛔", ("stop",), order=20))
     registry.add_feature(Feature("help", Category.TOOLS, "📖", ("help",), order=30))
-    registry.add(CommandSpec("ghost", "ghost", ghost, ALL, parse=no_args))
-    registry.add(CommandSpec("unghost", "ghost", unghost, ALL, parse=no_args))
     registry.add(CommandSpec("stop", "stop", stop, ALL, parse=no_args, toggleable=False))
     registry.add(CommandSpec("help", "help", help_, ALL, parse=parse_help, toggleable=False))
