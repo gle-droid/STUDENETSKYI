@@ -84,12 +84,32 @@ async def test_sokrat_answers_partner_in_business_chat(app: App, fake_ai: FakeFa
     assert "признай его чувство" in fake_ai.provider.requests[-1].system  # the tone is picked by the model
 
 
-async def test_roast_works_without_message_history(app: App, fake_ai: FakeFactory) -> None:
+async def test_auto_roast_answers_every_partner_message_until_stop(app: App, fake_ai: FakeFactory) -> None:
+    app.services.roast_mode.debounce = 0.01
+    app.services.roast_mode.cooldown = 0
     await connect(app)
     await app.owner_in_business_chat().send(".roast")
-    replies = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
-    assert replies and replies[-1].text == "Ответ от ИИ. Всё работает."
-    assert "мало" in fake_ai.provider.requests[-1].messages[-1]["content"]
+    assert await app.services.roast_mode.is_enabled(1, PARTNER_ID)
+
+    async def partner_replies(count: int) -> list[SendMessage]:
+        for _ in range(100):
+            replies = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.text == "Ответ от ИИ. Всё работает."]
+            if len(replies) >= count:
+                break
+            await asyncio.sleep(0.02)
+        return replies
+
+    await app.partner_in_business_chat().send("я опять проспал")
+    assert len(await partner_replies(1)) == 1
+    assert "автопрожарка" in fake_ai.provider.requests[-1].system
+    await app.partner_in_business_chat().send("и что?")
+    assert len(await partner_replies(2)) == 2
+
+    await app.partner_in_business_chat().send("стоп")
+    assert not await app.services.roast_mode.is_enabled(1, PARTNER_ID)
+    await app.partner_in_business_chat().send("ещё сообщение")
+    await asyncio.sleep(0.1)
+    assert len(await partner_replies(3)) == 2
 
 
 async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, fake_ai: FakeFactory) -> None:

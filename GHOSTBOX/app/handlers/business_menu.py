@@ -216,7 +216,7 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
             await answer(callback, t(lang, "dispatch.need_ai"), show_alert=True)
             return
         else:
-            await services.sokrat.enable(user.id, chat_id, None)
+            await services.sokrat.enable(user.id, chat_id)
     elif action == "clear":
         screen = Screen(
             "business",

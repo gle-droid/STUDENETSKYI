@@ -1,4 +1,4 @@
-"""AI: .roast, .sokrat/.unsokrat."""
+"""AI: .roast/.unroast, .sokrat/.unsokrat."""
 
 from __future__ import annotations
 
@@ -34,6 +34,11 @@ async def _typing(sender: ChatSender) -> None:
 
 async def roast(ctx: CommandContext, text: str | None) -> None:
     services = ctx.services
+    if ctx.kind is ChatKind.BUSINESS and text is None and ctx.message.reply_to_message is None:
+        # In a personal chat a bare `.roast` turns on auto-roast: every new partner message gets a roast.
+        await services.roast_mode.enable(ctx.user.id, ctx.chat_id)
+        await ctx.reply(ctx.t("roast.enabled", chat=h(ctx.chat_title)))
+        return
     material = await services.roast.collect(user_id=ctx.user.id, kind=ctx.kind.value, message=ctx.message, explicit_text=text)
     if not material.enough:
         raise CommandError("roast.no_context")
@@ -64,6 +69,12 @@ async def sokrat(ctx: CommandContext, _: None) -> None:
     await ctx.reply(ctx.t("sokrat.enabled", chat=h(ctx.chat_title), style=h(service.style_label(config.get("style"), ctx.lang))))
 
 
+async def unroast(ctx: CommandContext, _: None) -> None:
+    if not await ctx.services.roast_mode.disable(ctx.user.id, ctx.chat_id):
+        raise CommandError("roast.already_off")
+    await ctx.reply(ctx.t("roast.disabled", chat=h(ctx.chat_title)))
+
+
 async def unsokrat(ctx: CommandContext, _: None) -> None:
     if not await ctx.services.sokrat.disable(ctx.user.id, ctx.chat_id):
         raise CommandError("sokrat.already_off")
@@ -71,7 +82,7 @@ async def unsokrat(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry, style_count: int) -> None:
-    registry.add_feature(Feature("roast", Category.AI, "🔥", ("roast",), order=10))
+    registry.add_feature(Feature("roast", Category.AI, "🔥", ("roast", "unroast"), order=10))
     registry.add_feature(Feature("sokrat", Category.AI, "🏛", ("sokrat", "unsokrat"), order=20))
     registry.add(
         CommandSpec(
@@ -85,5 +96,6 @@ def register(registry: CommandRegistry, style_count: int) -> None:
             cooldown=30,
         )
     )
+    registry.add(CommandSpec("unroast", "roast", unroast, PERSONAL, parse=no_args, toggleable=False))
     registry.add(CommandSpec("sokrat", "sokrat", sokrat, PERSONAL, parse=parse_sokrat, sends_to_chat=True))
     registry.add(CommandSpec("unsokrat", "sokrat", unsokrat, PERSONAL, parse=no_args, toggleable=False))

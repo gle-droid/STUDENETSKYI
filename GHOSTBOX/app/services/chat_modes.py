@@ -1,4 +1,4 @@
-"""Per-chat feature modes (echo, sokrat) stored in `chat_settings`, cached in memory.
+"""Per-chat feature modes (echo, sokrat, roast) stored in `chat_settings`, cached in memory.
 
 These checks run for every incoming business message, so the cache avoids a database
 round-trip per message.
@@ -13,7 +13,8 @@ from app.database.repositories import ChatSettingsRepo
 
 ECHO = "echo"
 SOKRAT = "sokrat"
-CHAT_MODE_FEATURES = (ECHO, SOKRAT)
+ROAST = "roast"  # auto-roast: every partner message gets a roast
+CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST)
 
 
 class ChatModes:

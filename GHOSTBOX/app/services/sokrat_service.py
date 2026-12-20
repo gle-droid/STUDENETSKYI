@@ -109,6 +109,10 @@ class _ChatState:
 
 
 class SokratService:
+    """Auto-replies to the partner in one chat mode. Subclasses change the mode and the generator."""
+
+    mode = SOKRAT
+    name = "sokrat"  # prefix for audit actions and texts
     def __init__(
         self,
         bot: Bot,
@@ -152,25 +156,25 @@ class SokratService:
 
     # ------------------------------------------------------------------ on / off
     async def enable(self, user_id: int, chat_id: int) -> dict[str, Any]:
-        _, config = await self.modes.get(user_id, chat_id, SOKRAT)
+        _, config = await self.modes.get(user_id, chat_id, self.mode)
         config = {**config, "style": AUTO}
-        await self.modes.set(user_id, chat_id, SOKRAT, True, config)
-        await self.audit.log(user_id, "sokrat.enable", chat_id=chat_id, style=str(config["style"]))
+        await self.modes.set(user_id, chat_id, self.mode, True, config)
+        await self.audit.log(user_id, f"{self.name}.enable", chat_id=chat_id, style=str(config["style"]))
         return config
 
     async def disable(self, user_id: int, chat_id: int) -> bool:
-        enabled, config = await self.modes.get(user_id, chat_id, SOKRAT)
+        enabled, config = await self.modes.get(user_id, chat_id, self.mode)
         state = self._states.pop((user_id, chat_id), None)
         if state and state.worker and not state.worker.done():
             state.worker.cancel()
         if not enabled:
             return False
-        await self.modes.set(user_id, chat_id, SOKRAT, False, config)
-        await self.audit.log(user_id, "sokrat.disable", chat_id=chat_id)
+        await self.modes.set(user_id, chat_id, self.mode, False, config)
+        await self.audit.log(user_id, f"{self.name}.disable", chat_id=chat_id)
         return True
 
     async def is_enabled(self, user_id: int, chat_id: int) -> bool:
-        return await self.modes.is_enabled(user_id, chat_id, SOKRAT)
+        return await self.modes.is_enabled(user_id, chat_id, self.mode)
 
     def reset_context(self, user_id: int) -> None:
         for store in (self._openers, self._last_style):
@@ -189,7 +193,7 @@ class SokratService:
         state.pending.append(message)
         state.last_message_at = time.monotonic()
         if state.worker is None or state.worker.done():
-            state.worker = asyncio.create_task(self._worker(key, state), name=f"sokrat:{key}")
+            state.worker = asyncio.create_task(self._worker(key, state), name=f"{self.name}:{key}")
 
     async def _worker(self, key: tuple[int, int], state: _ChatState) -> None:
         try:
@@ -207,22 +211,22 @@ class SokratService:
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("sokrat worker failed for %s", key)
+            logger.exception("%s worker failed for %s", self.name, key)
         finally:
             if self._states.get(key) is state and not state.pending:
                 self._states.pop(key, None)
 
     async def _answer(self, key: tuple[int, int], target: TaskTarget, batch: list[CachedMessage]) -> None:
         user_id, chat_id = key
-        enabled, config = await self.modes.get(user_id, chat_id, SOKRAT)
+        enabled, config = await self.modes.get(user_id, chat_id, self.mode)
         if not enabled:
             return
         today = datetime.now(UTC).date().isoformat()
         used = int(config.get("count", 0)) if config.get("day") == today else 0
         if used >= self.config.sokrat_daily_replies_per_chat:
             if config.get("limit_notified") != today:
-                await self.modes.update_config(user_id, chat_id, SOKRAT, limit_notified=today)
-                await notify_user(self.bot, target.owner_telegram_id, t(target.lang, "sokrat.daily_limit", chat=h(target.chat_title)))
+                await self.modes.update_config(user_id, chat_id, self.mode, limit_notified=today)
+                await notify_user(self.bot, target.owner_telegram_id, t(target.lang, f"{self.name}.daily_limit", chat=h(target.chat_title)))
             return
 
         style = self._pick_style(key, config.get("style"))
@@ -234,13 +238,13 @@ class SokratService:
                 await sender.send_text(part)
         except AIError as exc:
             await self._report_error(key, target, t(target.lang, exc.key))
-            await self.audit.log(user_id, "sokrat.reply", "ai_error", chat_id=chat_id, error=exc.key)
+            await self.audit.log(user_id, f"{self.name}.reply", "ai_error", chat_id=chat_id, error=exc.key)
             return
         except FloodWaitTooLong as exc:
             await self._report_error(key, target, t(target.lang, "err.flood", seconds=exc.retry_after))
             return
         except (TelegramForbiddenError, TelegramBadRequest) as exc:
-            logger.info("sokrat could not send to %s: %s", chat_id, exc)
+            logger.info("%s could not send to %s: %s", self.name, chat_id, exc)
             await self._report_error(key, target, t(target.lang, "err.forbidden"))
             return
         finally:
@@ -248,8 +252,8 @@ class SokratService:
 
         opener = text.strip().split("\n", 1)[0][:60]
         self._openers.setdefault(key, deque(maxlen=5)).append(opener)
-        await self.modes.update_config(user_id, chat_id, SOKRAT, day=today, count=used + 1)
-        await self.audit.log(user_id, "sokrat.reply", chat_id=chat_id, style=style.id, chars=len(text))
+        await self.modes.update_config(user_id, chat_id, self.mode, day=today, count=used + 1)
+        await self.audit.log(user_id, f"{self.name}.reply", chat_id=chat_id, style=style.id, chars=len(text))
 
     async def _generate(self, user_id: int, key: tuple[int, int], style: SokratStyle, batch: list[CachedMessage]) -> str:
         resolved = await self.ai.resolve(user_id)
@@ -295,7 +299,7 @@ class SokratService:
         await notify_user(
             self.bot,
             target.owner_telegram_id,
-            t(target.lang, "sokrat.error_notice", chat=h(target.chat_title), reason=h(reason)),
+            t(target.lang, f"{self.name}.error_notice", chat=h(target.chat_title), reason=h(reason)),
         )
 
     async def shutdown(self) -> None:

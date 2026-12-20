@@ -29,7 +29,7 @@ from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ECHO, SOKRAT
+from app.services.chat_modes import ECHO, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.settings_service import Prefs
@@ -207,6 +207,8 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if not outgoing and is_stop_word(message.text):
         # The other person says "стоп": drop the spam permission and stop sending right away.
         await revoke(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
+        if await services.roast_mode.disable(user.id, message.chat.id):
+            await notify_user(bot, user.telegram_id, t(lang, "roast.stopped_by_partner", chat=h(chat.title)))
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(
@@ -230,7 +232,9 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
         sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
         await services.echo.handle_incoming(user.id, sender, message)
-    if cached.text and await services.modes.is_enabled(user.id, message.chat.id, SOKRAT):
+    sokrat_on = await services.modes.is_enabled(user.id, message.chat.id, SOKRAT)
+    roast_on = await services.modes.is_enabled(user.id, message.chat.id, ROAST)
+    if cached.text and (sokrat_on or roast_on) and not is_stop_word(message.text):
         target = TaskTarget(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,
@@ -240,7 +244,10 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
             business_connection_id=info.connection_id,
             lang=lang,
         )
-        services.sokrat.on_incoming(target, cached)
+        if sokrat_on:
+            services.sokrat.on_incoming(target, cached)
+        if roast_on:
+            services.roast_mode.on_incoming(target, cached)
 
 
 @router.edited_business_message()
