@@ -40,7 +40,7 @@ BANNERS: dict[str, BannerSpec] = {
         BannerSpec("messages", "Сообщения\nи архивы", "Messages\n& archives", "🗂", (255, 176, 46)),
         BannerSpec("tools", "Инструменты", "Tools", "🧰", (130, 150, 190)),
         BannerSpec("settings", "Настройки", "Settings", "⚙️", (120, 132, 160)),
-        BannerSpec("business", "Telegram\nBusiness", "Telegram\nBusiness", "🔗", (40, 170, 255)),
+        BannerSpec("business", "Как\nподключить", "How to\nconnect", "🔗", (40, 170, 255)),
         BannerSpec("ai_settings", "Настройки\nИИ", "AI\nsettings", "🤖", (70, 140, 255)),
         BannerSpec("help", "Помощь", "Help", "📖", (255, 205, 60)),
         BannerSpec("profile", "Мой\nпрофиль", "My\nprofile", "👤", (236, 90, 170)),
