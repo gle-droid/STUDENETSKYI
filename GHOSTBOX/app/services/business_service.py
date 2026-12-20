@@ -18,6 +18,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BusinessConnection as TgBusinessConnection
 from aiogram.types import Chat as TgChat
+from sqlalchemy.exc import IntegrityError
 
 from app.database.database import Database
 from app.database.models import BusinessConnection, Chat, utcnow
@@ -191,18 +192,26 @@ class BusinessService:
     async def touch_chat(self, info: ConnectionInfo, chat: TgChat) -> ChatState:
         prefs = await self.settings.prefs(info.user_id)
         default_allowed = prefs.get("business.chat_mode") == "all"
-        async with self.db.session() as s:
-            row, created = await ChatRepo(s).touch(
-                user_id=info.user_id,
-                chat_id=chat.id,
-                title=chat_title(chat),
-                username=chat.username,
-                chat_type=str(chat.type),
-                business_connection_id=info.connection_id,
-                default_allowed=default_allowed,
-                seen_at=utcnow(),
-            )
-            return ChatState(row.chat_id, row.chat_title or str(row.chat_id), row.is_allowed, created)
+        kwargs = {
+            "user_id": info.user_id,
+            "chat_id": chat.id,
+            "title": chat_title(chat),
+            "username": chat.username,
+            "chat_type": str(chat.type),
+            "business_connection_id": info.connection_id,
+            "default_allowed": default_allowed,
+            "seen_at": utcnow(),
+        }
+        for attempt in range(2):
+            try:
+                async with self.db.session() as s:
+                    row, created = await ChatRepo(s).touch(**kwargs)
+                    return ChatState(row.chat_id, row.chat_title or str(row.chat_id), row.is_allowed, created)
+            except IntegrityError:
+                # Two messages of a new chat arrived at once and the other one created the row first.
+                if attempt:
+                    raise
+        raise AssertionError("unreachable")
 
     async def is_chat_allowed(self, user_id: int, chat_id: int) -> bool:
         async with self.db.session() as s:
