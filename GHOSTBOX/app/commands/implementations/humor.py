@@ -22,7 +22,7 @@ from app.utils.formatting import h, truncate
 BULL_COOLDOWN = 20.0
 BULL = "bull"  # chat mode key: auto-reply in a Business chat
 BULL_AUTO_HOURS = 2  # the auto mode switches itself off after this
-BULL_AUTO_GAP = 10.0  # seconds between two auto-replies in one chat
+BULL_AUTO_GAP = 5.0  # seconds between two auto-replies in one chat
 _last_bull: dict[tuple[int, int], float] = {}
 
 
@@ -96,7 +96,7 @@ async def bull(ctx: CommandContext, args: BullArgs) -> None:
     phrases = service.pick(ctx.user.id, ctx.chat_id, ctx.prefs, args.count)
     for index, phrase in enumerate(phrases):
         if index:
-            await asyncio.sleep(random.uniform(1.0, 1.5))
+            await asyncio.sleep(random.uniform(0.3, 0.5))
         await ctx.sender.send_text(phrase)
     await ctx.services.audit.log(ctx.user.id, "bull", chat_id=ctx.chat_id, count=len(phrases))
 

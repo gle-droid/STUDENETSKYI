@@ -39,8 +39,8 @@ logger = logging.getLogger(__name__)
 
 STYLES_PATH = Path(__file__).resolve().parent.parent / "data" / "sokrat_styles.json"
 RANDOM = "random"
-DEBOUNCE_SECONDS = 3.5
-COOLDOWN_SECONDS = 10.0
+DEBOUNCE_SECONDS = 1.5
+COOLDOWN_SECONDS = 5.0
 ERROR_NOTICE_INTERVAL = 600.0
 CONTEXT_MESSAGES = 12
 MAX_INPUT_CHARS = 3000

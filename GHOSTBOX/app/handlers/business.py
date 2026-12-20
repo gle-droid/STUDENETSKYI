@@ -153,7 +153,8 @@ async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_i
     phrases = services.bull.pick(user_id, chat_id, prefs, random.randint(1, 3))
     try:
         for index, phrase in enumerate(phrases):
-            await asyncio.sleep(random.uniform(0.8, 1.6) if index else random.uniform(0.6, 1.2))
+            if index:
+                await asyncio.sleep(random.uniform(0.3, 0.5))
             await sender.send_text(phrase)
     except Exception:
         logger.exception("bull auto-reply failed")
