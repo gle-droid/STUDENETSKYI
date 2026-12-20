@@ -20,6 +20,9 @@ from app.services.bull_service import MAX_BATCH, MAX_PHRASE_LENGTH, BullLimitErr
 from app.utils.formatting import h, truncate
 
 BULL_COOLDOWN = 20.0
+BULL = "bull"  # chat mode key: auto-reply in a Business chat
+BULL_AUTO_HOURS = 2  # the auto mode switches itself off after this
+BULL_AUTO_GAP = 10.0  # seconds between two auto-replies in one chat
 _last_bull: dict[tuple[int, int], float] = {}
 
 
@@ -78,6 +81,13 @@ async def bull(ctx: CommandContext, args: BullArgs) -> None:
 
     if ctx.kind is ChatKind.BUSINESS and (ctx.connection is None or not ctx.connection.can("can_reply")):
         raise CommandError("dispatch.need_reply_right")
+    if ctx.kind is ChatKind.BUSINESS:
+        # In a private chat .bull is an auto-reply mode: 1–3 phrases after each incoming message.
+        until = int(time.time()) + BULL_AUTO_HOURS * 3600
+        await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BULL, True, {"until": until})
+        await ctx.services.audit.log(ctx.user.id, "bull.auto_on", chat_id=ctx.chat_id)
+        await ctx.reply_dm(ctx.t("bull.auto_on", chat=h(ctx.chat_title), hours=BULL_AUTO_HOURS))
+        return
     key = (ctx.user.id, ctx.chat_id)
     last = _last_bull.get(key)
     if last is not None and time.monotonic() - last < BULL_COOLDOWN:
@@ -89,6 +99,12 @@ async def bull(ctx: CommandContext, args: BullArgs) -> None:
             await asyncio.sleep(random.uniform(1.0, 1.5))
         await ctx.sender.send_text(phrase)
     await ctx.services.audit.log(ctx.user.id, "bull", chat_id=ctx.chat_id, count=len(phrases))
+
+
+async def unbull(ctx: CommandContext, _: None) -> None:
+    was = await ctx.services.modes.is_enabled(ctx.user.id, ctx.chat_id, BULL)
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BULL, False, {})
+    await ctx.reply_dm(ctx.t("bull.auto_off" if was else "bull.auto_not_on", chat=h(ctx.chat_title)))
 
 
 async def fakechat(ctx: CommandContext, _: None) -> None:
@@ -108,7 +124,8 @@ async def fakechat(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("bull", Category.HUMOR, "😈", ("bull",), order=10))
+    registry.add_feature(Feature("bull", Category.HUMOR, "😈", ("bull", "unbull"), order=10))
     registry.add_feature(Feature("fakechat", Category.HUMOR, "🎭", ("fakechat",), order=20))
     registry.add(CommandSpec("bull", "bull", bull, ALL, parse=parse_bull))
+    registry.add(CommandSpec("unbull", "bull", unbull, frozenset({ChatKind.BUSINESS}), parse=no_args))
     registry.add(CommandSpec("fakechat", "fakechat", fakechat, ALL, parse=no_args))

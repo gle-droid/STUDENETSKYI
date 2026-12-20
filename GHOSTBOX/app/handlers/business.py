@@ -8,7 +8,9 @@ never answered (loop protection).
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import random
 import time
 
 from aiogram import Bot, Router
@@ -16,6 +18,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BusinessConnection, BusinessMessagesDeleted, InlineKeyboardMarkup, Message
 
 from app.commands.implementations.groups import MUTE
+from app.commands.implementations.humor import BULL, BULL_AUTO_GAP
 from app.commands.parser import parse_command
 from app.commands.registry import ChatKind
 from app.container import Services
@@ -135,13 +138,37 @@ async def _handle_command(
     return True
 
 
+_bull_last: dict[tuple[int, int], float] = {}
+_bull_tasks: set[asyncio.Task[None]] = set()
+
+
+async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_id: int, chat_id: int, prefs: Prefs) -> None:
+    key = (user_id, chat_id)
+    now = time.monotonic()
+    if now - _bull_last.get(key, 0.0) < BULL_AUTO_GAP:
+        return  # the other person sends a burst: answer it once
+    _bull_last[key] = now
+    sender = ChatSender(bot, chat_id, business_connection_id=info.connection_id, max_flood_wait=30)
+    phrases = services.bull.pick(user_id, chat_id, prefs, random.randint(1, 3))
+    try:
+        for index, phrase in enumerate(phrases):
+            await asyncio.sleep(random.uniform(0.8, 1.6) if index else random.uniform(0.6, 1.2))
+            await sender.send_text(phrase)
+    except Exception:
+        logger.exception("bull auto-reply failed")
+
+
 async def _muted(services: Services, user_id: int, chat_id: int) -> bool:
-    enabled, config = await services.modes.get(user_id, chat_id, MUTE)
+    return await _timed_mode(services, user_id, chat_id, MUTE)
+
+
+async def _timed_mode(services: Services, user_id: int, chat_id: int, feature: str) -> bool:
+    enabled, config = await services.modes.get(user_id, chat_id, feature)
     if not enabled:
         return False
     until = config.get("until")
     if until is not None and until <= time.time():
-        await services.modes.set(user_id, chat_id, MUTE, False, {})
+        await services.modes.set(user_id, chat_id, feature, False, {})
         return False
     return True
 
@@ -189,6 +216,10 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         return  # echo and Socrates only react to the other person
     if not info.can("can_reply"):
         return
+    if await _timed_mode(services, user.id, message.chat.id, BULL):
+        task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))
+        _bull_tasks.add(task)
+        task.add_done_callback(_bull_tasks.discard)
     if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
         sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
         await services.echo.handle_incoming(user.id, sender, message)

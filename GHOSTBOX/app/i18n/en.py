@@ -597,4 +597,10 @@ STRINGS: dict[str, str] = {
     "bmute.off": "🔊 Chat «{chat}» is unmuted.",
     "bmute.not_on": "Chat «{chat}» was not muted.",
     "bmute.no_rights": "To mute a private chat the bot needs the “Delete messages” right in Telegram Business settings.",
+    "bull.auto_on": "😈 Bull auto-reply is on in «{chat}» for {hours} h. Each message from the other person gets 1–3 roasts (at most once per 10 seconds). Turn off: <code>.unbull</code> in that chat.",
+    "bull.auto_off": "Bull auto-reply in «{chat}» is off.",
+    "bull.auto_not_on": "Bull auto-reply in «{chat}» was already off.",
+    "cmd.unbull.short": "turn off bull auto-reply",
+    "cmd.unbull.syntax": ".unbull",
+    "cmd.unbull.example": ".unbull",
 }

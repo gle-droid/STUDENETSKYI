@@ -129,3 +129,23 @@ async def test_mute_in_business_chat_deletes_partner_messages(app: App) -> None:
     await app.partner_in_business_chat().send("ау")
     assert app.env.calls.count(DeleteBusinessMessages) == count
     assert count > before
+
+
+async def test_bull_in_business_chat_auto_replies_one_to_three(app: App, monkeypatch) -> None:
+    import asyncio
+
+    import app.handlers.business as business
+
+    monkeypatch.setattr(business.random, "uniform", lambda a, b: 0)
+    await connect(app)
+    await app.owner_in_business_chat().send(".bull")
+    assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID], "nothing is sent until the partner writes"
+    await app.partner_in_business_chat().send("привет")
+    await asyncio.gather(*business._bull_tasks)
+    sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert 1 <= len(sent) <= 3
+    await app.owner_in_business_chat().send(".unbull")
+    business._bull_last.clear()
+    await app.partner_in_business_chat().send("ещё")
+    await asyncio.gather(*business._bull_tasks)
+    assert len([c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]) == len(sent)
