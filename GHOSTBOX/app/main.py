@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 from contextlib import suppress
 
@@ -116,9 +117,11 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
 
 
 def build_bot(config: Settings) -> Bot:
-    session = None
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")  # aiohttp ignores it by default
+    kwargs: dict[str, object] = {"proxy": proxy} if proxy else {}
     if config.telegram_api_server:
-        session = AiohttpSession(api=TelegramAPIServer.from_base(config.telegram_api_server, is_local=True))
+        kwargs["api"] = TelegramAPIServer.from_base(config.telegram_api_server, is_local=True)
+    session = AiohttpSession(**kwargs) if kwargs else None  # type: ignore[arg-type]
     return Bot(
         token=config.bot_token.get_secret_value(),
         session=session,

@@ -20,3 +20,4 @@ cryptography==51.0.1
 tzdata>=2025.2
 # Optional: FSM storage in Redis when REDIS_URL is set
 redis==8.2.1
+aiohttp-socks>=0.10
