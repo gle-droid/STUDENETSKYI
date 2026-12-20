@@ -28,7 +28,7 @@ router = Router(name="ai_menu")
 MODEL_EXAMPLES = {
     "anthropic": "claude-opus-5-5",
     "openai": "gpt-5",
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "openai_compatible": "gpt-4o-mini",
 }
 
