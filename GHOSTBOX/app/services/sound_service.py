@@ -10,10 +10,8 @@ Downloads are restricted to myinstants.com over https, with size, length and tim
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
-import shutil
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -21,6 +19,7 @@ from aiogram import Bot
 from aiogram.types import BufferedInputFile, Message
 
 from app.services.settings_service import Prefs, SettingsService
+from app.utils import audio
 
 logger = logging.getLogger(__name__)
 
@@ -55,23 +54,10 @@ def check_url(url: str) -> str:
 
 
 async def to_voice(data: bytes) -> bytes:
-    """Convert any audio to an OGG/Opus voice message (mono, ≤ MAX_SECONDS)."""
-    if shutil.which("ffmpeg") is None:
-        raise SoundError("sound.no_ffmpeg")
-    args = ["ffmpeg", "-v", "error", "-i", "pipe:0", "-t", str(MAX_SECONDS), "-vn", "-ac", "1", "-ar", "48000"]
-    args += ["-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "pipe:1"]
-    process = await asyncio.create_subprocess_exec(
-        *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-    )
     try:
-        out, err = await asyncio.wait_for(process.communicate(data), timeout=30)
-    except TimeoutError:
-        process.kill()
-        raise SoundError("sound.convert_failed") from None
-    if process.returncode != 0 or len(out) < 100:
-        logger.info("ffmpeg failed: %s", err[:200])
-        raise SoundError("sound.convert_failed")
-    return out
+        return await audio.to_voice(data, MAX_SECONDS)
+    except audio.AudioError as exc:
+        raise SoundError("sound.no_ffmpeg" if exc.key == "audio.no_ffmpeg" else "sound.convert_failed") from None
 
 
 class SoundService:

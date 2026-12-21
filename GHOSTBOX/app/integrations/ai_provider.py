@@ -64,11 +64,15 @@ class AIBadRequest(AIError):
     key = "aierr.bad_request"
 
 
+class AIAudioUnsupported(AIError):
+    key = "aierr.no_audio"
+
+
 # --------------------------------------------------------------------------- data
 @dataclass(frozen=True)
 class AIRequest:
     system: str
-    messages: list[dict[str, str]]  # [{"role": "user"|"assistant", "content": "..."}]
+    messages: list[dict[str, Any]]  # [{"role": "user"|"assistant", "content": "..." or a list of parts}]
     max_tokens: int
     temperature: float | None = None
 

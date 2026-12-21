@@ -183,3 +183,12 @@ async def test_auto_meme_sends_an_internet_picture_until_unmeme(app: App) -> Non
     assert await app.services.meme_mode.is_enabled(1, PARTNER_ID), "only the owner turns auto-memes off"
     await app.owner_in_business_chat().send(".unmeme")
     assert not await app.services.meme_mode.is_enabled(1, PARTNER_ID)
+
+
+async def test_transcribe_is_refused_for_a_provider_without_audio(app: App) -> None:
+    from app.integrations.ai_provider import AIAudioUnsupported
+
+    await app.owner.send("/start")
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    with pytest.raises(AIAudioUnsupported):
+        await app.services.ai.transcribe(owner.id, b"RIFF....", "ru")
