@@ -1,4 +1,4 @@
-"""Messages and archives: .antidelete, .antichat."""
+"""Messages and archives: .antidelete, .antichat, .save."""
 
 from __future__ import annotations
 
@@ -50,9 +50,31 @@ async def antichat(ctx: CommandContext, _: None) -> None:
         await show_chat_choice(ctx.services, ctx.user, ctx.lang, ctx.message.chat.id, edit=None)
 
 
+async def save(ctx: CommandContext, _: None) -> None:
+    """Copy the replied-to Business message into the owner's DM with GHOSTBOX."""
+    replied = ctx.message.reply_to_message
+    if replied is None:
+        await ctx.reply(ctx.t("save.no_reply"))
+        return
+    if replied.has_protected_content:
+        await ctx.reply(ctx.t("save.protected"))
+        return
+    if ctx.connection is None:
+        await ctx.reply(ctx.t("save.unavailable"))
+        return
+    await ctx.bot.copy_message(
+        chat_id=ctx.user.telegram_id,
+        from_chat_id=ctx.chat_id,
+        message_id=replied.message_id,
+        business_connection_id=ctx.connection.connection_id,
+    )
+    await ctx.reply(ctx.t("save.done"))
+
+
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("antidelete", Category.MESSAGES, "🗑", ("antidelete",), order=10))
     registry.add_feature(Feature("antichat", Category.MESSAGES, "📦", ("antichat",), order=20))
+    registry.add_feature(Feature("save", Category.MESSAGES, "💾", ("save",), order=30))
     registry.add(
         CommandSpec(
             "antidelete",
@@ -64,3 +86,14 @@ def register(registry: CommandRegistry) -> None:
         )
     )
     registry.add(CommandSpec("antichat", "antichat", antichat, PERSONAL, parse=no_args, cooldown=5))
+    registry.add(
+        CommandSpec(
+            "save",
+            "save",
+            save,
+            frozenset({ChatKind.BUSINESS}),
+            parse=no_args,
+            requirements=frozenset({Requirement.BUSINESS_CONNECTION}),
+            cooldown=2,
+        )
+    )
