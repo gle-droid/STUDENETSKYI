@@ -43,3 +43,30 @@ async def test_stalk_sends_a_detailed_dossier_and_watches(app: App) -> None:
     before = len(dm_texts(app))
     await app.partner_in_business_chat().send("ещё")
     assert len(dm_texts(app)) == before
+
+
+def test_one_day_chat_shows_not_enough_data_instead_of_percentages() -> None:
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace as Row
+
+    from app.services.stalk_service import build_dossier
+
+    start = datetime(2026, 12, 21, 19, tzinfo=UTC)
+    rows = [
+        Row(
+            timestamp=start + timedelta(seconds=10 * i),
+            message_id=i,
+            is_outgoing=i % 2 == 1,
+            text="ок",
+            deleted_at=None,
+            edited_at=None,
+            media=[],
+        )
+        for i in range(40)
+    ]
+    dossier = build_dossier(rows, "Вадим", "Europe/Kyiv", "ru", start + timedelta(hours=1))
+    assert dossier is not None
+    assert "Индекс интереса:</b> пока мало данных" in dossier.report
+    assert "/100" not in dossier.report
+    assert "Пока мало данных: разговоров" in dossier.report
+    assert "день недели" not in dossier.report

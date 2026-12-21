@@ -33,7 +33,11 @@ logger = logging.getLogger(__name__)
 MIN_PARTNER_MESSAGES = 10
 NEW_CONVERSATION_GAP = timedelta(hours=6)  # a message after this pause starts a new conversation
 MAX_REPLY_GAP = timedelta(days=2)  # longer than this is not "a reply", it is a new conversation
-SILENCE_NOTICE = timedelta(hours=24)  # stalk mode: tell the owner when the partner returns after this
+SILENCE_NOTICE = timedelta(hours=24)
+# Below these the percentages describe one or two data points, so the dossier says "not enough data" instead.
+MIN_DAYS_FOR_PATTERNS = 3  # active days before weekday / interest index make sense
+MIN_CONVERSATIONS = 3  # conversations (after a 6+ h pause) before "who starts" is shown in %
+MIN_REPLIES = 10  # partner replies before the interest index is computed  # stalk mode: tell the owner when the partner returns after this
 AI_SNIPPETS = 150
 AI_INPUT_CHARS = 9000
 
@@ -150,14 +154,17 @@ def build_dossier(rows: list[StoredMessage], partner_name: str, tz: str, lang: s
     best_day, best_count = days.most_common(1)[0]
     lines.append("\n" + L("stalk.h_time"))
     lines.append(L("stalk.peak", start=f"{peak:02d}:00", end=f"{(peak + 3) % 24:02d}:00", pct=round(windows[peak] * 100 / len(partner))))
-    lines.append(L("stalk.weekday", day=L(f"stalk.wd{weekdays.most_common(1)[0][0]}")))
+    active_days = len(days)
+    if active_days >= 7:
+        lines.append(L("stalk.weekday", day=L(f"stalk.wd{weekdays.most_common(1)[0][0]}")))
     if night >= 0.2:
         lines.append(L("stalk.owl", pct=round(night * 100)))
     elif morning >= 0.35:
         lines.append(L("stalk.lark", pct=round(morning * 100)))
     else:
         lines.append(L("stalk.daytime", pct=round(night * 100)))
-    lines.append(L("stalk.best_day", date=best_day.strftime("%d.%m.%Y"), count=best_count))
+    if active_days > 1:
+        lines.append(L("stalk.best_day", date=best_day.strftime("%d.%m.%Y"), count=best_count))
 
     # --- reply speed, initiative, silences
     partner_replies: list[tuple[datetime, timedelta]] = []
@@ -210,7 +217,11 @@ def build_dossier(rows: list[StoredMessage], partner_name: str, tz: str, lang: s
     total_starts = starts["owner"] + starts["partner"]
     p_start_share = starts["partner"] / total_starts if total_starts else 0.5
     lines.append("\n" + L("stalk.h_starts"))
-    lines.append(L("stalk.starts", you=round((1 - p_start_share) * 100), name=name, partner=round(p_start_share * 100), n=total_starts))
+    if total_starts >= MIN_CONVERSATIONS:
+        you_pct, partner_pct = round((1 - p_start_share) * 100), round(p_start_share * 100)
+        lines.append(L("stalk.starts", you=you_pct, name=name, partner=partner_pct, n=total_starts))
+    else:
+        lines.append(L("stalk.starts_few", n=total_starts, need=MIN_CONVERSATIONS))
 
     # --- deletes, edits, content
     deleted = sum(1 for r in partner if r.deleted_at is not None)
@@ -244,8 +255,11 @@ def build_dossier(rows: list[StoredMessage], partner_name: str, tz: str, lang: s
     score = round(35 * min(p_start_share * 2, 1.0) + 35 * _speed_score(p_median) + 30 * volume)
     score = max(0, min(100, score))
     level = "high" if score >= 70 else "mid" if score >= 45 else "low"
-    lines.append("\n" + L("stalk.interest", score=score, verdict=L(f"stalk.interest_{level}")))
-    lines.append(L("stalk.interest_note"))
+    if active_days >= MIN_DAYS_FOR_PATTERNS and total_starts >= MIN_CONVERSATIONS and len(partner_replies) >= MIN_REPLIES:
+        lines.append("\n" + L("stalk.interest", score=score, verdict=L(f"stalk.interest_{level}")))
+        lines.append(L("stalk.interest_note"))
+    else:
+        lines.append("\n" + L("stalk.interest_few", days=MIN_DAYS_FOR_PATTERNS, conversations=MIN_CONVERSATIONS))
     lines.append("\n" + L("stalk.last_seen", time=_duration(lang, now - partner[-1].timestamp)))
 
     stats_for_ai = "\n".join(_strip_tags(line) for line in lines)

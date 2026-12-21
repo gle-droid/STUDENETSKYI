@@ -686,4 +686,6 @@ STRINGS: dict[str, str] = {
     "stalk.renamed": "🪪 The other person changed their name: <b>{old}</b> → <b>{new}</b>",
     "stalk.username_changed": "🪪 {name} changed username: {old} → {new}",
     "stalk.no_username": "none",
+    "stalk.starts_few": "• Not enough data yet: {n} conversations after a 6+ h pause, at least {need} needed",
+    "stalk.interest_few": "<b>❤️ Interest index:</b> not enough data yet. It needs chatting on at least {days} different days and {conversations} separate conversations — then the number means something.",
 }

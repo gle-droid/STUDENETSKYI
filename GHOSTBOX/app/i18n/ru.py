@@ -687,4 +687,6 @@ STRINGS: dict[str, str] = {
     "stalk.renamed": "🪪 Собеседник сменил имя: <b>{old}</b> → <b>{new}</b>",
     "stalk.username_changed": "🪪 {name} сменил(а) username: {old} → {new}",
     "stalk.no_username": "нет",
+    "stalk.starts_few": "• Пока мало данных: разговоров после паузы 6+ ч — {n}, нужно хотя бы {need}",
+    "stalk.interest_few": "<b>❤️ Индекс интереса:</b> пока мало данных. Нужна переписка хотя бы за {days} разных дня и {conversations} отдельных разговора — тогда цифра будет честной.",
 }
