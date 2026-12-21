@@ -462,6 +462,8 @@ STRINGS: dict[str, str] = {
     "antidelete.on": "🗑 Антиудаление включено. Новые сообщения из разрешённых чатов будут сохраняться.",
     "antidelete.off": "Антиудаление выключено. Новые сообщения не сохраняются.",
     "antidelete.status": "Антиудаление: {state}\nСохранено сообщений: {count}\nСрок хранения: {days} дн.",
+    "antidelete.bulk": "👻 <b>Массовое удаление</b>\n\nЧат: {chat}\nУдалено сообщений: {count}\n\nВсё удалённое — в файле: открой его, там переписка с фото внутри.",
+    "antidelete.bulk_title_suffix": " — удалённое",
     "antidelete.notice": "🗑 <b>Удалённое сообщение</b>\n\nЧат: {chat}\nАвтор: {author}\nВремя: {time}\n\nСообщение:\n«{text}»",
     "antidelete.notice_media": "🗑 <b>Удалённое сообщение</b>\n\nЧат: {chat}\nАвтор: {author}\nВремя: {time}\nТип: {type}",
     "antidelete.media_unavailable": "📎 Медиа ({type}) не удалось сохранить: {reason}",

@@ -461,6 +461,8 @@ STRINGS: dict[str, str] = {
     "antidelete.on": "🗑 Anti-delete enabled. New messages from allowed chats will be stored.",
     "antidelete.off": "Anti-delete disabled. New messages are not stored.",
     "antidelete.status": "Anti-delete: {state}\nStored messages: {count}\nRetention: {days} days",
+    "antidelete.bulk": "👻 <b>Mass deletion</b>\n\nChat: {chat}\nMessages deleted: {count}\n\nEverything deleted is in the file: open it to see the conversation with photos inside.",
+    "antidelete.bulk_title_suffix": " — deleted",
     "antidelete.notice": "🗑 <b>Deleted message</b>\n\nChat: {chat}\nAuthor: {author}\nTime: {time}\n\nMessage:\n“{text}”",
     "antidelete.notice_media": "🗑 <b>Deleted message</b>\n\nChat: {chat}\nAuthor: {author}\nTime: {time}\nType: {type}",
     "antidelete.media_unavailable": "📎 Media ({type}) could not be saved: {reason}",

@@ -78,6 +78,7 @@ class Services:
         await self.sokrat.shutdown()
         await self.roast_mode.shutdown()
         await self.meme_mode.shutdown()
+        await self.antidelete.shutdown()
         await self.tasks.shutdown()
         await self.store.stop_workers()
         await self.ai.close()
@@ -124,7 +125,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         meme_mode=AutoMemeService(bot, ai, modes, cache, config, audit, MemeSource(config.meme_subreddits)),
         bull=BullService(settings),
         store=store,
-        antidelete=AntideleteService(bot, store),
+        antidelete=AntideleteService(bot, store, archive, audit),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
         privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),

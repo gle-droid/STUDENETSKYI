@@ -126,6 +126,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
     registry = build_registry(config, len(load_styles()))
     services = build_services(config, db, env.bot, registry)
     services.banners.bot_username = "ghostbox_test_bot"
+    services.antidelete.bulk_window = 0.05
     from app.handlers import (
         ai_menu,
         antichat,

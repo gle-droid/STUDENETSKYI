@@ -297,12 +297,13 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
     if rows and prefs.get("antidelete.enabled"):
-        sent = await services.antidelete.notify_deleted(
+        await services.antidelete.deleted(
+            user_id=user.id,
             owner_telegram_id=user.telegram_id,
+            chat_id=event.chat.id,
             lang=lang,
             tz=str(prefs.get("timezone")),
             prefs=prefs,
             chat_title=chat_title(event.chat),
             rows=rows,
         )
-        await services.audit.log(user.id, "antidelete.notified", chat_id=event.chat.id, found=len(rows), sent=sent)

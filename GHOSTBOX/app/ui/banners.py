@@ -114,15 +114,39 @@ def _emoji(char: str, height: int, emoji_font: str | None) -> Image.Image | None
     return canvas.resize((max(1, int(canvas.width * ratio)), height), Image.LANCZOS)
 
 
+def _background(accent: tuple[int, int, int]) -> Image.Image:
+    """GHOSTBOX theme: violet night, a faint dot grid and fog drifting at the bottom."""
+    base = Image.new("RGB", (WIDTH, HEIGHT))
+    top, bottom = (14, 11, 26), (6, 6, 10)
+    draw = ImageDraw.Draw(base)
+    for y in range(HEIGHT):
+        k = y / HEIGHT
+        draw.line((0, y, WIDTH, y), fill=tuple(int(top[i] * (1 - k) + bottom[i] * k) for i in range(3)))
+    image = base.convert("RGBA")
+
+    dots = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    d = ImageDraw.Draw(dots)
+    for x in range(24, WIDTH, 48):
+        for y in range(24, HEIGHT, 48):
+            d.ellipse((x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=(255, 255, 255, 14))
+    image = Image.alpha_composite(image, dots)
+
+    glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    g = ImageDraw.Draw(glow)
+    g.ellipse((740, 60, 1200, 580), fill=accent + (125,))
+    g.ellipse((-260, -260, 420, 260), fill=(139, 92, 246, 55))  # the brand violet, top left on every banner
+    image = Image.alpha_composite(image, glow.filter(ImageFilter.GaussianBlur(100)))
+
+    fog = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    f = ImageDraw.Draw(fog)
+    for x, y, w, h, a in ((-120, 560, 700, 160, 26), (420, 590, 760, 150, 22), (900, 570, 600, 170, 28)):
+        f.ellipse((x, y, x + w, y + h), fill=(220, 214, 255, a))
+    return Image.alpha_composite(image, fog.filter(ImageFilter.GaussianBlur(36)))
+
+
 def render_banner(spec: BannerSpec, lang: str, bot_username: str | None) -> Image.Image:
     font_path, bold_path, emoji_path = _first(FONT_CANDIDATES), _first(BOLD_CANDIDATES), _first(EMOJI_CANDIDATES)
-    image = Image.new("RGB", (WIDTH, HEIGHT), (8, 9, 12))
-
-    # soft accent glow behind the ghost
-    glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((760, 90, 1180, 560), fill=spec.accent + (120,))
-    glow = glow.filter(ImageFilter.GaussianBlur(90))
-    image = Image.alpha_composite(image.convert("RGBA"), glow)
+    image = _background(spec.accent)
 
     # sparkles
     sparkle = ImageDraw.Draw(image)
@@ -136,8 +160,11 @@ def render_banner(spec: BannerSpec, lang: str, bot_username: str | None) -> Imag
     if badge is not None and spec.emoji != "👻":
         image.alpha_composite(badge, (1060, 380))
 
+    # wordmark: a small ghost + GHOSTBOX, the same on every screen
+    image.alpha_composite(_ghost(40, (139, 92, 246)), (88, 62))
     draw = ImageDraw.Draw(image)
-    draw.text((88, 70), "GHOSTBOX", font=_font(bold_path, 40), fill=(225, 225, 235))
+    draw.text((140, 66), "GHOSTBOX", font=_font(bold_path, 38), fill=(236, 233, 248))
+
     title = spec.title_en if lang == "en" else spec.title_ru
     lines = title.split("\n")
     size = 96 if max(len(line) for line in lines) <= 10 else 80
@@ -146,10 +173,11 @@ def render_banner(spec: BannerSpec, lang: str, bot_username: str | None) -> Imag
     for line in lines:
         draw.text((88, y), line, font=title_font, fill=(255, 255, 255))
         y += size + 14
+    draw.rounded_rectangle((90, y + 26, 210, y + 38), radius=6, fill=spec.accent)
     if bot_username:
         footer_font = _font(font_path, 32)
-        draw.polygon([(90, 560), (122, 546), (104, 578)], fill=(225, 225, 235))
-        draw.text((136, 540), f"t.me/{bot_username}", font=footer_font, fill=(225, 225, 235))
+        draw.polygon([(90, 560), (122, 546), (104, 578)], fill=(200, 196, 220))
+        draw.text((136, 540), f"t.me/{bot_username}", font=footer_font, fill=(200, 196, 220))
     return image.convert("RGB")
 
 
@@ -164,7 +192,7 @@ class BannerStore:
     def path(self, key: str, lang: str) -> Path:
         spec = BANNERS.get(key) or BANNERS["main"]
         lang = "en" if lang == "en" else "ru"
-        path = self.directory / f"{spec.key}_{lang}_{self.bot_username or 'bot'}.jpg"
+        path = self.directory / f"v2_{spec.key}_{lang}_{self.bot_username or 'bot'}.jpg"
         if not path.is_file():
             self.directory.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")

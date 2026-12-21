@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from aiogram.methods import DeleteBusinessMessages, SendDocument, SendMessage
 
 from app.services.chat_modes import ECHO
@@ -53,10 +55,35 @@ async def test_antidelete_reports_deleted_and_edited_messages(app: App) -> None:
     assert any("Сообщение изменено" in text and "19:00" in text and "20:00" in text for text in dm_texts(app))
 
     await app.owner_in_business_chat().delete_business_messages([message.message_id])
+    for _ in range(50):
+        if "Удалённое сообщение" in dm_texts(app)[-1]:
+            break
+        await asyncio.sleep(0.02)
     notice = dm_texts(app)[-1]
     assert "Удалённое сообщение" in notice
     assert "20:00" in notice
     assert "Марина" in notice
+
+
+async def test_mass_deletion_sends_one_summary_with_a_file(app: App) -> None:
+    from aiogram.methods import SendDocument
+
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete on")
+    partner = app.partner_in_business_chat()
+    for i in range(25):
+        await partner.send(f"сообщение {i}")
+    ids = [m.message_id for m in partner.chat.messages[-25:]]
+    before = len(dm_texts(app))
+    await app.owner_in_business_chat().delete_business_messages(ids[:12])
+    await app.owner_in_business_chat().delete_business_messages(ids[12:])  # Telegram may split one deletion
+    for _ in range(100):
+        if app.env.calls.all(SendDocument):
+            break
+        await asyncio.sleep(0.02)
+    document = app.env.calls.last(SendDocument)
+    assert "Массовое удаление" in (document.caption or "") and "25" in (document.caption or "")
+    assert len(dm_texts(app)) == before + 1, "only the file, no message per deleted message"
 
 
 async def test_whitelist_mode_blocks_commands_until_chat_is_allowed(app: App) -> None:

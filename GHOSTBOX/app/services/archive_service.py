@@ -56,6 +56,7 @@ MIME_TYPES = {
 LABELS = {
     "ru": {
         "archive": "архив GHOSTBOX",
+        "saved_by": "Сохранено",
         "messages": "Сообщений",
         "search": "Поиск по сообщениям",
         "photo": "фото",
@@ -75,6 +76,7 @@ LABELS = {
     },
     "en": {
         "archive": "GHOSTBOX archive",
+        "saved_by": "Saved by",
         "messages": "Messages",
         "search": "Search messages",
         "photo": "photo",
@@ -124,6 +126,8 @@ class ArchiveRequest:
     include_media: bool
     lang: str
     tz: str
+    only_ids: frozenset[int] | None = None  # database ids: build the file from these messages only
+    title_suffix: str = ""
 
 
 @dataclass
@@ -199,9 +203,11 @@ class ArchiveService:
                     request.user_id, request.chat_id, since=request.since, until=request.until, limit=MAX_MESSAGES
                 )
             )
+        if request.only_ids is not None:
+            rows = [row for row in rows if row.id in request.only_ids]
         if not rows:
             raise ArchiveError("antichat.empty")
-        chat_title = (chat.chat_title if chat else None) or str(request.chat_id)
+        chat_title = ((chat.chat_title if chat else None) or str(request.chat_id)) + request.title_suffix
 
         work_dir = self.config.tmp_dir / f"archive-{uuid.uuid4().hex}"
         work_dir.mkdir(parents=True, exist_ok=True)
