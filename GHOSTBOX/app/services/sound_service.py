@@ -28,7 +28,8 @@ ALLOWED_HOSTS = {"myinstants.com", "www.myinstants.com"}
 MAX_SOUNDS = 30
 MAX_DOWNLOAD = 3 * 1024 * 1024  # bytes of mp3 / page
 MAX_SECONDS = 20  # longer clips are cut
-NAME_RE = re.compile(r"^[\w-]{1,24}$", re.UNICODE)
+NAME_RE = re.compile(r"^[\w-]+( [\w-]+)*$", re.UNICODE)
+MAX_NAME = 32
 MP3_RE = re.compile(r"""['"](/media/sounds/[^'"\s<>]+?\.mp3)['"]""")
 CONVERTIBLE = {"audio", "voice", "video_note", "video", "document"}
 
@@ -41,8 +42,9 @@ class SoundError(Exception):
 
 
 def valid_name(name: str) -> str | None:
-    name = name.strip().lower()
-    return name if NAME_RE.match(name) else None
+    """Normalise a sound name: lower case, ё → е, single spaces; None if it is not a valid name."""
+    name = " ".join(name.lower().replace("ё", "е").split())
+    return name if 0 < len(name) <= MAX_NAME and NAME_RE.match(name) else None
 
 
 def check_url(url: str) -> str:
@@ -106,6 +108,12 @@ class SoundService:
             return False
         await self.settings.set(user_id, "sound.custom", [f"{n}\t{f}" for n, f in current.items()])
         return True
+
+    async def clear(self, user_id: int) -> int:
+        prefs = await self.settings.prefs(user_id)
+        count = len(self.sounds(prefs))
+        await self.settings.set(user_id, "sound.custom", [])
+        return count
 
     # --- adding
 

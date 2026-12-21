@@ -7,18 +7,22 @@ import time
 from dataclasses import dataclass
 
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InlineKeyboardMarkup
 
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
 from app.commands.implementations.automation import ALL
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
+from app.keyboards.callbacks import SoundCb
+from app.keyboards.common import DANGER, btn
 from app.services.sound_service import MAX_SOUNDS, SoundError, valid_name
 from app.utils.formatting import h
 
 ADD_WORDS = {"add", "добавить"}
 DEL_WORDS = {"del", "delete", "удалить"}
 LIST_WORDS = {"list", "список"}
+CLEAR_WORDS = {"clear", "очистить"}
 RANDOM_WORDS = {"random", "рандом", "случайный"}
 PLAY_COOLDOWN = 3.0  # seconds between two sounds in one chat
 _last_play: dict[tuple[int, int], float] = {}
@@ -33,26 +37,28 @@ class SoundArgs:
 
 def parse_sound(parsed: ParsedCommand) -> SoundArgs:
     values = [t.value for t in parsed.tokens]
-    if not values or values[0].lower() in LIST_WORDS:
-        return SoundArgs("list")
-    head = values[0].lower()
-    if head in RANDOM_WORDS and len(values) == 1:
+    if not values or (len(values) == 1 and values[0].lower() in RANDOM_WORDS):
         return SoundArgs("random")
+    head = values[0].lower()
+    if head in LIST_WORDS and len(values) == 1:
+        return SoundArgs("list")
+    if head in CLEAR_WORDS and len(values) == 1:
+        return SoundArgs("clear")
     if head in ADD_WORDS:
-        if len(values) not in (2, 3):
+        rest = values[1:]
+        url = rest.pop() if rest and rest[-1].lower().startswith(("http://", "https://")) else None
+        if not rest:
             raise UsageError("usage.sound_add")
-        name = valid_name(values[1])
+        name = valid_name(" ".join(rest))
         if name is None:
             raise UsageError("usage.sound_name")
-        return SoundArgs("add", name, values[2] if len(values) == 3 else None)
+        return SoundArgs("add", name, url)
     if head in DEL_WORDS:
-        name = valid_name(values[1]) if len(values) == 2 else None
+        name = valid_name(" ".join(values[1:]))
         if name is None:
             raise UsageError("usage.sound_name")
         return SoundArgs("del", name)
-    if len(values) != 1:
-        raise UsageError("usage.too_many_args")
-    name = valid_name(values[0])
+    name = valid_name(" ".join(values))
     if name is None:
         raise UsageError("usage.sound_name")
     return SoundArgs("play", name)
@@ -67,6 +73,20 @@ async def sound(ctx: CommandContext, args: SoundArgs) -> None:
             return
         names = " · ".join(f"<code>{h(n)}</code>" for n in sounds)
         await ctx.reply_dm(ctx.t("sound.list", count=len(sounds), max=MAX_SOUNDS, names=names))
+        return
+    if args.action == "clear":
+        if not sounds:
+            await ctx.reply_dm(ctx.t("sound.empty"))
+            return
+        markup = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    btn(ctx.t("sound.btn_clear", count=len(sounds)), SoundCb(action="clear").pack(), DANGER),
+                    btn(ctx.t("sound.btn_cancel"), SoundCb(action="cancel").pack()),
+                ]
+            ]
+        )
+        await ctx.reply_dm(ctx.t("sound.clear_confirm", count=len(sounds)), reply_markup=markup)
         return
     if args.action == "del":
         if not await service.delete(ctx.user.id, args.name or ""):

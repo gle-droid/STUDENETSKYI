@@ -58,3 +58,7 @@ class GhostCb(CallbackData, prefix="gh"):
     action: str  # read / noop
     chat_id: int
     message_id: int
+
+
+class SoundCb(CallbackData, prefix="snd"):
+    action: str  # clear / cancel

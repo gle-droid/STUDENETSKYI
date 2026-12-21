@@ -10,7 +10,7 @@ import time
 
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
 from app.commands.dispatcher import DispatchResult
 from app.commands.registry import ChatKind
@@ -18,6 +18,7 @@ from app.container import Services
 from app.database.models import User
 from app.i18n import t
 from app.integrations.telegram import ChatSender
+from app.keyboards.callbacks import SoundCb
 from app.services.chat_modes import ECHO, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
@@ -80,3 +81,16 @@ async def on_private_message(
         handled = True
     if not handled:
         await message.answer(t(lang, "private.hint"))
+
+
+@router.callback_query(SoundCb.filter())
+async def on_sound_button(callback: CallbackQuery, callback_data: SoundCb, services: Services, user: User, lang: str) -> None:
+    """Confirmation of `.sound clear`."""
+    if callback_data.action == "clear":
+        count = await services.sound.clear(user.id)
+        text = t(lang, "sound.cleared", count=count)
+    else:
+        text = t(lang, "sound.clear_cancelled")
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(text, reply_markup=None)
+    await callback.answer()
