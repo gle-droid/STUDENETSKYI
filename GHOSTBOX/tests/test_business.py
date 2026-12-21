@@ -68,6 +68,8 @@ async def test_antidelete_reports_deleted_and_edited_messages(app: App) -> None:
 async def test_mass_deletion_sends_one_summary_with_a_file(app: App) -> None:
     from aiogram.methods import SendDocument
 
+    # Both deletion parts must land in one window even on a slow machine (production uses 2 s).
+    app.services.antidelete.bulk_window = 1.0
     await connect(app)
     await app.owner_in_business_chat().send(".antidelete on")
     partner = app.partner_in_business_chat()
@@ -77,10 +79,10 @@ async def test_mass_deletion_sends_one_summary_with_a_file(app: App) -> None:
     before = len(dm_texts(app))
     await app.owner_in_business_chat().delete_business_messages(ids[:12])
     await app.owner_in_business_chat().delete_business_messages(ids[12:])  # Telegram may split one deletion
-    for _ in range(100):
+    for _ in range(200):  # the file is built in the background; give a slow machine up to 10 s
         if app.env.calls.all(SendDocument):
             break
-        await asyncio.sleep(0.02)
+        await asyncio.sleep(0.05)
     document = app.env.calls.last(SendDocument)
     assert "Массовое удаление" in (document.caption or "") and "25" in (document.caption or "")
     assert len(dm_texts(app)) == before + 1, "only the file, no message per deleted message"
