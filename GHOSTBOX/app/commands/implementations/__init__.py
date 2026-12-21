@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.commands.implementations import ai, automation, groups, humor, messages, saved, stalk, tools
+from app.commands.implementations import ai, automation, groups, humor, messages, stalk, tools
 from app.commands.registry import CommandRegistry
 from app.config import Settings
 
@@ -14,7 +14,6 @@ def build_registry(config: Settings, sokrat_styles: int) -> CommandRegistry:
     humor.register(registry)
     messages.register(registry)
     stalk.register(registry)
-    saved.register(registry)
     groups.register(registry)
     tools.register(registry)
     registry.validate()

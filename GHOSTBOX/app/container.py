@@ -29,7 +29,6 @@ from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
 from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
-from app.services.saved_service import SavedService
 from app.services.settings_service import SettingsService
 from app.services.sokrat_service import SokratService
 from app.services.spam_service import SpamService
@@ -54,7 +53,6 @@ class Services:
     pro: ProService
     channel: ChannelGate
     growth: GrowthService
-    saved: SavedService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -118,7 +116,6 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         pro=pro,
         channel=channel,
         growth=growth,
-        saved=SavedService(db, bot),
         business=business,
         modes=modes,
         context_cache=cache,
