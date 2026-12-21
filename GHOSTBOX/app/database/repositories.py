@@ -273,6 +273,10 @@ class ChatSettingsRepo:
             query = query.where(ChatSetting.feature == feature)
         return (await self.s.scalars(query)).all()
 
+    async def enabled_with_feature(self, feature: str) -> Sequence[ChatSetting]:
+        query = select(ChatSetting).where(ChatSetting.feature == feature, ChatSetting.is_enabled.is_(True))
+        return (await self.s.scalars(query)).all()
+
     async def for_chat(self, user_id: int, chat_id: int) -> Sequence[ChatSetting]:
         return (await self.s.scalars(select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id))).all()
 

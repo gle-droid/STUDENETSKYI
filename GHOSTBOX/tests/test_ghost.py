@@ -1,0 +1,63 @@
+""".ghost: copies to the DM, replies back into the chat, «Read» button, vanishing own messages."""
+
+from __future__ import annotations
+
+from aiogram.methods import DeleteBusinessMessages, ReadBusinessMessage, SendMessage
+
+from app.services.chat_modes import VANISH
+from tests.conftest import CONNECTION_ID, PARTNER_ID, App
+from tests.test_business import connect, dm_texts, owner_user_id
+
+
+async def test_ghost_copies_messages_and_replies_from_the_dm(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".ghost")
+    assert "Ghost Mode" in dm_texts(app)[-1]
+
+    await app.partner_in_business_chat().send("ты где <пропал>?")
+    copy = app.owner_dm().messages[-1]
+    assert "ты где <пропал>?" in (copy.text or "")
+    assert copy.reply_markup is not None
+
+    await app.owner.reply(copy, "тут я")
+    sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.text == "тут я"]
+    assert sent and sent[-1].business_connection_id == CONNECTION_ID
+    assert "Отправлено" in dm_texts(app)[-1]
+
+    button = copy.reply_markup.inline_keyboard[0][0]
+    await app.owner.click(button, message=copy)
+    read = app.env.calls.last(ReadBusinessMessage)
+    assert read.chat_id == PARTNER_ID and read.business_connection_id == CONNECTION_ID
+
+    await app.owner_in_business_chat().send(".unghost")
+    before = len(app.owner_dm().messages)
+    await app.partner_in_business_chat().send("алло")
+    assert len(app.owner_dm().messages) == before
+
+
+async def test_ghost_time_deletes_own_messages_after_the_delay(app: App) -> None:
+    await connect(app)
+    owner_chat = app.owner_in_business_chat()
+    await owner_chat.send(".ghost 1m")
+    assert "через 1 мин" in dm_texts(app)[-1]
+    await owner_chat.send("секрет")
+    secret_id = owner_chat.chat.messages[-1].message_id
+
+    user_id = await owner_user_id(app)
+    _, config = await app.services.modes.get(user_id, PARTNER_ID, VANISH)
+    assert [item[0] for item in config["pending"]] == [secret_id]
+    assert await app.services.ghost.process_vanish() == 0, "not due yet"
+
+    due = [[secret_id, 0, CONNECTION_ID]]
+    await app.services.modes.update_config(user_id, PARTNER_ID, VANISH, pending=due)
+    assert await app.services.ghost.process_vanish() == 1
+    deleted = app.env.calls.last(DeleteBusinessMessages)
+    assert secret_id in deleted.message_ids
+    _, config = await app.services.modes.get(user_id, PARTNER_ID, VANISH)
+    assert config["pending"] == []
+
+
+async def test_ghost_time_is_limited_to_24_hours(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".ghost 3d")
+    assert "до 24 часов" in dm_texts(app)[-1]

@@ -20,6 +20,7 @@ from app.i18n import t
 from app.integrations.telegram import ChatSender
 from app.services.chat_modes import ECHO, SOKRAT
 from app.services.context_cache import CachedMessage
+from app.services.ghost_service import ghost_origin
 from app.services.notify import TaskTarget
 from app.services.settings_service import Prefs
 from app.utils.formatting import display_name
@@ -42,6 +43,13 @@ async def on_private_message(
     if message.text and message.text.startswith("/"):
         await message.answer(t(lang, "private.hint"))
         return
+    replied = message.reply_to_message
+    if replied is not None and replied.from_user is not None and replied.from_user.id == bot.id:
+        origin = ghost_origin(replied)
+        if origin is not None:
+            # A reply to a .ghost copy: send it into the original chat on the owner's behalf.
+            await message.answer(t(lang, await services.ghost.reply_from_dm(user.id, origin, message)))
+            return
 
     handled = False
     if await services.modes.is_enabled(user.id, message.chat.id, ECHO):

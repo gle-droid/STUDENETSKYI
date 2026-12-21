@@ -15,6 +15,8 @@ ECHO = "echo"
 SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
 MEME = "meme"  # auto-memes: every partner message gets a meme picture
+GHOST = "ghost"  # partner messages are copied to the owner's DM, replies go back from there
+VANISH = "vanish"  # the owner's own messages in the chat are deleted after a delay
 STALK = "stalk"  # dossier mode: notify when the partner returns after a silence or changes name
 CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST, MEME)
 
@@ -55,6 +57,12 @@ class ChatModes:
         async with self.db.session() as s:
             rows = await ChatSettingsRepo(s).enabled_for_user(user_id, feature)
         return [(row.chat_id, row.feature) for row in rows]
+
+    async def enabled_everywhere(self, feature: str) -> list[tuple[int, int, dict[str, Any]]]:
+        """(user_id, chat_id, configuration) of every chat where `feature` is on, for background jobs."""
+        async with self.db.session() as s:
+            rows = await ChatSettingsRepo(s).enabled_with_feature(feature)
+        return [(row.user_id, row.chat_id, dict(row.configuration or {})) for row in rows]
 
     async def disable_all(self, user_id: int) -> int:
         async with self.db.session() as s:

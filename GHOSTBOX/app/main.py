@@ -130,6 +130,7 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     lang = services.config.default_language
     scheduler.add_job(services.moderation.process_expired, "interval", seconds=30, args=[lang], id="unmute", max_instances=1, coalesce=True)
     scheduler.add_job(services.retention.run, "interval", hours=1, id="retention", max_instances=1, coalesce=True)
+    scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish", max_instances=1, coalesce=True)
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind", max_instances=1, coalesce=True)
     return scheduler
 

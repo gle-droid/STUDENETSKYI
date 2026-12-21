@@ -29,7 +29,7 @@ from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ECHO, MEME, ROAST, SOKRAT
+from app.services.chat_modes import ECHO, GHOST, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.settings_service import Prefs
@@ -205,11 +205,18 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
             return
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
+    if outgoing and message.sender_business_bot is None:
+        await services.ghost.schedule_vanish(user.id, info, message)
     if not outgoing and is_stop_word(message.text):
         # The other person says "стоп": stop sending to them right away.
         await stop_spam(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
+        if await services.modes.is_enabled(user.id, message.chat.id, GHOST):
+            try:
+                await services.ghost.copy_to_owner(user.telegram_id, chat.title, message, lang)
+            except TelegramAPIError as exc:
+                logger.warning("ghost copy failed: %s", exc)
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(

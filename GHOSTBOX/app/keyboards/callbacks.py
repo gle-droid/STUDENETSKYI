@@ -50,3 +50,11 @@ class PrintCb(CallbackData, prefix="pr"):
     chat_id: int
     page: int = 0
     minutes: int = 0
+
+
+class GhostCb(CallbackData, prefix="gh"):
+    """A ghost copy in the DM: which business chat and message it came from (also used to route replies)."""
+
+    action: str  # read / noop
+    chat_id: int
+    message_id: int

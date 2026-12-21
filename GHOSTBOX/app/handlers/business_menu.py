@@ -5,17 +5,18 @@ from __future__ import annotations
 import math
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
 from app.i18n import t
-from app.keyboards.callbacks import ArcCb, ChatCb, NavCb
+from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb
 from app.services.business_service import USED_RIGHTS
 from app.services.chat_modes import ECHO, SOKRAT
+from app.services.ghost_service import ghost_markup
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
 from app.utils.formatting import fmt_datetime, h, truncate
@@ -239,3 +240,20 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
         return
     await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
     await answer(callback, notice, show_alert=action == "clear_yes")
+
+
+@router.callback_query(GhostCb.filter())
+async def on_ghost_button(callback: CallbackQuery, callback_data: GhostCb, services: Services, user: User, lang: str) -> None:
+    """«👁 Прочитать» under a .ghost copy: mark the original message as read."""
+    if callback_data.action != "read":
+        await callback.answer(t(lang, "ghost.read_done"))
+        return
+    key = await services.ghost.mark_read(user.id, callback_data.chat_id, callback_data.message_id)
+    if key == "ghost.read_done" and isinstance(callback.message, Message):
+        try:
+            await callback.message.edit_reply_markup(
+                reply_markup=ghost_markup(lang, callback_data.chat_id, callback_data.message_id, read=True)
+            )
+        except TelegramAPIError:
+            pass
+    await callback.answer(t(lang, key), show_alert=key != "ghost.read_done")

@@ -20,6 +20,7 @@ from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
+from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
@@ -53,6 +54,7 @@ class Services:
     pro: ProService
     channel: ChannelGate
     growth: GrowthService
+    ghost: GhostService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -116,6 +118,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         pro=pro,
         channel=channel,
         growth=growth,
+        ghost=GhostService(bot, modes, business),
         business=business,
         modes=modes,
         context_cache=cache,
