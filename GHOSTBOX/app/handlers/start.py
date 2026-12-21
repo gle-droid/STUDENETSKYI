@@ -26,6 +26,7 @@ async def cmd_start(
     await state.clear()
     if user_created:
         await services.audit.log(user.id, "user.registered")
+    notice = await services.growth.handle_start(user, command.args, user_created)
     trial = await services.pro.start_trial(user.id)
     if trial:
         await services.audit.log(user.id, "pro.trial")
@@ -33,6 +34,8 @@ async def cmd_start(
     if trial:
         screen = replace(screen, text=screen.text + "\n\n" + t(lang, "pro.trial_started", days=services.config.pro_trial_days))
     await services.ui.show(message.chat.id, lang, screen)
+    if notice:
+        await message.answer(notice)
 
 
 @router.message(Command("menu"))

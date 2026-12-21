@@ -123,6 +123,15 @@ class ChannelMiddleware(BaseMiddleware):
         from app.handlers.subscribe import subscribe_screen
 
         lang = data.get("lang", "ru")
+        if isinstance(event, Message) and event.text and event.text.startswith("/start "):
+            # A referral or gift link opened before subscribing: remember it for after the check.
+            payload = event.text.split(maxsplit=1)[1].strip()
+            await self.services.growth.remember_referrer(data["user"], payload, bool(data.get("user_created")))
+            if payload.startswith("gift_"):
+                try:
+                    await self.services.settings.set(data["user"].id, "start.pending", payload)
+                except ValueError:
+                    pass
         screen = subscribe_screen(self.services, lang)
         if isinstance(event, CallbackQuery):
             await answer(event, t(lang, "sub.required_alert"), show_alert=True)

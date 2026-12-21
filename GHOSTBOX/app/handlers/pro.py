@@ -16,7 +16,8 @@ from app.handlers.common import answer, menu_message
 from app.i18n import t
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
-from app.services.pro_service import Plan, discount, plan_for, plans
+from app.services.growth_service import GIFT_PREFIX, share_url
+from app.services.pro_service import Plan, discount, gift_plans, plan_for, plans
 from app.ui.screen import Screen
 
 logger = logging.getLogger(__name__)
@@ -43,8 +44,8 @@ async def _plan_button(bot: Bot, services: Services, lang: str, plan: Plan) -> I
         label += " " + t(lang, "pro.plan_off", off=off)
     try:
         link = await bot.create_invoice_link(
-            title=t(lang, "pro.invoice_title_n", months=plan.months),
-            description=t(lang, "pro.invoice_desc_n", months=plan.months),
+            title=t(lang, "gift.invoice_title" if plan.gift else "pro.invoice_title_n", months=plan.months),
+            description=t(lang, "gift.invoice_desc" if plan.gift else "pro.invoice_desc_n", months=plan.months),
             payload=plan.payload,
             currency="XTR",
             prices=[LabeledPrice(label="Pro", amount=plan.price)],
@@ -69,8 +70,56 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
     )
     buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in plans(config)))
     rows = [[b] for b in buttons if b is not None]
+    rows.append(
+        [
+            InlineKeyboardButton(text=t(lang, "gift.btn"), callback_data=NavCb(to="gift").pack()),
+            InlineKeyboardButton(text=t(lang, "ref.btn"), callback_data=NavCb(to="ref").pack()),
+        ]
+    )
     rows.append([back_button(lang, "main")])
     return Screen("pro", text, InlineKeyboardMarkup(inline_keyboard=rows))
+
+
+async def gift_screen(services: Services, bot: Bot, lang: str) -> Screen:
+    buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in gift_plans(services.config)))
+    rows = [[b] for b in buttons if b is not None]
+    rows.append([back_button(lang, "pro")])
+    return Screen("pro", t(lang, "gift.body"), InlineKeyboardMarkup(inline_keyboard=rows))
+
+
+async def ref_screen(services: Services, user: User, lang: str) -> Screen:
+    prefs = await services.settings.prefs(user.id)
+    link = services.growth.ref_link(user.id)
+    config = services.config
+    text = t(
+        lang,
+        "ref.body",
+        days=config.ref_bonus_days,
+        link=link,
+        count=int(prefs.get("ref.count") or 0),
+        earned=int(prefs.get("ref.days") or 0),
+        max=config.ref_max_rewards,
+    )
+    share = share_url(link, t(lang, "ref.share_text", days=config.ref_bonus_days))
+    markup = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=t(lang, "ref.btn_share"), url=share, style="success")],
+            [back_button(lang, "pro")],
+        ]
+    )
+    return Screen("pro", text, markup)
+
+
+@router.callback_query(NavCb.filter(F.to == "gift"))
+async def on_gift(callback: CallbackQuery, bot: Bot, services: Services, lang: str) -> None:
+    await services.ui.show(callback.from_user.id, lang, await gift_screen(services, bot, lang), edit=menu_message(callback))
+    await answer(callback)
+
+
+@router.callback_query(NavCb.filter(F.to == "ref"))
+async def on_ref(callback: CallbackQuery, services: Services, user: User, lang: str) -> None:
+    await services.ui.show(callback.from_user.id, lang, await ref_screen(services, user, lang), edit=menu_message(callback))
+    await answer(callback)
 
 
 @router.message(Command("pro"), F.chat.type == "private")
@@ -98,6 +147,13 @@ async def on_paid(message: Message, services: Services, user: User, lang: str) -
     payment = message.successful_payment
     plan = plan_for(services.config, payment.invoice_payload) if payment else None
     if payment is None or plan is None:
+        return
+    if plan.gift:
+        code = await services.growth.create_gift(user.id, plan.months, plan.days, payment.total_amount)
+        link = services.growth.link(GIFT_PREFIX + code)
+        share = share_url(link, t(lang, "gift.share_text", months=plan.months))
+        markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "gift.btn_send"), url=share, style="success")]])
+        await message.answer(t(lang, "gift.ready", months=plan.months, link=link), reply_markup=markup)
         return
     until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days)
     await services.audit.log(

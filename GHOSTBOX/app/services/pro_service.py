@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from aiogram import Bot
@@ -35,6 +36,7 @@ class Plan:
     payload: str
     price: int
     days: int
+    gift: bool = False  # bought for someone else: the buyer gets a link instead of the days
 
 
 def plans(config: Settings) -> list[Plan]:
@@ -47,8 +49,15 @@ def plans(config: Settings) -> list[Plan]:
     ]
 
 
+GIFT_PAYLOAD_PREFIX = "gift_"
+
+
+def gift_plans(config: Settings) -> list[Plan]:
+    return [replace(p, payload=GIFT_PAYLOAD_PREFIX + p.payload, gift=True) for p in plans(config)]
+
+
 def plan_for(config: Settings, payload: str) -> Plan | None:
-    return next((p for p in plans(config) if p.payload == payload), None)
+    return next((p for p in plans(config) + gift_plans(config) if p.payload == payload), None)
 
 
 def discount(config: Settings, plan: Plan) -> int:
@@ -62,6 +71,7 @@ class ProService:
         self.settings = settings
         self.config = config
         self.channel = channel
+        self.on_trial: Callable[[int], Awaitable[int]] | None = None  # referral reward, set by the container
 
     async def until(self, user_id: int) -> int:
         return int((await self.settings.prefs(user_id)).get("pro.until") or 0)
@@ -91,7 +101,16 @@ class ProService:
             return False
         await self.settings.set(user_id, "pro.trial_used", True)
         await self._extend_to(user_id, int(time.time()) + self.config.pro_trial_days * 86400)
+        if self.on_trial is not None:
+            try:
+                await self.on_trial(user_id)
+            except Exception:  # a referral problem must not break the trial
+                logger.exception("referral reward failed for user %s", user_id)
         return True
+
+    async def add_days(self, user_id: int, days: int) -> int:
+        """Add days to the time left (or from now). Returns the new expiry."""
+        return await self._extend_to(user_id, max(await self.until(user_id), int(time.time())) + days * 86400)
 
     async def paid(self, user_id: int, expires_at: datetime | int | None = None, days: int = 30) -> int:
         """Record a payment (first one, a renewal or a 3/6/12-month plan). Returns the new expiry.

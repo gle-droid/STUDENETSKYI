@@ -73,6 +73,12 @@ def _str_list(max_items: int, max_len: int) -> Callable[[Any], list[str]]:
     return check
 
 
+def _start_payload(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 64 or not all(c.isalnum() or c in "_-" for c in value):
+        raise ValueError("invalid start payload")
+    return value
+
+
 def _style(value: Any) -> str:
     if not isinstance(value, str) or not (value == SOKRAT_STYLES_RANDOM or value.isidentifier()):
         raise ValueError("invalid style")
@@ -113,6 +119,11 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "pro.trial_used": SettingDef(False, _bool),
         "pro.reminded_soon": SettingDef(0, _int_range(0, 2**40)),  # expiry we already warned about a day ahead
         "pro.reminded_end": SettingDef(0, _int_range(0, 2**40)),  # expiry we already said "it ended" about
+        "ref.by": SettingDef(0, _int_range(0, 2**40)),  # who invited this user (GHOSTBOX id)
+        "ref.rewarded": SettingDef(False, _bool),
+        "ref.count": SettingDef(0, _int_range(0, 2**31)),  # people this user invited
+        "ref.days": SettingDef(0, _int_range(0, 2**31)),  # Pro days earned by invites
+        "start.pending": SettingDef("", _start_payload),  # a /start link opened before subscribing
     }
 
 
@@ -181,7 +192,18 @@ class SettingsService:
     async def reset(
         self,
         user_id: int,
-        keep: tuple[str, ...] = ("lang", "timezone", "pro.until", "pro.trial_used", "pro.reminded_soon", "pro.reminded_end"),
+        keep: tuple[str, ...] = (
+            "lang",
+            "timezone",
+            "pro.until",
+            "pro.trial_used",
+            "pro.reminded_soon",
+            "pro.reminded_end",
+            "ref.by",
+            "ref.rewarded",
+            "ref.count",
+            "ref.days",
+        ),
     ) -> None:
         prefs = await self.prefs(user_id)
         kept = {k: prefs.get(k) for k in keep if not prefs.is_default(k)}

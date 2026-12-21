@@ -117,3 +117,49 @@ async def test_reminds_to_renew_before_and_after_pro_ends(app: App) -> None:
     # Long expired: no message (e.g. right after the first deploy).
     await app.services.settings.set(user.id, "pro.until", int(time.time()) - 30 * 86400)
     assert await pro.remind(app.env.bot) == 0
+
+
+async def test_referral_link_gives_both_people_pro_days(app: App) -> None:
+    from tests.conftest import PARTNER_ID
+
+    await app.owner.send("/start")
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    before = await app.services.pro.until(owner.id)
+    link = app.services.growth.ref_link(owner.id)
+    assert link == f"https://t.me/ghostbox_test_bot?start=ref_{owner.id}"
+
+    await app.partner.send(f"/start ref_{owner.id}")
+    friend = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    days = app.config.ref_bonus_days
+    assert await app.services.pro.until(owner.id) - before == days * 86400
+    trial_only = app.config.pro_trial_days * 86400
+    assert await app.services.pro.until(friend.id) - time.time() > trial_only + (days - 1) * 86400
+    texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
+    assert any("По твоей ссылке пришёл" in text for text in texts)
+
+    # Opening the link again changes nothing.
+    await app.partner.send(f"/start ref_{owner.id}")
+    assert await app.services.pro.until(owner.id) - before == days * 86400
+
+
+async def test_gift_link_works_once_and_not_for_the_buyer(app: App) -> None:
+    from tests.conftest import PARTNER_ID
+
+    await app.owner.send("/start")
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    code = await app.services.growth.create_gift(owner.id, 3, 90, 269)
+
+    await app.owner.send(f"/start gift_{code}")
+    assert "твой подарок" in (app.env.calls.last(SendMessage).text or "")
+
+    await app.partner.send(f"/start gift_{code}")
+    friend = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    assert await app.services.pro.until(friend.id) - time.time() > 89 * 86400
+    texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+    assert any("подарили" in text for text in texts)
+
+    from app.services.pro_service import plan_for
+
+    assert plan_for(app.config, "gift_ghostbox_pro_3m").gift
+    result = await app.services.growth.redeem(friend, code)
+    assert result.status == "used"

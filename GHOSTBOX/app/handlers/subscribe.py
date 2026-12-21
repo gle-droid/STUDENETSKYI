@@ -36,4 +36,12 @@ async def on_check(callback: CallbackQuery, services: Services, user: User, lang
     from app.handlers.menu import main_screen
 
     await answer(callback, t(lang, "sub.thanks"))
+    pending = str((await services.settings.prefs(user.id)).get("start.pending") or "")
+    if pending:
+        await services.settings.set(user.id, "start.pending", "")
+    notice = await services.growth.handle_start(user, pending, False) if pending else None
+    if await services.pro.start_trial(user.id):
+        await services.audit.log(user.id, "pro.trial")
     await services.ui.show(callback.from_user.id, lang, await main_screen(services, user, lang), edit=menu_message(callback))
+    if notice:
+        await callback.bot.send_message(callback.from_user.id, notice)

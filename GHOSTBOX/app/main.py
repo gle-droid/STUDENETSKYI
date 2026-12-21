@@ -180,6 +180,7 @@ async def run(config: Settings) -> None:
 
     me = await bot.get_me()
     services.banners.bot_username = me.username or ""
+    services.growth.bot_username = me.username or ""
     logger.info("GHOSTBOX %s started as @%s (id %s)", __version__, me.username, me.id)
     await check_bot_settings(config, bot, me)
     await set_commands(bot)

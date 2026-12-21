@@ -20,6 +20,7 @@ from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
+from app.services.growth_service import GrowthService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
@@ -51,6 +52,7 @@ class Services:
     settings: SettingsService
     pro: ProService
     channel: ChannelGate
+    growth: GrowthService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -94,6 +96,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     channel = ChannelGate(bot, config)
     pro = ProService(settings, config, channel)
     ai.pro = pro
+    growth = GrowthService(db, bot, settings, pro, config, audit)
+    pro.on_trial = growth.on_trial
     tasks = TaskManager(db, config.max_active_tasks_per_user)
     store = MessageStore(db, bot, config)
     archive = ArchiveService(db, bot, store, config)
@@ -111,6 +115,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         settings=settings,
         pro=pro,
         channel=channel,
+        growth=growth,
         business=business,
         modes=modes,
         context_cache=cache,

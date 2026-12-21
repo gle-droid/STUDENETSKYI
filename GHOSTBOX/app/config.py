@@ -121,6 +121,8 @@ class Settings(BaseSettings):
     pro_price_3m_stars: int = Field(default=269, ge=1, le=100000)  # one payment for 3 months
     pro_price_6m_stars: int = Field(default=499, ge=1, le=100000)
     pro_price_12m_stars: int = Field(default=899, ge=1, le=100000)
+    ref_bonus_days: int = Field(default=7, ge=0, le=365)  # referral: days of Pro for both people
+    ref_max_rewards: int = Field(default=50, ge=0, le=100000)  # bonus for at most this many invited people
     pro_trial_days: int = Field(default=5, ge=0, le=60)
     free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key
     spam_min_interval: float = Field(default=0.1, ge=0.05, le=60)
