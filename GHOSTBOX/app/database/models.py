@@ -302,3 +302,22 @@ class GiftCode(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     redeemed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     redeemed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class SavedItem(Base):
+    """A message the owner saved on purpose with `.save` (their «Избранное» inside GHOSTBOX)."""
+
+    __tablename__ = "saved_items"
+    __table_args__ = (Index("ix_saved_items_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    chat_title: Mapped[str] = mapped_column(String(256), default="")
+    author: Mapped[str] = mapped_column(String(256), default="")
+    text: Mapped[str | None] = mapped_column(Text)
+    media_type: Mapped[str | None] = mapped_column(String(32))
+    file_id: Mapped[str | None] = mapped_column(String(256))
+    tag: Mapped[str | None] = mapped_column(String(32), index=True)
+    message_date: Mapped[datetime] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

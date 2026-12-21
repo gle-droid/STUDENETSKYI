@@ -10,7 +10,7 @@ from sqlalchemy import delete
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import ActionLog
+from app.database.models import ActionLog, SavedItem
 from app.database.repositories import LogRepo, MessageRepo, TaskRepo, UserRepo
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
@@ -58,6 +58,7 @@ class PrivacyService:
         await self.store.clear_user(user_id)
         async with self.db.session() as s:
             await s.execute(delete(ActionLog).where(ActionLog.user_id == user_id))
+            await s.execute(delete(SavedItem).where(SavedItem.user_id == user_id))
             await UserRepo(s).delete(user_id)
         self.settings.forget(user_id)
         self.modes.forget_user(user_id)
