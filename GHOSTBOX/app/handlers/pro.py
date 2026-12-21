@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 
@@ -15,7 +16,7 @@ from app.handlers.common import answer, menu_message
 from app.i18n import t
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
-from app.services.pro_service import PAYLOAD, SUBSCRIPTION_PERIOD
+from app.services.pro_service import SUBSCRIPTION_PERIOD, Plan, discount, plan_for, plans
 from app.ui.screen import Screen
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,28 @@ router = Router(name="pro")
 
 def _date(ts: int) -> str:
     return datetime.fromtimestamp(ts, UTC).strftime("%d.%m.%Y")
+
+
+async def _plan_button(bot: Bot, services: Services, lang: str, plan: Plan) -> InlineKeyboardButton | None:
+    config = services.config
+    key = "pro.plan_1" if plan.recurring else "pro.plan_n"
+    label = t(lang, key, months=plan.months, price=plan.price)
+    off = discount(config, plan)
+    if off:
+        label += " " + t(lang, "pro.plan_off", off=off)
+    try:
+        link = await bot.create_invoice_link(
+            title=t(lang, "pro.invoice_title_n", months=plan.months),
+            description=t(lang, "pro.invoice_desc_sub" if plan.recurring else "pro.invoice_desc_n", months=plan.months),
+            payload=plan.payload,
+            currency="XTR",
+            prices=[LabeledPrice(label="Pro", amount=plan.price)],
+            subscription_period=SUBSCRIPTION_PERIOD if plan.recurring else None,
+        )
+    except Exception as exc:  # payments may be unavailable; the screen still explains Pro
+        logger.warning("cannot create Pro invoice link (%s months): %s", plan.months, exc)
+        return None
+    return InlineKeyboardButton(text=label, url=link, style="success" if plan.months == 12 else None)
 
 
 async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Screen:
@@ -35,25 +58,11 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
         lang,
         "pro.body",
         status=status,
-        price=config.pro_price_stars,
         spam=config.spam_max_count,
-        free_ai=config.free_ai_daily_requests,
         ai=config.ai_daily_requests_per_user,
     )
-    rows = []
-    try:
-        link = await bot.create_invoice_link(
-            title=t(lang, "pro.invoice_title"),
-            description=t(lang, "pro.invoice_desc"),
-            payload=PAYLOAD,
-            currency="XTR",
-            prices=[LabeledPrice(label="Pro", amount=config.pro_price_stars)],
-            subscription_period=SUBSCRIPTION_PERIOD,
-        )
-        label = t(lang, "pro.btn_extend" if active else "pro.btn_buy", price=config.pro_price_stars)
-        rows.append([InlineKeyboardButton(text=label, url=link, style="success")])
-    except Exception as exc:  # payments may be unavailable; the screen still explains Pro
-        logger.warning("cannot create Pro invoice link: %s", exc)
+    buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in plans(config)))
+    rows = [[b] for b in buttons if b is not None]
     rows.append([back_button(lang, "main")])
     return Screen("pro", text, InlineKeyboardMarkup(inline_keyboard=rows))
 
@@ -70,8 +79,9 @@ async def on_pro(callback: CallbackQuery, bot: Bot, services: Services, user: Us
 
 
 @router.pre_checkout_query()
-async def on_pre_checkout(query: PreCheckoutQuery) -> None:
-    if query.invoice_payload != PAYLOAD or query.currency != "XTR":
+async def on_pre_checkout(query: PreCheckoutQuery, services: Services) -> None:
+    plan = plan_for(services.config, query.invoice_payload)
+    if plan is None or query.currency != "XTR" or query.total_amount != plan.price:
         await query.answer(ok=False, error_message="Unknown purchase")
         return
     await query.answer(ok=True)
@@ -80,13 +90,15 @@ async def on_pre_checkout(query: PreCheckoutQuery) -> None:
 @router.message(F.successful_payment)
 async def on_paid(message: Message, services: Services, user: User, lang: str) -> None:
     payment = message.successful_payment
-    if payment is None or payment.invoice_payload != PAYLOAD:
+    plan = plan_for(services.config, payment.invoice_payload) if payment else None
+    if payment is None or plan is None:
         return
-    until = await services.pro.paid(user.id, payment.subscription_expiration_date)
+    until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days)
     await services.audit.log(
         user.id,
         "pro.paid",
         stars=payment.total_amount,
+        months=plan.months,
         recurring=bool(payment.is_recurring),
         charge=payment.telegram_payment_charge_id[:12],
     )

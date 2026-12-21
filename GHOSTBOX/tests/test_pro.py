@@ -66,3 +66,30 @@ async def test_required_channel_gate(app: App) -> None:
     await app.owner_in_business_chat().send(".bull")
     texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
     assert "t.me/ghostboxassist" not in texts[-1]
+
+
+async def test_plans_for_1_3_6_12_months(app: App) -> None:
+    from app.services.pro_service import discount, plan_for, plans
+
+    config = app.config
+    all_plans = plans(config)
+    assert [p.months for p in all_plans] == [1, 3, 6, 12]
+    assert [p.recurring for p in all_plans] == [True, False, False, False], "only the monthly plan auto-renews"
+    assert [discount(config, p) for p in all_plans] == [0, 9, 16, 24]
+    assert plan_for(config, "ghostbox_pro_12m").days == 365
+    assert plan_for(config, "something_else") is None
+
+    # A longer plan bought while Pro is active adds its days to the days left.
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    before = await app.services.pro.until(user.id)
+    after = await app.services.pro.paid(user.id, days=90)
+    assert after - before == 90 * 86400
+
+    # The Pro screen offers all four periods.
+    from app.handlers.pro import pro_screen
+
+    screen = await pro_screen(app.services, app.env.bot, user, "ru")
+    labels = [row[0].text for row in screen.markup.inline_keyboard]
+    assert any("1 месяц" in label for label in labels)
+    assert any("12 мес." in label and "−24%" in label for label in labels)
