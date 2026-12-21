@@ -4,9 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Fonts for menu banners and .fakechat pictures (text + colour emoji)
+# Fonts for menu banners (text + colour emoji); ffmpeg turns .sound clips into voice messages
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

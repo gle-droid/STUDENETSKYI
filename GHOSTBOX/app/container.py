@@ -32,6 +32,7 @@ from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
 from app.services.settings_service import SettingsService
 from app.services.sokrat_service import SokratService
+from app.services.sound_service import SoundService
 from app.services.spam_service import SpamService
 from app.services.task_manager import TaskManager
 from app.services.typing_service import TypingService
@@ -55,6 +56,7 @@ class Services:
     channel: ChannelGate
     growth: GrowthService
     ghost: GhostService
+    sound: SoundService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -86,6 +88,7 @@ class Services:
         await self.tasks.shutdown()
         await self.store.stop_workers()
         await self.ai.close()
+        await self.sound.close()
 
 
 def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRegistry) -> Services:
@@ -119,6 +122,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         channel=channel,
         growth=growth,
         ghost=GhostService(bot, modes, business),
+        sound=SoundService(bot, settings),
         business=business,
         modes=modes,
         context_cache=cache,

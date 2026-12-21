@@ -112,6 +112,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "bull.min": SettingDef(2, _int_range(1, 6)),
         "bull.max": SettingDef(4, _int_range(1, 6)),
         "bull.custom": SettingDef([], _str_list(100, 300)),
+        "sound.custom": SettingDef([], _str_list(30, 300)),  # "name\tfile_id" for .sound
         "spam.interval": SettingDef(config.spam_default_interval, _float_range(config.spam_min_interval, 60.0)),
         "print.minutes": SettingDef(config.print_default_minutes, _int_range(1, config.print_max_minutes)),
         "commands.disabled": SettingDef([], _str_list(100, 32)),
