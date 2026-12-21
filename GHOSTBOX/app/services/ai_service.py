@@ -8,18 +8,15 @@ feature depends on which provider is configured.
 from __future__ import annotations
 
 import asyncio
-import base64
 import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
 
 from app.config import AIProviderName, Settings
 from app.database.database import Database
 from app.database.repositories import AISettingsRepo, AIUsageRepo
 from app.integrations.ai_provider import (
-    AIAudioUnsupported,
     AIEmptyResponse,
     AINotConfigured,
     AIQuotaExceeded,
@@ -43,24 +40,6 @@ CREATIVITY_HINTS = {
 LENGTHS = {"short": 500, "medium": 1200, "long": 2500}
 DEFAULT_CREATIVITY = "medium"
 DEFAULT_LENGTH = "long"
-AUDIO_PROVIDERS = {"gemini", "openai"}  # accept voice input through the chat API
-TRANSCRIBE_TASK = "Transcribe this voice message."
-TRANSCRIBE_SYSTEM = {
-    "ru": (
-        "Ты расшифровываешь голосовые сообщения. Запиши речь дословно, на языке оригинала, с пунктуацией и абзацами. "
-        "Не добавляй комментариев, пояснений и кавычек. Неразборчивое место отметь [неразборчиво]. "
-        "Если речи нет, ответь ровно: [нет речи]. "
-        "Если речь длиннее примерно 40 секунд, после расшифровки добавь пустую строку и строку «Кратко: …» "
-        "— суть в одном-двух предложениях на русском."
-    ),
-    "en": (
-        "You transcribe voice messages. Write the speech verbatim, in the original language, with punctuation and paragraphs. "
-        "Add no comments, explanations or quotes. Mark an unclear part as [unclear]. "
-        "If there is no speech, answer exactly: [no speech]. "
-        'If the speech is longer than about 40 seconds, after the transcript add an empty line and a line "Summary: …" '
-        "— the gist in one or two sentences in English."
-    ),
-}
 
 
 def creativity_label(temperature: float | None) -> str:
@@ -168,7 +147,7 @@ class AIService:
         user_id: int,
         *,
         system: str,
-        messages: list[dict[str, Any]],
+        messages: list[dict[str, str]],
         max_chars: int | None = None,
         purpose: str = "generic",
     ) -> str:
@@ -212,23 +191,6 @@ class AIService:
             raise AIEmptyResponse("empty")
         text, _ = trim_to_sentence(text, limit)
         return text
-
-    async def transcribe(self, user_id: int, wav: bytes, lang: str) -> str:
-        """Speech to text for a voice message (WAV). Only providers that accept audio input can do it."""
-        resolved = await self.resolve(user_id)
-        if resolved is None:
-            raise AINotConfigured("no provider/model/key")
-        if resolved.provider not in AUDIO_PROVIDERS:
-            raise AIAudioUnsupported(resolved.provider)
-        audio_part = {"type": "input_audio", "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}}
-        content = [{"type": "text", "text": TRANSCRIBE_TASK}, audio_part]
-        return await self.generate(
-            user_id,
-            system=TRANSCRIBE_SYSTEM[lang if lang in TRANSCRIBE_SYSTEM else "ru"],
-            messages=[{"role": "user", "content": content}],
-            max_chars=self.config.max_message_length,
-            purpose="transcribe",
-        )
 
     def _base_url(self, resolved: ResolvedAI) -> str | None:
         if resolved.provider == "openai_compatible":
