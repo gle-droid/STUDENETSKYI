@@ -33,6 +33,7 @@ from app.services.chat_modes import ECHO, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.settings_service import Prefs
+from app.services.stalk_service import watch_incoming
 from app.utils.formatting import display_name, h
 from app.utils.media import message_text
 
@@ -207,6 +208,8 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     if not outgoing and is_stop_word(message.text):
         # The other person says "стоп": stop sending to them right away.
         await stop_spam(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
+    if not outgoing:
+        await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
         await services.store.store(

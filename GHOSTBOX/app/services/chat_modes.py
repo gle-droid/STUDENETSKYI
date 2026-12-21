@@ -15,6 +15,7 @@ ECHO = "echo"
 SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
 MEME = "meme"  # auto-memes: every partner message gets a meme picture
+STALK = "stalk"  # dossier mode: notify when the partner returns after a silence or changes name
 CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST, MEME)
 
 
