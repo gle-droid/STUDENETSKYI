@@ -7,16 +7,26 @@ new successful payment and moves the expiry forward.
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
+from sqlalchemy import select
+
 from app.config import Settings
+from app.database.models import User, UserSetting
+from app.i18n import t
 from app.services.channel_gate import ChannelGate
 from app.services.settings_service import SettingsService
 
-SUBSCRIPTION_PERIOD = 30 * 86400  # the only period Telegram Stars subscriptions support
-PAYLOAD = "ghostbox_pro"  # the monthly subscription (Telegram renews it)
+logger = logging.getLogger(__name__)
+
+PAYLOAD = "ghostbox_pro"  # 1 month (kept from the old monthly subscription, so its renewals still count)
+REMIND_BEFORE = 86400  # warn a day before Pro ends
+REMIND_END_WINDOW = 3 * 86400  # say "it ended" only about recent expiries
 
 
 @dataclass(frozen=True)
@@ -25,16 +35,15 @@ class Plan:
     payload: str
     price: int
     days: int
-    recurring: bool  # only the monthly plan: Telegram Stars subscriptions are always 30 days
 
 
 def plans(config: Settings) -> list[Plan]:
-    """1 month is a Stars subscription; 3, 6 and 12 months are one payment that adds the days."""
+    """Every plan is one payment that adds its days, no auto-renewal: the bot reminds to renew."""
     return [
-        Plan(1, PAYLOAD, config.pro_price_stars, 30, True),
-        Plan(3, "ghostbox_pro_3m", config.pro_price_3m_stars, 90, False),
-        Plan(6, "ghostbox_pro_6m", config.pro_price_6m_stars, 180, False),
-        Plan(12, "ghostbox_pro_12m", config.pro_price_12m_stars, 365, False),
+        Plan(1, PAYLOAD, config.pro_price_stars, 30),
+        Plan(3, "ghostbox_pro_3m", config.pro_price_3m_stars, 90),
+        Plan(6, "ghostbox_pro_6m", config.pro_price_6m_stars, 180),
+        Plan(12, "ghostbox_pro_12m", config.pro_price_12m_stars, 365),
     ]
 
 
@@ -88,7 +97,7 @@ class ProService:
         """Record a payment (first one, a renewal or a 3/6/12-month plan). Returns the new expiry.
 
         The paid days are added to the time left, so buying a plan while Pro is active never
-        loses days. For a subscription Telegram's own expiry date is respected too.
+        loses days. A renewal of an old Stars subscription also respects Telegram's expiry date.
         """
         target = max(await self.until(user_id), int(time.time())) + days * 86400
         if isinstance(expires_at, datetime):
@@ -102,3 +111,43 @@ class ProService:
         new = max(current, target)
         await self.settings.set(user_id, "pro.until", new)
         return new
+
+    async def remind(self, bot: Bot) -> int:
+        """Tell users a day before Pro (or the trial) ends, and once when it has ended. Returns messages sent."""
+        from app.handlers.pro import renew_markup
+
+        now = int(time.time())
+        sent = 0
+        async with self.settings.db.session() as s:
+            rows = (
+                await s.execute(
+                    select(UserSetting.user_id, UserSetting.setting_value, User.telegram_id, User.language_code)
+                    .join(User, User.id == UserSetting.user_id)
+                    .where(UserSetting.setting_key == "pro.until")
+                )
+            ).all()
+        for user_id, raw_until, telegram_id, language_code in rows:
+            try:
+                until = int(raw_until or 0)
+            except (TypeError, ValueError):
+                continue
+            if not until or telegram_id in self.config.admin_ids:
+                continue
+            if now < until <= now + REMIND_BEFORE:
+                stage, key = "pro.reminder_soon", "pro.reminded_soon"
+            elif now - REMIND_END_WINDOW < until <= now:
+                stage, key = "pro.reminder_end", "pro.reminded_end"
+            else:
+                continue
+            prefs = await self.settings.prefs(user_id)
+            if int(prefs.get(key) or 0) == until:
+                continue  # already told about this expiry
+            await self.settings.set(user_id, key, until)
+            lang = self.settings.resolve_language(prefs, language_code)
+            date = datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y %H:%M UTC")
+            try:
+                await bot.send_message(telegram_id, t(lang, stage, until=date), reply_markup=renew_markup(lang))
+                sent += 1
+            except TelegramAPIError as exc:
+                logger.info("cannot send Pro reminder to user %s: %s", user_id, exc)
+        return sent

@@ -111,6 +111,8 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "commands.disabled": SettingDef([], _str_list(100, 32)),
         "pro.until": SettingDef(0, _int_range(0, 2**40)),  # GHOSTBOX Pro expiry, unix time
         "pro.trial_used": SettingDef(False, _bool),
+        "pro.reminded_soon": SettingDef(0, _int_range(0, 2**40)),  # expiry we already warned about a day ahead
+        "pro.reminded_end": SettingDef(0, _int_range(0, 2**40)),  # expiry we already said "it ended" about
     }
 
 
@@ -176,7 +178,11 @@ class SettingsService:
         await self.set(user_id, key, new_value)
         return new_value
 
-    async def reset(self, user_id: int, keep: tuple[str, ...] = ("lang", "timezone", "pro.until", "pro.trial_used")) -> None:
+    async def reset(
+        self,
+        user_id: int,
+        keep: tuple[str, ...] = ("lang", "timezone", "pro.until", "pro.trial_used", "pro.reminded_soon", "pro.reminded_end"),
+    ) -> None:
         prefs = await self.prefs(user_id)
         kept = {k: prefs.get(k) for k in keep if not prefs.is_default(k)}
         async with self.db.session() as s:

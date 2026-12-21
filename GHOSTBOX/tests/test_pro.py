@@ -74,7 +74,6 @@ async def test_plans_for_1_3_6_12_months(app: App) -> None:
     config = app.config
     all_plans = plans(config)
     assert [p.months for p in all_plans] == [1, 3, 6, 12]
-    assert [p.recurring for p in all_plans] == [True, False, False, False], "only the monthly plan auto-renews"
     assert [discount(config, p) for p in all_plans] == [0, 9, 16, 24]
     assert plan_for(config, "ghostbox_pro_12m").days == 365
     assert plan_for(config, "something_else") is None
@@ -93,3 +92,28 @@ async def test_plans_for_1_3_6_12_months(app: App) -> None:
     labels = [row[0].text for row in screen.markup.inline_keyboard]
     assert any("1 месяц" in label for label in labels)
     assert any("12 мес." in label and "−24%" in label for label in labels)
+
+
+async def test_reminds_to_renew_before_and_after_pro_ends(app: App) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    pro = app.services.pro
+
+    def owner_texts() -> list[str]:
+        return [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
+
+    await app.services.settings.set(user.id, "pro.until", int(time.time()) + 3600)
+    assert await pro.remind(app.env.bot) == 1
+    assert "скоро закончится" in owner_texts()[-1]
+    assert await pro.remind(app.env.bot) == 0, "one reminder per expiry"
+
+    await app.services.settings.set(user.id, "pro.until", int(time.time()) - 60)
+    assert await pro.remind(app.env.bot) == 1
+    assert "закончился" in owner_texts()[-1]
+    last = app.env.calls.last(SendMessage)
+    assert last.reply_markup.inline_keyboard[0][0].callback_data == "n:pro"
+    assert await pro.remind(app.env.bot) == 0
+
+    # Long expired: no message (e.g. right after the first deploy).
+    await app.services.settings.set(user.id, "pro.until", int(time.time()) - 30 * 86400)
+    assert await pro.remind(app.env.bot) == 0
