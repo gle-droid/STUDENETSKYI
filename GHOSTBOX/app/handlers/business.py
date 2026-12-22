@@ -29,9 +29,10 @@ from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ECHO, GHOST, MEME, ROAST, SOKRAT
+from app.services.chat_modes import ANTIMAT, ECHO, GHOST, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
+from app.services.profanity import has_profanity
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.utils.formatting import display_name, h
@@ -177,6 +178,57 @@ async def _timed_mode(services: Services, user_id: int, chat_id: int, feature: s
     return True
 
 
+OWNER_CHECK_TTL = 60.0  # seconds a passed owner/subscription check is trusted by the fast delete path
+
+
+async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
+    """Owner not blocked and with access (trial, Pro, channel); a passed check is cached in memory."""
+    cache = services.business.owner_ok_until
+    now = time.monotonic()
+    if cache.get(info.user_id, 0.0) > now:
+        return True
+    context = await owner_context(services, info)
+    if context is None:
+        return False
+    user = context[0]
+    if not await services.pro.has_access(user.id, user.telegram_id):
+        return False
+    if len(cache) > 50_000:
+        cache.clear()
+    cache[info.user_id] = now + OWNER_CHECK_TTL
+    return True
+
+
+async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, message: Message, outgoing: bool) -> bool:
+    """Mute and anti-swearing run before anything else: no database writes, the message goes at once.
+
+    True = the message was handled here (deleted, or muted without the right to delete).
+    """
+    user_id, chat_id = info.user_id, message.chat.id
+    reason = None
+    if not outgoing and await _muted(services, user_id, chat_id):
+        reason = MUTE
+    else:
+        enabled, config = await services.modes.get(user_id, chat_id, ANTIMAT)
+        text = message.text or message.caption
+        own_ok = bool(config.get("own")) and message.sender_business_bot is None and not (text or "").lstrip().startswith(".")
+        if enabled and (not outgoing or own_ok) and has_profanity(text):
+            reason = ANTIMAT
+    if reason is None or not await _owner_may_use(services, info):
+        return False
+    if not info.can("can_delete_all_messages"):
+        return reason == MUTE
+    try:
+        await bot.delete_business_messages(info.connection_id, [message.message_id])
+    except TelegramAPIError as exc:
+        logger.warning("%s delete failed: %s", reason, exc)
+        return reason == MUTE
+    if reason == ANTIMAT:
+        _, config = await services.modes.get(user_id, chat_id, ANTIMAT)
+        await services.modes.update_config(user_id, chat_id, ANTIMAT, count=int(config.get("count", 0)) + 1)
+    return True
+
+
 @router.business_message()
 async def on_business_message(message: Message, bot: Bot, services: Services) -> None:
     if not message.business_connection_id:
@@ -184,20 +236,14 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     info = await services.business.get(message.business_connection_id)
     if info is None or not info.is_enabled:
         return
+    outgoing = _is_outgoing(message, info)
+    if await _fast_delete(services, bot, info, message, outgoing):
+        return
     context = await owner_context(services, info)
     if context is None:
         return
     user, prefs, lang = context
-    outgoing = _is_outgoing(message, info)
     paid = await services.pro.has_access(user.id, user.telegram_id)
-    if paid and not outgoing and await _muted(services, user.id, message.chat.id):
-        # Muted chat: delete first, skip every database write so the message disappears fast.
-        if info.can("can_delete_all_messages"):
-            try:
-                await bot.delete_business_messages(info.connection_id, [message.message_id])
-            except TelegramAPIError as exc:
-                logger.warning("mute delete failed: %s", exc)
-        return
     chat = await services.business.touch_chat(info, message.chat)
 
     if outgoing and message.sender_business_bot is None and message.text:

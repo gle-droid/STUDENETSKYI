@@ -111,6 +111,7 @@ class BusinessService:
         self.bot = bot
         self.settings = settings
         self._cache: dict[str, tuple[float, ConnectionInfo]] = {}
+        self.owner_ok_until: dict[int, float] = {}  # user_id -> monotonic time: owner checks passed (fast mute path)
 
     # ------------------------------------------------------------------ connections
     async def apply_update(self, connection: TgBusinessConnection) -> ConnectionChange:
