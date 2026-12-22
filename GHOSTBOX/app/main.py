@@ -65,6 +65,7 @@ def build_dispatcher(services: Services, storage: BaseStorage) -> Dispatcher:
 def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleMiddleware | None = None) -> None:
     """Attach services, middlewares and routers to a dispatcher (also used by the tests)."""
     from app.handlers import (
+        admin,
         ai_menu,
         antichat,
         business,
@@ -99,6 +100,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         errors.router,
         subscribe.router,
         start.router,
+        admin.router,
         pro.router,
         donate.router,
         business.router,
@@ -133,6 +135,8 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     scheduler.add_job(services.moderation.process_expired, "interval", seconds=30, args=[lang], id="unmute", max_instances=1, coalesce=True)
     scheduler.add_job(services.retention.run, "interval", hours=1, id="retention", max_instances=1, coalesce=True)
     scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish", max_instances=1, coalesce=True)
+    scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk", max_instances=1, coalesce=True)
+    scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup", max_instances=1, coalesce=True)
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind", max_instances=1, coalesce=True)
     return scheduler
 
@@ -190,6 +194,7 @@ async def run(config: Settings) -> None:
     await restore_state(services)
     scheduler = build_scheduler(services)
     scheduler.start()
+    logger.info("disk used: %.0f%%", services.maintenance.disk_percent())
 
     allowed_updates = dp.resolve_used_update_types()
     try:

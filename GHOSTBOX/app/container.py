@@ -10,6 +10,7 @@ from app.commands.dispatcher import CommandDispatcher
 from app.commands.registry import CommandRegistry
 from app.config import Settings
 from app.database.database import Database
+from app.services.admin_stats import AdminStats
 from app.services.ai_service import AIService
 from app.services.antidelete_service import AntideleteService
 from app.services.archive_service import ArchiveService
@@ -22,6 +23,7 @@ from app.services.context_cache import ContextCache
 from app.services.echo_service import EchoService
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
+from app.services.maintenance import MaintenanceService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
@@ -76,6 +78,8 @@ class Services:
     moderation: ModerationService
     privacy: PrivacyService
     retention: RetentionService
+    maintenance: MaintenanceService
+    admin_stats: AdminStats
     dispatcher: CommandDispatcher
     banners: BannerStore
     ui: ScreenPresenter
@@ -142,6 +146,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         moderation=ModerationService(bot, db, audit),
         privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
         retention=RetentionService(db, config, store, settings, archive),
+        maintenance=MaintenanceService(bot, db, config),
+        admin_stats=AdminStats(db, config.default_timezone),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)
         banners=banners,
         ui=ScreenPresenter(bot, banners),

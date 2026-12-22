@@ -13,6 +13,7 @@ import contextlib
 import logging
 import re
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,11 +21,13 @@ from pathlib import Path
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
+from sqlalchemy import select, update
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import MediaFile, StoredMessage
+from app.database.models import MediaFile, StoredMessage, User
 from app.database.repositories import MediaRepo, MessageRepo
+from app.services.maintenance import STOP_MEDIA_PERCENT, disk_percent
 from app.utils.formatting import display_name
 from app.utils.media import MediaInfo, extension_for, extract_media, message_text, message_type
 
@@ -49,6 +52,8 @@ class MessageStore:
         self._queue: asyncio.Queue[int] = asyncio.Queue()
         self._queued: set[int] = set()
         self._workers: list[asyncio.Task[None]] = []
+        self._quota_lock = asyncio.Lock()
+        self.disk_percent: Callable[[], float] = lambda: disk_percent(config)
 
     # ------------------------------------------------------------------ paths
     def absolute(self, relative: str) -> Path | None:
@@ -184,8 +189,6 @@ class MessageStore:
                 self._queue.task_done()
 
     async def download(self, media_id: int) -> str:
-        from sqlalchemy import select
-
         async with self.db.session() as s:
             found = (
                 await s.execute(
@@ -203,6 +206,12 @@ class MessageStore:
         info_ext = extension_for(
             MediaInfo(media.media_type, media.file_id, media.file_unique_id, media.file_size, media.mime_type, media.file_name)
         )
+        quota = await self._quota_bytes(owner)
+        if self.disk_percent() >= STOP_MEDIA_PERCENT or (quota is not None and (media.file_size or 0) > quota):
+            # No room: keep only the file_id, Telegram can usually still re-send the file by it.
+            async with self.db.session() as s:
+                await MediaRepo(s).set_status(media_id, "skipped")
+            return "skipped"
         file_id, unique = media.file_id, media.file_unique_id or str(media.id)
         relative = Path("media") / str(int(owner)) / str(int(chat_id)) / (f"{int(message_id)}_{_SAFE_NAME.sub('', unique)[:64]}.{info_ext}")
         destination = self.config.storage_dir / relative
@@ -228,7 +237,43 @@ class MessageStore:
                 destination.unlink(missing_ok=True)
         async with self.db.session() as s:
             await MediaRepo(s).set_status(media_id, status, str(relative) if status == "saved" else None)
+            if status == "saved":
+                size = destination.stat().st_size if destination.exists() else 0
+                await s.execute(update(MediaFile).where(MediaFile.id == media_id).values(file_size=size))
+        if status == "saved" and quota is not None:
+            await self.enforce_quota(owner, quota)
         return status
+
+    async def _quota_bytes(self, user_id: int) -> int | None:
+        """The user's media limit, or None when unlimited (the bot's admins, or the quota is off)."""
+        if not self.config.media_quota_mb:
+            return None
+        async with self.db.session() as s:
+            telegram_id = await s.scalar(select(User.telegram_id).where(User.id == user_id))
+        return None if telegram_id in self.config.admin_ids else self.config.media_quota_mb * 1024 * 1024
+
+    async def enforce_quota(self, user_id: int, quota: int) -> int:
+        """Remove the user's oldest saved files until the rest fits. The messages themselves stay."""
+        async with self._quota_lock:
+            async with self.db.session() as s:
+                rows = (
+                    await s.execute(
+                        select(MediaFile.id, MediaFile.file_path, MediaFile.file_size)
+                        .join(StoredMessage, MediaFile.message_id == StoredMessage.id)
+                        .where(StoredMessage.user_id == user_id, MediaFile.status == "saved")
+                        .order_by(StoredMessage.timestamp.desc(), MediaFile.id.desc())
+                    )
+                ).all()
+                total, evicted = 0, []
+                for row in rows:
+                    total += row.file_size or 0
+                    if total > quota:
+                        evicted.append(row)
+                if evicted:
+                    ids = [row.id for row in evicted]
+                    await s.execute(update(MediaFile).where(MediaFile.id.in_(ids)).values(status="skipped", file_path=None))
+            await self.delete_files([row.file_path for row in evicted if row.file_path])
+        return len(evicted)
 
     async def stop_workers(self) -> None:
         for worker in self._workers:
@@ -267,8 +312,6 @@ class MessageStore:
         return count
 
     async def _chat_media_paths(self, session, user_id: int, chat_id: int) -> list[str]:  # type: ignore[no-untyped-def]
-        from sqlalchemy import select
-
         query = (
             select(MediaFile.file_path)
             .join(StoredMessage, MediaFile.message_id == StoredMessage.id)

@@ -129,6 +129,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
     services.growth.bot_username = "ghostbox_test_bot"
     services.antidelete.bulk_window = 0.05
     from app.handlers import (
+        admin,
         ai_menu,
         antichat,
         business,
@@ -149,6 +150,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
         errors,
         subscribe,
         start,
+        admin,
         pro,
         donate,
         business,

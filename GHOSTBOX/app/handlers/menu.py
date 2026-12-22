@@ -47,6 +47,8 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
             [btn(t(lang, "menu.donate"), NavCb(to="donate").pack())],
         ]
     )
+    if user.telegram_id in services.config.admin_ids:
+        markup.inline_keyboard.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack(), PRIMARY)])
     return Screen("main", text, markup)
 
 

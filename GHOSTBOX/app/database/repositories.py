@@ -605,6 +605,9 @@ class AIUsageRepo:
         return row
 
 
+PAYMENT_ACTIONS = ("pro.paid", "gift.created", "gift.redeemed", "donate.paid")  # the income history: never purged
+
+
 class LogRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.s = session
@@ -619,7 +622,7 @@ class LogRepo:
         ).all()
 
     async def purge_older_than(self, before: datetime) -> int:
-        result = await self.s.execute(delete(ActionLog).where(ActionLog.created_at < before))
+        result = await self.s.execute(delete(ActionLog).where(ActionLog.created_at < before, ActionLog.action.not_in(PAYMENT_ACTIONS)))
         return int(result.rowcount or 0)
 
 

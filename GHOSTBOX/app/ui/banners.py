@@ -48,6 +48,7 @@ BANNERS: dict[str, BannerSpec] = {
         BannerSpec("archive", "Архив\nчата", "Chat\narchive", "📦", (255, 176, 46)),
         BannerSpec("tasks", "Активные\nзадачи", "Active\ntasks", "⏱", (64, 196, 200)),
         BannerSpec("pro", "GHOSTBOX\nPro", "GHOSTBOX\nPro", "👑", (255, 196, 40)),
+        BannerSpec("admin", "Админка", "Admin", "📊", (64, 196, 200)),
         BannerSpec("donate", "Поддержать\nпроект", "Support\nthe project", "💛", (255, 196, 40)),
         BannerSpec("subscribe", "Подпишись\nна канал", "Join\nthe channel", "📢", (40, 170, 255)),
     )

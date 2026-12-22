@@ -11,7 +11,7 @@ from sqlalchemy import delete
 from app.config import Settings
 from app.database.database import Database
 from app.database.models import ActionLog
-from app.database.repositories import LogRepo, MessageRepo, TaskRepo, UserRepo
+from app.database.repositories import PAYMENT_ACTIONS, LogRepo, MessageRepo, TaskRepo, UserRepo
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
 from app.services.business_service import BusinessService
@@ -57,7 +57,8 @@ class PrivacyService:
                 await self.sokrat.disable(user_id, chat_id)
         await self.store.clear_user(user_id)
         async with self.db.session() as s:
-            await s.execute(delete(ActionLog).where(ActionLog.user_id == user_id))
+            # Payment records stay for the income total, without a name: the foreign key sets their user to NULL.
+            await s.execute(delete(ActionLog).where(ActionLog.user_id == user_id, ActionLog.action.not_in(PAYMENT_ACTIONS)))
             await UserRepo(s).delete(user_id)
         self.settings.forget(user_id)
         self.modes.forget_user(user_id)
