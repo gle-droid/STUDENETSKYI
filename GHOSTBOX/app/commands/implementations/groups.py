@@ -91,6 +91,7 @@ async def unmute(ctx: CommandContext, raw: str | None) -> None:
     if ctx.is_business:
         was = await ctx.services.modes.is_enabled(ctx.user.id, ctx.chat_id, MUTE)
         await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, False, {})
+        was = ctx.services.duel.pardon(ctx.user.id, ctx.chat_id) or was
         await ctx.reply_dm(ctx.t("bmute.off" if was else "bmute.not_on", chat=h(ctx.chat_title)))
         return
     service = ctx.services.moderation

@@ -202,6 +202,11 @@ class ChatSender:
             raise ValueError(f"unsupported media type {media_type}")
         return await call_with_retry(senders[media_type], max_flood_wait=self.max_flood_wait)
 
+    async def send_dice(self, emoji: str) -> Message:
+        return await call_with_retry(
+            lambda: self.bot.send_dice(chat_id=self.chat_id, emoji=emoji, **self._bc()), max_flood_wait=self.max_flood_wait
+        )
+
     async def delete(self, message_ids: Sequence[int]) -> bool:
         ids = list(message_ids)
         if not ids:

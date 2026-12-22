@@ -28,8 +28,9 @@ from app.i18n import t
 from app.integrations.telegram import ChatSender, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
+from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIMAT, ECHO, GHOST, MEME, ROAST, SOKRAT
+from app.services.chat_modes import ANTIMAT, BAN, ECHO, GHOST, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.profanity import has_profanity
@@ -178,6 +179,7 @@ async def _timed_mode(services: Services, user_id: int, chat_id: int, feature: s
     return True
 
 
+DUEL = "duel"  # reason: the sender lost a duel less than a minute ago
 OWNER_CHECK_TTL = 60.0  # seconds a passed owner/subscription check is trusted by the fast delete path
 
 
@@ -199,21 +201,33 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
     return True
 
 
+async def _delete_reason(services: Services, user_id: int, message: Message, outgoing: bool) -> str | None:
+    """Why this message must go: a mute, a lost duel, swearing or a forbidden word."""
+    chat_id = message.chat.id
+    text = message.text or message.caption
+    if outgoing and (message.sender_business_bot is not None or (text or "").lstrip().startswith(".")):
+        return None  # what the bot sent for the owner, and the owner's commands
+    if not outgoing and await _muted(services, user_id, chat_id):
+        return MUTE
+    if services.duel.is_silenced(user_id, chat_id, owner=outgoing):
+        return DUEL
+    enabled, config = await services.modes.get(user_id, chat_id, ANTIMAT)
+    if enabled and (not outgoing or config.get("own")) and has_profanity(text):
+        return ANTIMAT
+    if not outgoing:
+        enabled, config = await services.modes.get(user_id, chat_id, BAN)
+        if enabled and find_banned(text, config.get("words", [])):
+            return BAN
+    return None
+
+
 async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, message: Message, outgoing: bool) -> bool:
-    """Mute and anti-swearing run before anything else: no database writes, the message goes at once.
+    """Mute and word filters run before anything else: no database writes, the message goes at once.
 
     True = the message was handled here (deleted, or muted without the right to delete).
     """
     user_id, chat_id = info.user_id, message.chat.id
-    reason = None
-    if not outgoing and await _muted(services, user_id, chat_id):
-        reason = MUTE
-    else:
-        enabled, config = await services.modes.get(user_id, chat_id, ANTIMAT)
-        text = message.text or message.caption
-        own_ok = bool(config.get("own")) and message.sender_business_bot is None and not (text or "").lstrip().startswith(".")
-        if enabled and (not outgoing or own_ok) and has_profanity(text):
-            reason = ANTIMAT
+    reason = await _delete_reason(services, user_id, message, outgoing)
     if reason is None or not await _owner_may_use(services, info):
         return False
     if not info.can("can_delete_all_messages"):
@@ -223,9 +237,9 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
     except TelegramAPIError as exc:
         logger.warning("%s delete failed: %s", reason, exc)
         return reason == MUTE
-    if reason == ANTIMAT:
-        _, config = await services.modes.get(user_id, chat_id, ANTIMAT)
-        await services.modes.update_config(user_id, chat_id, ANTIMAT, count=int(config.get("count", 0)) + 1)
+    if reason in {ANTIMAT, BAN}:
+        _, config = await services.modes.get(user_id, chat_id, reason)
+        await services.modes.update_config(user_id, chat_id, reason, count=int(config.get("count", 0)) + 1)
     return True
 
 
@@ -279,6 +293,9 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         return  # echo and Socrates only react to the other person
     if not info.can("can_reply"):
         return
+    duel_sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+    if services.duel.accept(user.id, message, duel_sender, chat.title, lang):
+        return  # the dice belongs to the game: echo and other modes must not answer it
     if await _timed_mode(services, user.id, message.chat.id, BULL):
         task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))
         _bull_tasks.add(task)
