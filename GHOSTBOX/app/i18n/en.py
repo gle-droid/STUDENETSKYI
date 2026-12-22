@@ -799,5 +799,4 @@ STRINGS: dict[str, str] = {
     "donate.invoice_title": "Support GHOSTBOX",
     "donate.invoice_desc": "A voluntary donation to the bot's development. It does not include Pro.",
     "donate.thanks": "💛 Thank you for {stars} ⭐! It helps GHOSTBOX grow.",
-    "donate.admin": "💛 Donation: <b>{stars} ⭐</b> from {name}.",
 }

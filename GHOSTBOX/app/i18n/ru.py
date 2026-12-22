@@ -800,5 +800,4 @@ STRINGS: dict[str, str] = {
     "donate.invoice_title": "Поддержать GHOSTBOX",
     "donate.invoice_desc": "Добровольное пожертвование на развитие бота. Подписку Pro не даёт.",
     "donate.thanks": "💛 Спасибо за {stars} ⭐! Это помогает развивать GHOSTBOX.",
-    "donate.admin": "💛 Пожертвование: <b>{stars} ⭐</b> от {name}.",
 }

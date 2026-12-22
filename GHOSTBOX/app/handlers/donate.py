@@ -19,7 +19,6 @@ from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
 from app.ui.screen import Screen
-from app.utils.formatting import display_name, h
 
 logger = logging.getLogger(__name__)
 router = Router(name="donate")
@@ -63,11 +62,7 @@ async def on_donate(callback: CallbackQuery, bot: Bot, services: Services, lang:
 
 
 async def donated(services: Services, bot: Bot, user: User, lang: str, payment: SuccessfulPayment) -> None:
-    """Thank the donor and tell the bot's admins."""
+    """Thank the donor. The admins are not messaged: with many users that would be spam."""
     stars = payment.total_amount
     await services.audit.log(user.id, "donate.paid", stars=stars, charge=payment.telegram_payment_charge_id[:12])
     await notify_user(bot, user.telegram_id, t(lang, "donate.thanks", stars=stars))
-    name = h(display_name(user.first_name, user.last_name, user.username))
-    for admin_id in services.config.admin_ids:
-        if admin_id != user.telegram_id:
-            await notify_user(bot, admin_id, t(services.config.default_language, "donate.admin", name=name, stars=stars))
