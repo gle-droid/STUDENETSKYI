@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 import math
+import time
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
+from app.handlers.states import GhostInput
 from app.i18n import t
 from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb
 from app.services.business_service import USED_RIGHTS
 from app.services.chat_modes import ECHO, SOKRAT
-from app.services.ghost_service import ghost_markup
+from app.services.ghost_service import REPLY_TTL, ghost_markup, ghost_prompt_markup
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
 from app.utils.formatting import fmt_datetime, h, truncate
@@ -243,8 +246,26 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
 
 
 @router.callback_query(GhostCb.filter())
-async def on_ghost_button(callback: CallbackQuery, callback_data: GhostCb, services: Services, user: User, lang: str) -> None:
-    """«👁 Прочитать» under a .ghost copy: mark the original message as read."""
+async def on_ghost_button(
+    callback: CallbackQuery, callback_data: GhostCb, services: Services, user: User, lang: str, state: FSMContext
+) -> None:
+    """Buttons of a .ghost copy: «✍️ Ответить» (and its cancel) and «👁 Прочитать»."""
+    if callback_data.action == "reply":
+        await state.clear()
+        await state.set_state(GhostInput.reply)
+        await state.update_data(chat_id=callback_data.chat_id, message_id=callback_data.message_id, until=time.time() + REPLY_TTL)
+        if isinstance(callback.message, Message):
+            markup = ghost_prompt_markup(lang, callback_data.chat_id, callback_data.message_id)
+            await callback.message.reply(t(lang, "ghost.reply_prompt"), reply_markup=markup)
+        await callback.answer()
+        return
+    if callback_data.action == "cancel":
+        if await state.get_state() == GhostInput.reply.state:
+            await state.clear()
+        if isinstance(callback.message, Message):
+            await callback.message.edit_text(t(lang, "ghost.reply_cancelled"))
+        await callback.answer()
+        return
     if callback_data.action != "read":
         await callback.answer(t(lang, "ghost.read_done"))
         return

@@ -2,7 +2,7 @@
 
 Ghost reading: every message from the other person is copied to the owner's DM with the bot.
 The owner reads it there, so the chat itself stays unopened and Telegram shows no "read"
-ticks. A reply to the copy goes back into the chat on the owner's behalf. The «👁 Прочитать»
+ticks. The «✍️ Ответить» button or a reply to the copy goes back into the chat on the owner's behalf. The «👁 Прочитать»
 button marks the original as read (readBusinessMessage, needs the "mark as read" right).
 
 Vanish: the owner's own messages in the chat are deleted after a delay (1 min – 24 h) with
@@ -27,7 +27,7 @@ from aiogram.types import InlineKeyboardMarkup, Message
 from app.i18n import t
 from app.integrations.telegram import ChatSender, call_with_retry
 from app.keyboards.callbacks import GhostCb
-from app.keyboards.common import btn
+from app.keyboards.common import DANGER, PRIMARY, btn
 from app.services.business_service import BusinessService, ConnectionInfo
 from app.services.chat_modes import VANISH, ChatModes
 from app.utils.formatting import h
@@ -38,13 +38,20 @@ logger = logging.getLogger(__name__)
 MIN_VANISH = 60
 MAX_VANISH = 24 * 3600
 MAX_PENDING = 500  # per chat; older pending deletions are dropped first
+REPLY_TTL = 600  # seconds «✍️ Ответить» waits for the text, so a forgotten press never sends a stray message
 CAPTIONLESS = {"video_note", "sticker"}
 
 
 def ghost_markup(lang: str, chat_id: int, message_id: int, read: bool = False) -> InlineKeyboardMarkup:
     action, key = ("noop", "ghost.btn_read_done") if read else ("read", "ghost.btn_read")
     data = GhostCb(action=action, chat_id=chat_id, message_id=message_id).pack()
-    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, key), data)]])
+    answer = GhostCb(action="reply", chat_id=chat_id, message_id=message_id).pack()
+    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "ghost.btn_reply"), answer, PRIMARY), btn(t(lang, key), data)]])
+
+
+def ghost_prompt_markup(lang: str, chat_id: int, message_id: int) -> InlineKeyboardMarkup:
+    data = GhostCb(action="cancel", chat_id=chat_id, message_id=message_id).pack()
+    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "btn.cancel"), data, DANGER)]])
 
 
 def ghost_origin(message: Message) -> GhostCb | None:
@@ -90,11 +97,16 @@ class GhostService:
             )
             return True
         if media.media_type in CAPTIONLESS:
+            await call_with_retry(lambda: self.bot.send_message(chat_id=dm, text=header, parse_mode="HTML"), max_flood_wait=30)
+            # The media carries the buttons too, so a reply to it also finds its chat.
             await call_with_retry(
-                lambda: self.bot.send_message(chat_id=dm, text=header, parse_mode="HTML", reply_markup=markup), max_flood_wait=30
+                lambda: (
+                    self.bot.send_sticker(chat_id=dm, sticker=media.file_id, reply_markup=markup)
+                    if media.media_type == "sticker"
+                    else self.bot.send_video_note(chat_id=dm, video_note=media.file_id, reply_markup=markup)
+                ),
+                max_flood_wait=30,
             )
-            sender = ChatSender(self.bot, dm, max_flood_wait=30)
-            await sender.send_media(media.media_type, media.file_id)
             return True
         caption = header if not message.caption else f"{header}\n{h(message.caption)}"
         cap: dict[str, Any] = {"caption": caption[:1024], "parse_mode": "HTML", "reply_markup": markup}

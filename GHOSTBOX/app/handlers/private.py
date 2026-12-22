@@ -16,9 +16,10 @@ from app.commands.dispatcher import DispatchResult
 from app.commands.registry import ChatKind
 from app.container import Services
 from app.database.models import User
+from app.handlers.states import GhostInput
 from app.i18n import t
 from app.integrations.telegram import ChatSender
-from app.keyboards.callbacks import SoundCb
+from app.keyboards.callbacks import GhostCb, SoundCb
 from app.services.chat_modes import ECHO, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
@@ -49,8 +50,23 @@ async def on_private_message(
         origin = ghost_origin(replied)
         if origin is not None:
             # A reply to a .ghost copy: send it into the original chat on the owner's behalf.
+            if await state.get_state() == GhostInput.reply.state:
+                await state.clear()
             await message.answer(t(lang, await services.ghost.reply_from_dm(user.id, origin, message)))
             return
+    if await state.get_state() == GhostInput.reply.state:
+        # «✍️ Ответить» was pressed: this message is the answer.
+        data = await state.get_data()
+        if data["until"] < time.time():
+            await state.clear()
+            await message.answer(t(lang, "ghost.reply_expired"))
+            return
+        origin = GhostCb(action="reply", chat_id=data["chat_id"], message_id=data["message_id"])
+        key = await services.ghost.reply_from_dm(user.id, origin, message)
+        if key == "ghost.reply_sent":
+            await state.clear()
+        await message.answer(t(lang, key))
+        return
 
     handled = False
     if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
