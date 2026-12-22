@@ -64,7 +64,7 @@ async def test_admin_is_invisible_to_everyone_else(app: App) -> None:
     partner_menu = app.env.chat(PARTNER_ID).messages[-1]
     assert "n:admin" not in buttons(partner_menu)
     await app.partner.send("/admin")
-    for button in ("n:admin", "n:admin_users", "n:admin_backup"):
+    for button in ("n:admin", "n:admin_users", "n:admin_backup", "n:admin_restore"):
         forged = buttons(menu)["n:admin"].model_copy(update={"callback_data": button})
         try:
             await app.partner.click(forged, message=partner_menu)

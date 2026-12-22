@@ -812,4 +812,7 @@ STRINGS: dict[str, str] = {
     "admin.backup_done": "The backup was sent to this chat",
     "admin.backup_failed": "Could not send the backup. See the logs.",
     "admin.disk_warning": "⚠️ <b>The disk is {percent}% full</b>\n\nEnlarge it in Railway. At {stop}% the bot stops saving new photos and videos so that it doesn't crash. Everything else keeps working.",
+    "admin.btn_restore": "♻️ Restore Pro from payments",
+    "admin.restore_done": "Done. People who got Pro back: {people}. Payments added to the history: {payments}.",
+    "admin.restore_failed": "Telegram did not return the payment history. Try later.",
 }

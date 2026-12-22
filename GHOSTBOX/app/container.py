@@ -28,6 +28,7 @@ from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
 from app.services.moderation_service import ModerationService
+from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
 from app.services.roast_mode import AutoRoastService
@@ -79,6 +80,7 @@ class Services:
     privacy: PrivacyService
     retention: RetentionService
     maintenance: MaintenanceService
+    payment_restore: PaymentRestore
     admin_stats: AdminStats
     dispatcher: CommandDispatcher
     banners: BannerStore
@@ -147,6 +149,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
         retention=RetentionService(db, config, store, settings, archive),
         maintenance=MaintenanceService(bot, db, config),
+        payment_restore=PaymentRestore(bot, db, pro, config),
         admin_stats=AdminStats(db, config.default_timezone),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)
         banners=banners,

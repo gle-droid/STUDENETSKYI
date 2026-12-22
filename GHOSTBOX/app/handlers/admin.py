@@ -73,6 +73,7 @@ async def admin_screen(services: Services, bot: Bot, lang: str) -> Screen:
                 btn(t(lang, "admin.btn_users"), NavCb(to="admin_users").pack()),
                 btn(t(lang, "admin.btn_backup"), NavCb(to="admin_backup").pack()),
             ],
+            [btn(t(lang, "admin.btn_restore"), NavCb(to="admin_restore").pack())],
             [back_button(lang, "main")],
         ]
     )
@@ -111,3 +112,15 @@ async def on_users(callback: CallbackQuery, services: Services, lang: str) -> No
 async def on_backup(callback: CallbackQuery, services: Services, lang: str) -> None:
     ok = await services.maintenance.backup()
     await answer(callback, t(lang, "admin.backup_done" if ok else "admin.backup_failed"), show_alert=not ok)
+
+
+@router.callback_query(NavCb.filter(F.to == "admin_restore"))
+async def on_restore(callback: CallbackQuery, bot: Bot, services: Services, lang: str) -> None:
+    try:
+        result = await services.payment_restore.run()
+    except TelegramAPIError as exc:
+        logger.warning("star transactions are unavailable: %s", exc)
+        await answer(callback, t(lang, "admin.restore_failed"), show_alert=True)
+        return
+    await answer(callback, t(lang, "admin.restore_done", people=result.people, payments=result.payments), show_alert=True)
+    await services.ui.show(callback.from_user.id, lang, await admin_screen(services, bot, lang), edit=menu_message(callback))
