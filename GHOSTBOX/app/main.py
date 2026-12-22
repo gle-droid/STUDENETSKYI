@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
 import signal
 from contextlib import suppress
 
@@ -194,7 +195,8 @@ async def run(config: Settings) -> None:
     await restore_state(services)
     scheduler = build_scheduler(services)
     scheduler.start()
-    logger.info("disk used: %.0f%%", services.maintenance.disk_percent())
+    disk = shutil.disk_usage(config.storage_dir)
+    logger.info("disk used: %.0f%% (%d of %d MB)", services.maintenance.disk_percent(), disk.used >> 20, disk.total >> 20)
 
     allowed_updates = dp.resolve_used_update_types()
     try:
