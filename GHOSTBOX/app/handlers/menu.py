@@ -44,6 +44,7 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
             [business],
             [btn(t(lang, "menu.ai"), NavCb(to="ai").pack()), btn(t(lang, "menu.settings"), NavCb(to="settings").pack())],
             [btn(t(lang, "menu.help"), NavCb(to="help").pack()), btn(t(lang, "menu.profile"), NavCb(to="profile").pack())],
+            [btn(t(lang, "menu.donate"), NavCb(to="donate").pack())],
         ]
     )
     return Screen("main", text, markup)

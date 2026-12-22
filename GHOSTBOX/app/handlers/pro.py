@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
+from app.handlers.donate import donated, donation_for
 from app.i18n import t
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
@@ -136,15 +137,19 @@ async def on_pro(callback: CallbackQuery, bot: Bot, services: Services, user: Us
 @router.pre_checkout_query()
 async def on_pre_checkout(query: PreCheckoutQuery, services: Services) -> None:
     plan = plan_for(services.config, query.invoice_payload)
-    if plan is None or query.currency != "XTR" or query.total_amount != plan.price:
+    price = plan.price if plan else donation_for(query.invoice_payload)
+    if price is None or query.currency != "XTR" or query.total_amount != price:
         await query.answer(ok=False, error_message="Unknown purchase")
         return
     await query.answer(ok=True)
 
 
 @router.message(F.successful_payment)
-async def on_paid(message: Message, services: Services, user: User, lang: str) -> None:
+async def on_paid(message: Message, bot: Bot, services: Services, user: User, lang: str) -> None:
     payment = message.successful_payment
+    if payment is not None and donation_for(payment.invoice_payload) is not None:
+        await donated(services, bot, user, lang, payment)
+        return
     plan = plan_for(services.config, payment.invoice_payload) if payment else None
     if payment is None or plan is None:
         return

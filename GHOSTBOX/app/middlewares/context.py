@@ -57,6 +57,8 @@ class ThrottleMiddleware(BaseMiddleware):
         user = getattr(event, "from_user", None)
         if user is None or (isinstance(event, Message) and event.chat.type != ChatType.PRIVATE):
             return await handler(event, data)
+        if isinstance(event, Message) and event.successful_payment is not None:
+            return await handler(event, data)  # never drop a payment
         now = time.monotonic()
         window = self._events.setdefault(user.id, deque())
         while window and now - window[0] > self.window:

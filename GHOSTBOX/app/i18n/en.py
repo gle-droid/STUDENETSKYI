@@ -794,4 +794,10 @@ STRINGS: dict[str, str] = {
     "ghost.reply_prompt": "✍️ Write your answer: the next message goes to this chat on your behalf. Text, a photo, a voice message, a video note or a sticker.",
     "ghost.reply_cancelled": "Reply cancelled.",
     "ghost.reply_expired": "✍️ More than 10 minutes have passed, so nothing was sent. Press «Reply» again.",
+    "menu.donate": "💛 Donate",
+    "donate.body": "💛 <b>Support GHOSTBOX</b>\n\nIf you like the bot, you can help the project with Stars. It is entirely voluntary.\n\nA donation doesn't extend Pro or unlock features. The subscription is in the «👑 Pro subscription» section.\n\n<b>Pick an amount:</b>",
+    "donate.invoice_title": "Support GHOSTBOX",
+    "donate.invoice_desc": "A voluntary donation to the bot's development. It does not include Pro.",
+    "donate.thanks": "💛 Thank you for {stars} ⭐! It helps GHOSTBOX grow.",
+    "donate.admin": "💛 Donation: <b>{stars} ⭐</b> from {name}.",
 }
