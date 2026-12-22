@@ -25,7 +25,7 @@ from app.container import Services
 from app.database.models import User
 from app.handlers.stop_word import is_stop_word, stop_spam
 from app.i18n import t
-from app.integrations.telegram import ChatSender, notify_user
+from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.banwords import find_banned
@@ -230,8 +230,10 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
     if not info.can("can_delete_all_messages"):
         return reason == MUTE
     try:
-        await bot.delete_business_messages(info.connection_id, [message.message_id])
-    except TelegramAPIError as exc:
+        await call_with_retry(
+            lambda: bot.delete_business_messages(info.connection_id, [message.message_id]), max_flood_wait=30, limiter=None
+        )
+    except (TelegramAPIError, FloodWaitTooLong) as exc:
         logger.warning("%s delete failed: %s", reason, exc)
         return reason == MUTE
     if reason in {ANTIMAT, BAN}:
@@ -272,7 +274,7 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         if await services.modes.is_enabled(user.id, message.chat.id, GHOST):
             try:
                 await services.ghost.copy_to_owner(user.telegram_id, chat.title, message, lang)
-            except TelegramAPIError as exc:
+            except (TelegramAPIError, FloodWaitTooLong) as exc:
                 logger.warning("ghost copy failed: %s", exc)
 
     if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):

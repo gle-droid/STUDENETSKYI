@@ -104,7 +104,6 @@ class _ChatState:
     target: TaskTarget
     pending: list[CachedMessage] = field(default_factory=list)
     last_message_at: float = 0.0
-    last_reply_at: float = 0.0
     worker: asyncio.Task[None] | None = None
 
 
@@ -138,6 +137,7 @@ class SokratService:
         self._openers: dict[tuple[int, int], deque[str]] = {}
         self._last_style: dict[tuple[int, int], int] = {}
         self._last_error_notice: dict[tuple[int, int], float] = {}
+        self._last_reply: dict[tuple[int, int], float] = {}  # outlives the worker, or the cooldown would never apply
 
     # ------------------------------------------------------------------ styles
     def style(self, style_id: int) -> SokratStyle | None:
@@ -203,13 +203,15 @@ class SokratService:
                 # Wait until the partner stops typing for `debounce` seconds.
                 while (remaining := state.last_message_at + self.debounce - time.monotonic()) > 0:
                     await asyncio.sleep(remaining)
-                wait = state.last_reply_at + self.cooldown - time.monotonic()
+                wait = self._last_reply.get(key, float("-inf")) + self.cooldown - time.monotonic()
                 if wait > 0:
                     await asyncio.sleep(wait)
                     continue  # more messages may have arrived meanwhile
                 batch, state.pending = state.pending, []
                 await self._answer(key, state.target, batch)
-                state.last_reply_at = time.monotonic()
+                if len(self._last_reply) > 20_000:
+                    self._last_reply.clear()
+                self._last_reply[key] = time.monotonic()
         except asyncio.CancelledError:
             raise
         except Exception:

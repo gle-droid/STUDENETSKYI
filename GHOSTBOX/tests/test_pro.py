@@ -147,7 +147,7 @@ async def test_gift_link_works_once_and_not_for_the_buyer(app: App) -> None:
 
     await app.owner.send("/start")
     owner = await app.services.users.get_by_telegram_id(OWNER_ID)
-    code = await app.services.growth.create_gift(owner.id, 3, 90, 269)
+    code = await app.services.growth.create_gift(owner.id, 3, 90, 269, "tx-gift")
 
     await app.owner.send(f"/start gift_{code}")
     assert "твой подарок" in (app.env.calls.last(SendMessage).text or "")

@@ -117,6 +117,12 @@ class TaskManager:
     def _launch(self, handle: TaskHandle, runner: Runner) -> None:
         self._handles[handle.task_id] = handle
         handle.task = asyncio.create_task(self._run(handle, runner), name=f"{handle.task_type}#{handle.task_id}")
+        handle.task.add_done_callback(lambda _: self._settle(handle))
+
+    def _settle(self, handle: TaskHandle) -> None:
+        """A task cancelled before its first step never reaches `finally` in `_run`: whoever cancelled it must not wait forever."""
+        self._handles.pop(handle.task_id, None)
+        handle.done.set()
 
     async def _run(self, handle: TaskHandle, runner: Runner) -> None:
         status, error, persist = "finished", None, False

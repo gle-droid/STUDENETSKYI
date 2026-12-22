@@ -10,8 +10,8 @@ from sqlalchemy import delete
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import ActionLog
-from app.database.repositories import PAYMENT_ACTIONS, LogRepo, MessageRepo, TaskRepo, UserRepo
+from app.database.models import ActionLog, User
+from app.database.repositories import PAYMENT_ACTIONS, LogRepo, MessageRepo, SettingsRepo, TaskRepo, UserRepo
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
 from app.services.business_service import BusinessService
@@ -25,6 +25,8 @@ from app.services.task_manager import TaskManager
 logger = logging.getLogger(__name__)
 
 FINISHED_TASK_RETENTION = timedelta(days=7)
+# Survive a wipe: without them "delete my data" + /start would give a new free trial every time, and paid days would be lost.
+KEPT_AFTER_WIPE = ("pro.until", "pro.trial_used", "ref.rewarded", "ref.count", "ref.days")
 
 
 @dataclass
@@ -50,19 +52,31 @@ class PrivacyService:
         return count
 
     async def wipe_user(self, user_id: int) -> None:
-        """Delete everything GHOSTBOX stores about a user (cascades through foreign keys)."""
+        """Delete everything about a user (cascades through foreign keys) except the Telegram id with the Pro and trial state."""
         await self.tasks.cancel_where(user_id, status="cancelled")
         for chat_id, feature in await self.modes.enabled_chats(user_id):
             if feature == "sokrat":
                 await self.sokrat.disable(user_id, chat_id)
         await self.store.clear_user(user_id)
+        prefs = await self.settings.prefs(user_id)
+        kept = {key: prefs.get(key) for key in KEPT_AFTER_WIPE if not prefs.is_default(key)}
         async with self.db.session() as s:
             # Payment records stay for the income total, without a name: the foreign key sets their user to NULL.
             await s.execute(delete(ActionLog).where(ActionLog.user_id == user_id, ActionLog.action.not_in(PAYMENT_ACTIONS)))
+            user = await UserRepo(s).get(user_id)
+            telegram_id = user.telegram_id if user else None
             await UserRepo(s).delete(user_id)
+            s.expunge_all()
+            if telegram_id is not None and kept:
+                fresh = User(telegram_id=telegram_id)
+                s.add(fresh)
+                await s.flush()
+                for key, value in kept.items():
+                    await SettingsRepo(s).set(fresh.id, key, value)
         self.settings.forget(user_id)
         self.modes.forget_user(user_id)
         self.business.forget()
+        self.business.owner_ok_until.pop(user_id, None)
         self.cache.clear_owner(user_id)
         self.sokrat.reset_context(user_id)
         logger.info("user %s wiped their data", user_id)

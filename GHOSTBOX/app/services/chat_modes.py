@@ -6,6 +6,7 @@ round-trip per message.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from app.database.database import Database
@@ -27,32 +28,43 @@ class ChatModes:
     def __init__(self, db: Database) -> None:
         self.db = db
         self._cache: dict[tuple[int, int, str], tuple[bool, dict[str, Any]]] = {}
+        self._writes = 0  # a read that overlapped a write must not put the old value into the cache
+        self._lock = asyncio.Lock()  # a counter update must not turn a mode back on that was switched off meanwhile
 
     async def get(self, user_id: int, chat_id: int, feature: str) -> tuple[bool, dict[str, Any]]:
         key = (user_id, chat_id, feature)
         cached = self._cache.get(key)
         if cached is not None:
             return cached
+        writes = self._writes
         async with self.db.session() as s:
             row = await ChatSettingsRepo(s).get(user_id, chat_id, feature)
         value = (bool(row.is_enabled), dict(row.configuration or {})) if row else (False, {})
         if len(self._cache) > 50_000:
             self._cache.clear()
-        self._cache[key] = value
+        if writes == self._writes:
+            self._cache[key] = value
         return value
 
     async def is_enabled(self, user_id: int, chat_id: int, feature: str) -> bool:
         return (await self.get(user_id, chat_id, feature))[0]
 
     async def set(self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None = None) -> None:
+        async with self._lock:
+            await self._write(user_id, chat_id, feature, enabled, configuration)
+
+    async def _write(self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None) -> None:
         async with self.db.session() as s:
             row = await ChatSettingsRepo(s).set(user_id, chat_id, feature, enabled, configuration)
-            self._cache[(user_id, chat_id, feature)] = (row.is_enabled, dict(row.configuration or {}))
+            value = (row.is_enabled, dict(row.configuration or {}))
+        self._writes += 1
+        self._cache[(user_id, chat_id, feature)] = value
 
     async def update_config(self, user_id: int, chat_id: int, feature: str, **changes: Any) -> dict[str, Any]:
-        enabled, config = await self.get(user_id, chat_id, feature)
-        config = {**config, **changes}
-        await self.set(user_id, chat_id, feature, enabled, config)
+        async with self._lock:
+            enabled, config = await self.get(user_id, chat_id, feature)
+            config = {**config, **changes}
+            await self._write(user_id, chat_id, feature, enabled, config)
         return config
 
     async def enabled_chats(self, user_id: int, feature: str | None = None) -> list[tuple[int, str]]:
@@ -67,11 +79,13 @@ class ChatModes:
         return [(row.user_id, row.chat_id, dict(row.configuration or {})) for row in rows]
 
     async def disable_all(self, user_id: int) -> int:
-        async with self.db.session() as s:
-            count = await ChatSettingsRepo(s).disable_all(user_id)
-        self.forget_user(user_id)
+        async with self._lock:
+            async with self.db.session() as s:
+                count = await ChatSettingsRepo(s).disable_all(user_id)
+            self.forget_user(user_id)
         return count
 
     def forget_user(self, user_id: int) -> None:
+        self._writes += 1
         for key in [k for k in self._cache if k[0] == user_id]:
             del self._cache[key]

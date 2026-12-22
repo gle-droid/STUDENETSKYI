@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 WARN_PERCENT = 80
 STOP_MEDIA_PERCENT = 90  # the last 10% is kept for the database: a full disk would stop the whole bot
+STOP_MESSAGES_PERCENT = 95  # the very last megabytes are for accounts and payments
 REARM_PERCENT = 75
 BACKUP_MODELS: tuple[type[Base], ...] = (User, UserSetting, BusinessConnection, GiftCode, ActionLog)  # parents first
 BACKUP_FORMAT = 1

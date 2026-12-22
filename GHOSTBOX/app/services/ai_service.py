@@ -154,8 +154,6 @@ class AIService:
         resolved = await self.resolve(user_id)
         if resolved is None:
             raise AINotConfigured("no provider/model/key")
-        if not resolved.own_key:
-            await self._check_quota(user_id, shared=not resolved.own_key)
 
         limit = min(max_chars or resolved.max_chars, self.config.max_message_length)
         system_prompt = system
@@ -170,12 +168,15 @@ class AIService:
         provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
         semaphore = self._user_limits.setdefault(user_id, asyncio.Semaphore(2))
         overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
-        async with self._global_limit, semaphore:
+        # The user's own limit comes first: a burst from one person waits in their queue, not in everyone's.
+        async with semaphore, self._global_limit:
+            if not resolved.own_key:
+                await self._check_quota(user_id)  # checked here so that a burst cannot slip past the daily limit
             try:
                 response = await asyncio.wait_for(provider.complete(request, model=resolved.model), timeout=overall_timeout)
             except TimeoutError as exc:
                 raise AITimeout("overall timeout") from exc
-        await self._record_usage(user_id, response.input_tokens, response.output_tokens)
+            await self._record_usage(user_id, response.input_tokens, response.output_tokens)  # before the next one is checked
         logger.info(
             "ai purpose=%s user=%s provider=%s model=%s in=%s out=%s truncated=%s",
             purpose,

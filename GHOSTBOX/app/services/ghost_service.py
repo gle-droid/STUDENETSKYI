@@ -21,16 +21,16 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from aiogram.types import InlineKeyboardMarkup, Message
 
 from app.i18n import t
-from app.integrations.telegram import ChatSender, call_with_retry
+from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry
 from app.keyboards.callbacks import GhostCb
 from app.keyboards.common import DANGER, PRIMARY, btn
 from app.services.business_service import BusinessService, ConnectionInfo
 from app.services.chat_modes import VANISH, ChatModes
-from app.utils.formatting import h
+from app.utils.formatting import h, truncate
 from app.utils.media import extract_media
 
 logger = logging.getLogger(__name__)
@@ -90,9 +90,9 @@ class GhostService:
             if not text:
                 body = t(lang, "ghost.copy_other")
             else:
-                body = h(text)
+                body = h(truncate(text, 4096 - len(header) - 1))  # cut before escaping: half an "&lt;" is rejected
             await call_with_retry(
-                lambda: self.bot.send_message(chat_id=dm, text=f"{header}\n{body}"[:4096], parse_mode="HTML", reply_markup=markup),
+                lambda: self.bot.send_message(chat_id=dm, text=f"{header}\n{body}", parse_mode="HTML", reply_markup=markup),
                 max_flood_wait=30,
             )
             return True
@@ -108,8 +108,8 @@ class GhostService:
                 max_flood_wait=30,
             )
             return True
-        caption = header if not message.caption else f"{header}\n{h(message.caption)}"
-        cap: dict[str, Any] = {"caption": caption[:1024], "parse_mode": "HTML", "reply_markup": markup}
+        caption = header if not message.caption else f"{header}\n{h(truncate(message.caption, 1024 - len(header) - 1))}"
+        cap: dict[str, Any] = {"caption": caption, "parse_mode": "HTML", "reply_markup": markup}
         fid = media.file_id
         senders: dict[str, Callable[[], Awaitable[Message]]] = {
             "photo": lambda: self.bot.send_photo(chat_id=dm, photo=fid, **cap),
@@ -138,7 +138,7 @@ class GhostService:
                 if media is None:
                     return "ghost.reply_unsupported"
                 await sender.send_media(media.media_type, media.file_id, caption=reply.caption, caption_entities=reply.caption_entities)
-        except TelegramAPIError as exc:
+        except (TelegramAPIError, FloodWaitTooLong) as exc:
             logger.info("ghost reply failed: %s", exc)
             return "ghost.reply_failed"
         return "ghost.reply_sent"
@@ -181,18 +181,22 @@ class GhostService:
             by_connection: dict[str, list[int]] = {}
             for message_id, _, connection_id in due:
                 by_connection.setdefault(connection_id, []).append(message_id)
+            postponed: set[tuple[int, str]] = set()
             for connection_id, ids in by_connection.items():
                 for start in range(0, len(ids), 100):
                     chunk = ids[start : start + 100]
                     try:
                         await self.bot.delete_business_messages(business_connection_id=connection_id, message_ids=chunk)
                         deleted += len(chunk)
+                    except (TelegramRetryAfter, TelegramNetworkError, TelegramServerError) as exc:
+                        logger.info("vanish postponed in chat %s: %s", chat_id, exc)  # the next run tries again
+                        postponed |= {(message_id, connection_id) for message_id in chunk}
                     except TelegramAPIError as exc:
                         # Too old, already gone or the right was revoked: drop them, never retry forever.
                         logger.info("vanish delete failed in chat %s: %s", chat_id, exc)
             async with self._vanish_lock:
-                enabled, fresh = await self.modes.get(user_id, chat_id, VANISH)
-                done = {(item[0], item[2]) for item in due}
+                _, fresh = await self.modes.get(user_id, chat_id, VANISH)
+                done = {(item[0], item[2]) for item in due} - postponed
                 left = [item for item in fresh.get("pending") or [] if (item[0], item[2]) not in done]
-                await self.modes.set(user_id, chat_id, VANISH, enabled, {**fresh, "pending": left})
+                await self.modes.update_config(user_id, chat_id, VANISH, pending=left)
         return deleted

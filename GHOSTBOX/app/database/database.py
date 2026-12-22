@@ -24,7 +24,8 @@ class Database:
         if self.is_sqlite and parsed.database and parsed.database != ":memory:":
             Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
 
-        kwargs: dict[str, object] = {"echo": echo, "pool_pre_ping": not self.is_sqlite}
+        # hide_parameters: an SQL error must not put names, ids or message texts into the log.
+        kwargs: dict[str, object] = {"echo": echo, "pool_pre_ping": not self.is_sqlite, "hide_parameters": True}
         if self.is_sqlite:
             kwargs["connect_args"] = {"timeout": 30}
         self.engine: AsyncEngine = create_async_engine(url, **kwargs)

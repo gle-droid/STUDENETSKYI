@@ -45,7 +45,7 @@ class AccessMiddleware(BaseMiddleware):
 
 
 class ThrottleMiddleware(BaseMiddleware):
-    """At most `limit` events per `window` seconds per user (DM messages and buttons)."""
+    """At most `limit` events per `window` seconds per user (DM messages, buttons and group commands)."""
 
     def __init__(self, limit: int = 8, window: float = 4.0) -> None:
         self.limit = limit
@@ -55,7 +55,8 @@ class ThrottleMiddleware(BaseMiddleware):
 
     async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user = getattr(event, "from_user", None)
-        if user is None or (isinstance(event, Message) and event.chat.type != ChatType.PRIVATE):
+        in_group = isinstance(event, Message) and event.chat.type != ChatType.PRIVATE
+        if user is None or (in_group and not _is_group_command(event)):  # type: ignore[arg-type]
             return await handler(event, data)
         if isinstance(event, Message) and event.successful_payment is not None:
             return await handler(event, data)  # never drop a payment
@@ -66,13 +67,14 @@ class ThrottleMiddleware(BaseMiddleware):
         if len(window) >= self.limit:
             if isinstance(event, CallbackQuery):
                 await event.answer(t("ru", "err.throttled"))
-            elif now - self._warned.get(user.id, 0) > self.window:
+            elif not in_group and now - self._warned.get(user.id, 0) > self.window:
                 self._warned[user.id] = now
                 await event.answer(t("ru", "err.throttled"))  # type: ignore[union-attr]
             return None
         window.append(now)
         if len(self._events) > 50_000:
             self._events.clear()
+            self._warned.clear()
         return await handler(event, data)
 
 

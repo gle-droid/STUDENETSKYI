@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
-from app.handlers.donate import donated, donation_for
+from app.handlers.donate import donation_for, thank_donor
 from app.i18n import t
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
@@ -147,26 +147,34 @@ async def on_pre_checkout(query: PreCheckoutQuery, services: Services) -> None:
 @router.message(F.successful_payment)
 async def on_paid(message: Message, bot: Bot, services: Services, user: User, lang: str) -> None:
     payment = message.successful_payment
-    if payment is not None and donation_for(payment.invoice_payload) is not None:
-        await donated(services, bot, user, lang, payment)
+    if payment is None:
         return
-    plan = plan_for(services.config, payment.invoice_payload) if payment else None
-    if payment is None or plan is None:
+    tx = payment.telegram_payment_charge_id
+    plan = plan_for(services.config, payment.invoice_payload)
+    code, until = "", 0
+    async with services.pro.payments:
+        if await services.audit.payment_known(tx):
+            logger.warning("payment update delivered twice, ignored")  # Telegram repeats an update after a crash
+            return
+        if donation_for(payment.invoice_payload) is not None:
+            await services.audit.log(user.id, "donate.paid", stars=payment.total_amount, tx=tx)
+        elif plan is None:
+            logger.error("payment for an unknown product: %s", payment.invoice_payload)
+            return
+        elif plan.gift:
+            code = await services.growth.create_gift(user.id, plan.months, plan.days, payment.total_amount, tx)
+        else:
+            until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days)
+            await services.audit.log(
+                user.id, "pro.paid", stars=payment.total_amount, months=plan.months, recurring=bool(payment.is_recurring), tx=tx
+            )
+    if plan is None:
+        await thank_donor(bot, user, lang, payment.total_amount)
         return
     if plan.gift:
-        code = await services.growth.create_gift(user.id, plan.months, plan.days, payment.total_amount)
         link = services.growth.link(GIFT_PREFIX + code)
         share = share_url(link, t(lang, "gift.share_text", months=plan.months))
         markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "gift.btn_send"), url=share, style="success")]])
         await message.answer(t(lang, "gift.ready", months=plan.months, link=link), reply_markup=markup)
         return
-    until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days)
-    await services.audit.log(
-        user.id,
-        "pro.paid",
-        stars=payment.total_amount,
-        months=plan.months,
-        recurring=bool(payment.is_recurring),
-        charge=payment.telegram_payment_charge_id[:12],
-    )
     await message.answer(t(lang, "pro.thanks", until=_date(until)))

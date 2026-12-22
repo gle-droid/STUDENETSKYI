@@ -279,10 +279,21 @@ class ChatSettingsRepo:
         self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None = None
     ) -> ChatSetting:
         row = await self.get(user_id, chat_id, feature)
+        created = False
         if row is None:
-            row = ChatSetting(user_id=user_id, chat_id=chat_id, feature=feature, is_enabled=enabled, configuration=configuration or {})
-            self.s.add(row)
-        else:
+            created = await insert_new(
+                self.s,
+                ChatSetting,
+                ["user_id", "chat_id", "feature"],
+                user_id=user_id,
+                chat_id=chat_id,
+                feature=feature,
+                is_enabled=enabled,
+                configuration=configuration or {},
+            )
+            row = await self.get(user_id, chat_id, feature)
+            assert row is not None
+        if not created:
             row.is_enabled = enabled
             if configuration is not None:
                 row.configuration = configuration
@@ -615,16 +626,18 @@ class AIUsageRepo:
     async def get(self, user_id: int, day: date) -> AIUsage | None:
         return await self.s.scalar(select(AIUsage).where(AIUsage.user_id == user_id, AIUsage.day == day))
 
-    async def add(self, user_id: int, day: date, input_tokens: int, output_tokens: int) -> AIUsage:
-        row = await self.get(user_id, day)
-        if row is None:
-            row = AIUsage(user_id=user_id, day=day, requests=0, input_tokens=0, output_tokens=0)
-            self.s.add(row)
-        row.requests += 1
-        row.input_tokens += input_tokens
-        row.output_tokens += output_tokens
-        await self.s.flush()
-        return row
+    async def add(self, user_id: int, day: date, input_tokens: int, output_tokens: int) -> None:
+        """Counted by the database itself, so requests finished at the same moment are all counted."""
+        await insert_new(self.s, AIUsage, ["user_id", "day"], user_id=user_id, day=day, requests=0, input_tokens=0, output_tokens=0)
+        await self.s.execute(
+            update(AIUsage)
+            .where(AIUsage.user_id == user_id, AIUsage.day == day)
+            .values(
+                requests=AIUsage.requests + 1,
+                input_tokens=AIUsage.input_tokens + input_tokens,
+                output_tokens=AIUsage.output_tokens + output_tokens,
+            )
+        )
 
 
 PAYMENT_ACTIONS = ("pro.paid", "gift.created", "gift.redeemed", "donate.paid")  # the income history: never purged
@@ -637,6 +650,10 @@ class LogRepo:
     async def add(self, user_id: int | None, action: str, status: str, details: dict[str, Any] | None = None) -> None:
         self.s.add(ActionLog(user_id=user_id, action=action, status=status, details=details or {}))
         await self.s.flush()
+
+    async def payment_known(self, tx: str) -> bool:
+        query = select(ActionLog.id).where(ActionLog.action.in_(PAYMENT_ACTIONS), ActionLog.details["tx"].as_string() == tx)
+        return await self.s.scalar(query.limit(1)) is not None
 
     async def recent(self, user_id: int, limit: int = 10) -> Sequence[ActionLog]:
         return (

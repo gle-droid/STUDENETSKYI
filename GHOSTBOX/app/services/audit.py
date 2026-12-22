@@ -18,6 +18,11 @@ class AuditLog:
     def __init__(self, db: Database) -> None:
         self.db = db
 
+    async def payment_known(self, tx: str) -> bool:
+        """Was this Telegram payment (its charge id) already recorded?"""
+        async with self.db.session() as s:
+            return await LogRepo(s).payment_known(tx)
+
     async def log(self, user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
         safe = {k: v for k, v in details.items() if isinstance(v, (str, int, float, bool)) or v is None}
         logger.info("user=%s action=%s status=%s %s", user_id, action, status, safe)

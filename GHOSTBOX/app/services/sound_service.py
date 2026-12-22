@@ -31,6 +31,8 @@ MAX_SECONDS = 20  # longer clips are cut
 NAME_RE = re.compile(r"^[\w-]+( [\w-]+)*$", re.UNICODE)
 MAX_NAME = 32
 MP3_RE = re.compile(r"""['"](/media/sounds/[^'"\s<>]+?\.mp3)['"]""")
+AUDIO_FORMATS = "mp3,ogg,mov,wav,flac,aac,matroska"  # ffmpeg opens nothing else: no playlists that point to other files
+_ffmpeg_slots = asyncio.Semaphore(2)  # a flood of `.sound add` waits instead of eating the server's memory
 CONVERTIBLE = {"audio", "voice", "video_note", "video", "document"}
 
 
@@ -54,20 +56,30 @@ def check_url(url: str) -> str:
     return parsed.geturl()
 
 
+async def _check_request(request: httpx.Request) -> None:
+    """Runs before every request, redirects included: the bot never contacts another host."""
+    check_url(str(request.url))
+
+
 async def to_voice(data: bytes) -> bytes:
     """Convert any audio to an OGG/Opus voice message (mono, ≤ MAX_SECONDS)."""
     if shutil.which("ffmpeg") is None:
         raise SoundError("sound.no_ffmpeg")
-    args = ["ffmpeg", "-v", "error", "-i", "pipe:0", "-t", str(MAX_SECONDS), "-vn", "-ac", "1", "-ar", "48000"]
+    args = ["ffmpeg", "-v", "error", "-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS]
+    args += ["-i", "pipe:0", "-t", str(MAX_SECONDS), "-vn", "-ac", "1", "-ar", "48000"]
     args += ["-c:a", "libopus", "-b:a", "48k", "-f", "ogg", "pipe:1"]
-    process = await asyncio.create_subprocess_exec(
-        *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-    )
-    try:
-        out, err = await asyncio.wait_for(process.communicate(data), timeout=30)
-    except TimeoutError:
-        process.kill()
-        raise SoundError("sound.convert_failed") from None
+    async with _ffmpeg_slots:
+        process = await asyncio.create_subprocess_exec(
+            *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
+        try:
+            out, err = await asyncio.wait_for(process.communicate(data), timeout=30)
+        except TimeoutError:
+            raise SoundError("sound.convert_failed") from None
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
     if process.returncode != 0 or len(out) < 100:
         logger.info("ffmpeg failed: %s", err[:200])
         raise SoundError("sound.convert_failed")
@@ -78,7 +90,13 @@ class SoundService:
     def __init__(self, bot: Bot, settings: SettingsService, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.bot = bot
         self.settings = settings
-        self._client = httpx.AsyncClient(timeout=15.0, transport=transport, follow_redirects=True, headers={"User-Agent": "GHOSTBOX-bot"})
+        self._client = httpx.AsyncClient(
+            timeout=15.0,
+            transport=transport,
+            follow_redirects=True,
+            headers={"User-Agent": "GHOSTBOX-bot"},
+            event_hooks={"request": [_check_request]},
+        )
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -120,8 +138,6 @@ class SoundService:
     async def _get(self, url: str) -> bytes:
         try:
             async with self._client.stream("GET", url) as response:
-                if (response.url.host or "").lower() not in ALLOWED_HOSTS:
-                    raise SoundError("sound.bad_link")
                 if response.status_code != 200:
                     raise SoundError("sound.download_failed")
                 chunks: list[bytes] = []

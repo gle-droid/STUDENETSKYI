@@ -27,7 +27,7 @@ from app.config import Settings
 from app.database.database import Database
 from app.database.models import MediaFile, StoredMessage, User
 from app.database.repositories import MediaRepo, MessageRepo
-from app.services.maintenance import STOP_MEDIA_PERCENT, disk_percent
+from app.services.maintenance import STOP_MEDIA_PERCENT, STOP_MESSAGES_PERCENT, disk_percent
 from app.utils.formatting import display_name
 from app.utils.media import MediaInfo, extension_for, extract_media, message_text, message_type
 
@@ -77,6 +77,8 @@ class MessageStore:
         is_outgoing: bool,
         with_media: bool,
     ) -> StoredMessage | None:
+        if self.disk_percent() >= STOP_MESSAGES_PERCENT:
+            return None
         sender = message.from_user
         media = extract_media(message)
         row = StoredMessage(

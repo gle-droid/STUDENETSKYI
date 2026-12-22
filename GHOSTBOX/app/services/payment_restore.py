@@ -5,6 +5,7 @@ Safe to run again: known payments are skipped and Pro is only ever extended up t
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -38,6 +39,7 @@ class PaymentRestore:
         self.db = db
         self.pro = pro
         self.config = config
+        self._lock = asyncio.Lock()  # a double press must not add the same payments twice
 
     async def _transactions(self) -> list[StarTransaction]:
         rows: list[StarTransaction] = []
@@ -48,6 +50,10 @@ class PaymentRestore:
                 return sorted(rows, key=lambda row: row.date)
 
     async def run(self) -> RestoreResult:
+        async with self._lock, self.pro.payments:
+            return await self._run()
+
+    async def _run(self) -> RestoreResult:
         rows = await self._transactions()
         refunded = {row.id for row in rows if row.receiver is not None}  # a refund repeats the id of the payment
         result = RestoreResult()
@@ -55,7 +61,7 @@ class PaymentRestore:
         async with self.db.session() as s:
             logs = (await s.scalars(select(ActionLog).where(ActionLog.action.in_(PAYMENT_ACTIONS)))).all()
             known = {str(log.details.get("tx")) for log in logs}
-            # Entries written by the bot itself carry no transaction id: match each to one payment by person, stars and time.
+            # Older entries carry no transaction id: match each to one payment by person, stars and time.
             own = [(log.user_id, int(log.details.get("stars") or 0), log.created_at) for log in logs if not log.details.get("tx")]
             for row in rows:
                 source = row.source

@@ -156,10 +156,12 @@ class SettingsService:
         self.config = config
         self.schema = build_schema(config)
         self._cache: dict[int, dict[str, Any]] = {}
+        self._writes = 0  # a read that overlapped a write must not put the old value into the cache
 
     async def prefs(self, user_id: int) -> Prefs:
         values = self._cache.get(user_id)
         if values is None:
+            writes = self._writes
             async with self.db.session() as s:
                 stored = await SettingsRepo(s).all(user_id)
             values = {}
@@ -171,7 +173,8 @@ class SettingsService:
                     values[key] = definition.validate(value)
                 except ValueError:
                     continue  # corrupted value: fall back to default
-            self._cache[user_id] = values
+            if writes == self._writes:
+                self._cache[user_id] = values
         return Prefs(dict(values), self.schema)
 
     async def set(self, user_id: int, key: str, value: Any) -> Any:
@@ -181,7 +184,7 @@ class SettingsService:
         clean = definition.validate(value)
         async with self.db.session() as s:
             await SettingsRepo(s).set(user_id, key, clean)
-        self._cache.pop(user_id, None)
+        self.forget(user_id)
         return clean
 
     async def toggle(self, user_id: int, key: str) -> bool:
@@ -213,9 +216,10 @@ class SettingsService:
             await repo.delete_all(user_id)
             for key, value in kept.items():
                 await repo.set(user_id, key, value)
-        self._cache.pop(user_id, None)
+        self.forget(user_id)
 
     def forget(self, user_id: int) -> None:
+        self._writes += 1
         self._cache.pop(user_id, None)
 
     def resolve_language(self, prefs: Prefs, telegram_language: str | None) -> str:

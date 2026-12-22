@@ -8,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from aiogram.types import StarTransaction, StarTransactions, TransactionPartnerUser
 from aiogram.types import User as TgUser
+from sqlalchemy import select
 
+from app.database.models import ActionLog
 from app.services.pro_service import plans
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 
@@ -61,7 +63,11 @@ async def test_restores_pro_once_and_skips_refunds(app: App, monkeypatch: pytest
 async def test_a_payment_the_bot_already_recorded_is_not_counted_twice(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     await app.partner.send("/start")
     await app.partner.pay("donate_1", total_amount=1)
-    rows = [payment("x", PARTNER_ID, "donate_1", datetime.now(UTC))]
+    partner = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    async with app.services.db.session() as s:
+        logged = await s.scalar(select(ActionLog.details).where(ActionLog.action == "donate.paid"))
+    await app.services.audit.log(partner.id, "donate.paid", stars=1)  # entries of older versions have no transaction id
+    rows = [payment(tx, PARTNER_ID, "donate_1", datetime.now(UTC)) for tx in (logged["tx"], "old")]
 
     async def transactions(self, offset: int = 0, limit: int = 100, **_) -> StarTransactions:  # type: ignore[no-untyped-def]
         return StarTransactions(transactions=rows[offset : offset + limit])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 from dataclasses import dataclass
@@ -46,6 +47,7 @@ class GrowthService:
         self.config = config
         self.audit = audit
         self.bot_username = ""
+        self._lock = asyncio.Lock()  # two invited people at once: count both
 
     def link(self, payload: str) -> str:
         return f"https://t.me/{self.bot_username}?start={payload}"
@@ -83,15 +85,17 @@ class GrowthService:
         referrer = await self._user(referrer_id)
         if referrer is None:
             return days
-        ref_prefs = await self.settings.prefs(referrer_id)
-        count = int(ref_prefs.get("ref.count") or 0) + 1
-        await self.settings.set(referrer_id, "ref.count", count)
+        async with self._lock:
+            ref_prefs = await self.settings.prefs(referrer_id)
+            count = int(ref_prefs.get("ref.count") or 0) + 1
+            await self.settings.set(referrer_id, "ref.count", count)
+            if count <= self.config.ref_max_rewards:
+                await self.settings.set(referrer_id, "ref.days", int(ref_prefs.get("ref.days") or 0) + days)
         lang = self.settings.resolve_language(ref_prefs, referrer.language_code)
         invited = await self._user(user_id)
         name = h((invited.first_name or invited.username or "?") if invited else "?")
         if count <= self.config.ref_max_rewards:
             until = await self.pro.add_days(referrer_id, days)
-            await self.settings.set(referrer_id, "ref.days", int(ref_prefs.get("ref.days") or 0) + days)
             text = t(lang, "ref.rewarded", name=name, days=days, until=_date(until))
         else:
             text = t(lang, "ref.joined_no_bonus", name=name, max=self.config.ref_max_rewards)
@@ -100,11 +104,11 @@ class GrowthService:
         return days
 
     # ------------------------------------------------------------------ gifts
-    async def create_gift(self, buyer_id: int, months: int, days: int, stars: int) -> str:
+    async def create_gift(self, buyer_id: int, months: int, days: int, stars: int, tx: str) -> str:
         code = secrets.token_urlsafe(9)
         async with self.db.session() as s:
             s.add(GiftCode(code=code, buyer_id=buyer_id, months=months, days=days, stars=stars))
-        await self.audit.log(buyer_id, "gift.created", months=months, stars=stars)
+        await self.audit.log(buyer_id, "gift.created", months=months, stars=stars, tx=tx)
         return code
 
     async def redeem(self, user: User, code: str) -> GiftResult:

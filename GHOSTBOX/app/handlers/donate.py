@@ -9,7 +9,7 @@ import asyncio
 import logging
 
 from aiogram import Bot, F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, SuccessfulPayment
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
 
 from app.container import Services
 from app.database.models import User
@@ -61,8 +61,6 @@ async def on_donate(callback: CallbackQuery, bot: Bot, services: Services, lang:
     await answer(callback)
 
 
-async def donated(services: Services, bot: Bot, user: User, lang: str, payment: SuccessfulPayment) -> None:
+async def thank_donor(bot: Bot, user: User, lang: str, stars: int) -> None:
     """Thank the donor. The admins are not messaged: with many users that would be spam."""
-    stars = payment.total_amount
-    await services.audit.log(user.id, "donate.paid", stars=stars, charge=payment.telegram_payment_charge_id[:12])
     await notify_user(bot, user.telegram_id, t(lang, "donate.thanks", stars=stars))
