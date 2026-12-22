@@ -801,7 +801,7 @@ STRINGS: dict[str, str] = {
     "donate.invoice_desc": "Добровольное пожертвование на развитие бота. Подписку Pro не даёт.",
     "donate.thanks": "💛 Спасибо за {stars} ⭐! Это помогает развивать GHOSTBOX.",
     "menu.admin": "📊 Админка",
-    "admin.body": "📊 <b>Админка</b>\n\n👥 <b>Люди: {users}</b>\nНовых сегодня: {new_today}, за 7 дней: {new_week}\nПодключили бота: {connected}\nПишут команды за сутки: {active_day}, за 7 дней: {active_week}\n\n👑 <b>Pro</b>\nКупили или получили в подарок: {paid}\nПробный период и бонусы: {trial}\n\n⭐ <b>Звёзды</b> (сегодня / 30 дней / всего)\nПодписки: {sub_today} / {sub_month} / {sub_total}\nПожертвования: {don_today} / {don_month} / {don_total}\nНа балансе бота: {balance}\n\n🔥 <b>Команды за 7 дней</b>\n{top}\n\n💾 <b>Сервер</b>\nДиск: {disk}%, медиа: {media} МБ\nСообщений в архиве: {messages}\n\n<i>Обновлено в {time}</i>",
+    "admin.body": "📊 <b>Админка</b>\n\n👥 <b>Люди: {users}</b>\nНовых сегодня: {new_today}, за 7 дней: {new_week}\nПодключили бота: {connected}\nПишут команды за сутки: {active_day}, за 7 дней: {active_week}\n\n👑 <b>Pro</b>\nКупили или получили в подарок: {paid}\nПробный период и бонусы: {trial}\n\n⭐ <b>Звёзды</b> (сегодня / 30 дней / всего)\nПодписки: {sub_today} / {sub_month} / {sub_total}\nПожертвования: {don_today} / {don_month} / {don_total}\nНа балансе бота: {balance}\n\n🔥 <b>Команды за 7 дней</b>\n{top}\n\n🤖 <b>ИИ сегодня</b>\nЗапросов: {ai}\nЛюдей: {ai_users}\n\n💾 <b>Сервер</b>\nДиск: {disk}%, медиа: {media} МБ\nСообщений в архиве: {messages}\n\n<i>Обновлено в {time}</i>",
     "admin.btn_refresh": "🔄 Обновить",
     "admin.btn_users": "👥 Новые люди",
     "admin.btn_backup": "💾 Копия базы",

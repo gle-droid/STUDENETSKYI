@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from app.database.database import Database
 from app.database.models import ActionLog, MediaFile, StoredMessage, User
 from app.database.repositories import LogRepo
+from app.integrations.ai_provider import AIQuotaExceeded
 from app.services.maintenance import export_data, import_data
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.test_business import connect, owner_user_id
@@ -22,7 +23,7 @@ SECRET_TEXT = "очень личное сообщение"
 
 @pytest.fixture
 def config_overrides() -> dict[str, object]:
-    return {"admin_ids": [OWNER_ID], "media_quota_mb": 1}
+    return {"admin_ids": [OWNER_ID], "media_quota_mb": 1, "ai_daily_requests_per_user": 30, "ai_daily_requests_total": 500}
 
 
 def buttons(message) -> dict[str, object]:  # type: ignore[no-untyped-def]
@@ -35,6 +36,10 @@ async def test_admin_screen_counts_people_and_stars(app: App) -> None:
     await app.partner.pay("ghostbox_pro", total_amount=app.config.pro_price_stars)
     await app.partner.pay("donate_10", total_amount=10)
     await app.owner_in_business_chat().send(".help")
+    for telegram_id, requests in ((OWNER_ID, 2), (PARTNER_ID, 1)):
+        user = await app.services.users.get_by_telegram_id(telegram_id)
+        for _ in range(requests):
+            await app.services.ai._record_usage(user.id, 10, 10)
     await app.owner.send("/admin")
     caption = app.env.calls.last(SendPhoto).caption
     assert "Люди: 2" in caption and "Подключили бота: 1" in caption
@@ -43,6 +48,7 @@ async def test_admin_screen_counts_people_and_stars(app: App) -> None:
     assert f"Подписки: {price} / {price} / {price}" in caption
     assert "Пожертвования: 10 / 10 / 10" in caption
     assert ".help" in caption
+    assert "Запросов: 3 / 500" in caption and "Людей: 2" in caption
 
     panel = app.owner_dm().messages[-1]
     await app.owner.click(buttons(panel)["n:admin_users"], message=panel)
@@ -179,3 +185,14 @@ async def test_payments_survive_the_log_cleanup(app: App) -> None:
     async with app.services.db.session() as s:
         await LogRepo(s).purge_older_than(datetime.now(UTC) + timedelta(days=1))
         assert list(await s.scalars(select(ActionLog.action))) == ["donate.paid"]
+
+
+async def test_pro_user_gets_30_ai_requests_a_day(app: App) -> None:
+    await app.partner.send("/start")  # the trial gives Pro
+    user = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    for _ in range(29):
+        await app.services.ai._record_usage(user.id, 1, 1)
+    await app.services.ai._check_quota(user.id)
+    await app.services.ai._record_usage(user.id, 1, 1)
+    with pytest.raises(AIQuotaExceeded):
+        await app.services.ai._check_quota(user.id)

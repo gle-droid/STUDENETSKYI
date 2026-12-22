@@ -104,7 +104,8 @@ class Settings(BaseSettings):
     ai_anthropic_fallbacks: bool = True  # server-side refusal fallback on supported Claude models
     ai_openai_max_tokens_param: str = "max_tokens"  # some endpoints want max_completion_tokens
     ai_shared_key_enabled: bool = True  # users without a personal key use AI_API_KEY
-    ai_daily_requests_per_user: int = Field(default=100, ge=0)
+    ai_daily_requests_per_user: int = Field(default=30, ge=0)
+    ai_daily_requests_total: int = Field(default=500, ge=0)  # the provider's daily limit, only shown in /admin; 0 = hidden
     ai_daily_tokens_per_user: int = Field(default=300_000, ge=0)
     ai_allowed_providers: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["anthropic", "openai", "gemini", "openai_compatible"]

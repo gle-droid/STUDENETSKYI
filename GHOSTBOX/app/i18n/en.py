@@ -800,7 +800,7 @@ STRINGS: dict[str, str] = {
     "donate.invoice_desc": "A voluntary donation to the bot's development. It does not include Pro.",
     "donate.thanks": "💛 Thank you for {stars} ⭐! It helps GHOSTBOX grow.",
     "menu.admin": "📊 Admin",
-    "admin.body": "📊 <b>Admin</b>\n\n👥 <b>People: {users}</b>\nNew today: {new_today}, in 7 days: {new_week}\nConnected the bot: {connected}\nUsed commands in 24 h: {active_day}, in 7 days: {active_week}\n\n👑 <b>Pro</b>\nBought or received as a gift: {paid}\nTrial and bonus days: {trial}\n\n⭐ <b>Stars</b> (today / 30 days / total)\nSubscriptions: {sub_today} / {sub_month} / {sub_total}\nDonations: {don_today} / {don_month} / {don_total}\nBot balance: {balance}\n\n🔥 <b>Commands in 7 days</b>\n{top}\n\n💾 <b>Server</b>\nDisk: {disk}%, media: {media} MB\nArchived messages: {messages}\n\n<i>Updated at {time}</i>",
+    "admin.body": "📊 <b>Admin</b>\n\n👥 <b>People: {users}</b>\nNew today: {new_today}, in 7 days: {new_week}\nConnected the bot: {connected}\nUsed commands in 24 h: {active_day}, in 7 days: {active_week}\n\n👑 <b>Pro</b>\nBought or received as a gift: {paid}\nTrial and bonus days: {trial}\n\n⭐ <b>Stars</b> (today / 30 days / total)\nSubscriptions: {sub_today} / {sub_month} / {sub_total}\nDonations: {don_today} / {don_month} / {don_total}\nBot balance: {balance}\n\n🔥 <b>Commands in 7 days</b>\n{top}\n\n🤖 <b>AI today</b>\nRequests: {ai}\nPeople: {ai_users}\n\n💾 <b>Server</b>\nDisk: {disk}%, media: {media} MB\nArchived messages: {messages}\n\n<i>Updated at {time}</i>",
     "admin.btn_refresh": "🔄 Refresh",
     "admin.btn_users": "👥 New people",
     "admin.btn_backup": "💾 Back up",

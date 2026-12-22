@@ -61,6 +61,8 @@ async def admin_screen(services: Services, bot: Bot, lang: str) -> Screen:
         disk=round(services.maintenance.disk_percent()),
         media=round(stats.media_bytes / 1024 / 1024, 1),
         messages=stats.messages,
+        ai=f"{stats.ai_requests} / {total}" if (total := services.config.ai_daily_requests_total) else stats.ai_requests,
+        ai_users=stats.ai_users,
         top=top or "—",
         time=datetime.now(ZoneInfo(services.config.default_timezone)).strftime("%H:%M:%S"),
     )

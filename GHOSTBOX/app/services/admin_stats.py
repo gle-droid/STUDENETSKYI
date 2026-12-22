@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 
 from app.database.database import Database
-from app.database.models import ActionLog, BusinessConnection, MediaFile, StoredMessage, User, UserSetting
+from app.database.models import ActionLog, AIUsage, BusinessConnection, MediaFile, StoredMessage, User, UserSetting
 from app.database.repositories import PAYMENT_ACTIONS
 
 
@@ -34,6 +34,8 @@ class Stats:
     trial: int = 0  # active trial or bonus days
     subscriptions: Stars = field(default_factory=Stars)  # Pro and gifts
     donations: Stars = field(default_factory=Stars)
+    ai_requests: int = 0  # since 00:00 UTC, like the per-user limit
+    ai_users: int = 0
     messages: int = 0
     media_bytes: int = 0
     top: list[tuple[str, int]] = field(default_factory=list)
@@ -76,6 +78,9 @@ class AdminStats:
             stats.active_week = await count(active.where(ActionLog.created_at >= week))
             stats.messages = await count(select(func.count(StoredMessage.id)))
             stats.media_bytes = await count(select(func.sum(MediaFile.file_size)).where(MediaFile.status == "saved"))
+
+            stats.ai_requests = await count(select(func.sum(AIUsage.requests)).where(AIUsage.day == now.date()))
+            stats.ai_users = await count(select(func.count(AIUsage.id)).where(AIUsage.day == now.date()))
 
             pro, paid = await self._pro(s)
             stats.paid = len(pro & paid)

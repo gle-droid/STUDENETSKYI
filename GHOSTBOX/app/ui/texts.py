@@ -16,7 +16,7 @@ def limit_params(config: Settings) -> dict[str, Any]:
         "max_count": config.spam_max_count,
         "min_interval": config.spam_min_interval,
         "max_minutes": config.print_max_minutes,
-        "daily": config.sokrat_daily_replies_per_chat,
+        "daily": min(config.sokrat_daily_replies_per_chat, config.ai_daily_requests_per_user or config.sokrat_daily_replies_per_chat),
         "media_mb": config.download_limit_bytes // (1024 * 1024),
         "archive_mb": config.upload_limit_bytes // (1024 * 1024),
     }
