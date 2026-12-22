@@ -227,16 +227,28 @@ async def _wait_sent(app: App, chat_id: int, expected: int, limit: float = 5.0) 
         await asyncio.sleep(0.05)
 
 
-async def test_spam_count_only_sends_quietly_in_batches(app: App, monkeypatch) -> None:
-    import app.services.spam_service as spam_service
+async def test_spam_sends_quietly_one_by_one(app: App, monkeypatch) -> None:
+    import asyncio
 
-    monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
+    from app.integrations.telegram import ChatSender
+
+    times: list[float] = []
+    original = ChatSender.send_text
+
+    async def timed(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        times.append(asyncio.get_running_loop().time())
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ChatSender, "send_text", timed)
     await connect(app)
     dm_before = len([c for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID])
     await app.owner_in_business_chat().send('.spam "x" 10 0.1')
     assert await _wait_sent(app, PARTNER_ID, 10) == 10
     dm_after = len([c for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID])
     assert dm_after == dm_before, "no 'started' / 'finished' status messages"
+    gaps = [b - a for a, b in zip(times[-10:], times[-9:], strict=False)]
+    assert len(gaps) == 9 and min(gaps) > 0.05, "an even pace, no bursts"
+    assert sum(gaps) < 2, "still fast"
 
 
 async def test_spam_is_capped_at_100(app: App) -> None:
@@ -246,12 +258,9 @@ async def test_spam_is_capped_at_100(app: App) -> None:
     assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None]
 
 
-async def test_partner_stop_word_stops_spam(app: App, monkeypatch) -> None:
+async def test_partner_stop_word_stops_spam(app: App) -> None:
     import asyncio
 
-    import app.services.spam_service as spam_service
-
-    monkeypatch.setattr(spam_service, "BATCH_PAUSE", 0.0)
     await connect(app)
     await app.owner_in_business_chat().send('.spam "x" 100 0.1')
     assert await _wait_sent(app, PARTNER_ID, 5, limit=2) >= 5

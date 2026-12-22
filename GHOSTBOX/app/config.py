@@ -128,7 +128,7 @@ class Settings(BaseSettings):
     pro_trial_days: int = Field(default=5, ge=0, le=60)
     free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key
     spam_min_interval: float = Field(default=0.1, ge=0.05, le=60)
-    spam_default_interval: float = Field(default=0.3, ge=0.05, le=60)
+    spam_default_interval: float = Field(default=0.1, ge=0.05, le=60)
     spam_max_flood_wait: int = Field(default=60, ge=1, le=3600)
     max_active_tasks_per_user: int = Field(default=5, ge=1, le=100)
     print_max_minutes: int = Field(default=60, ge=1, le=720)
