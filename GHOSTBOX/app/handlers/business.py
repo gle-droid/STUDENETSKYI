@@ -179,7 +179,6 @@ async def _timed_mode(services: Services, user_id: int, chat_id: int, feature: s
     return True
 
 
-DUEL = "duel"  # reason: the sender lost a duel less than a minute ago
 OWNER_CHECK_TTL = 60.0  # seconds a passed owner/subscription check is trusted by the fast delete path
 
 
@@ -202,15 +201,13 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
 
 
 async def _delete_reason(services: Services, user_id: int, message: Message, outgoing: bool) -> str | None:
-    """Why this message must go: a mute, a lost duel, swearing or a forbidden word."""
+    """Why this message must go: a mute, swearing or a forbidden word."""
     chat_id = message.chat.id
     text = message.text or message.caption
     if outgoing and (message.sender_business_bot is not None or (text or "").lstrip().startswith(".")):
         return None  # what the bot sent for the owner, and the owner's commands
     if not outgoing and await _muted(services, user_id, chat_id):
         return MUTE
-    if services.duel.is_silenced(user_id, chat_id, owner=outgoing):
-        return DUEL
     enabled, config = await services.modes.get(user_id, chat_id, ANTIMAT)
     if enabled and (not outgoing or config.get("own")) and has_profanity(text):
         return ANTIMAT
@@ -293,9 +290,6 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
         return  # echo and Socrates only react to the other person
     if not info.can("can_reply"):
         return
-    duel_sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
-    if services.duel.accept(user.id, message, duel_sender, chat.title, lang):
-        return  # the dice belongs to the game: echo and other modes must not answer it
     if await _timed_mode(services, user.id, message.chat.id, BULL):
         task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))
         _bull_tasks.add(task)

@@ -19,7 +19,6 @@ from app.services.business_service import BusinessService
 from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
-from app.services.duel_service import DuelService
 from app.services.echo_service import EchoService
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
@@ -58,7 +57,6 @@ class Services:
     growth: GrowthService
     ghost: GhostService
     sound: SoundService
-    duel: DuelService
     business: BusinessService
     modes: ChatModes
     context_cache: ContextCache
@@ -87,7 +85,6 @@ class Services:
         await self.roast_mode.shutdown()
         await self.meme_mode.shutdown()
         await self.antidelete.shutdown()
-        await self.duel.shutdown()
         await self.tasks.shutdown()
         await self.store.stop_workers()
         await self.ai.close()
@@ -126,7 +123,6 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         growth=growth,
         ghost=GhostService(bot, modes, business),
         sound=SoundService(bot, settings),
-        duel=DuelService(),
         business=business,
         modes=modes,
         context_cache=cache,

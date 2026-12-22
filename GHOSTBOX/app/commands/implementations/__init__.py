@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.commands.implementations import ai, antimat, automation, banwords, games, ghost, groups, humor, messages, sound, stalk, tools
+from app.commands.implementations import ai, antimat, automation, banwords, ghost, groups, humor, messages, sound, stalk, tools
 from app.commands.registry import CommandRegistry
 from app.config import Settings
 
@@ -19,7 +19,6 @@ def build_registry(config: Settings, sokrat_styles: int) -> CommandRegistry:
     groups.register(registry)
     antimat.register(registry)
     banwords.register(registry)
-    games.register(registry)
     tools.register(registry)
     registry.validate()
     return registry
