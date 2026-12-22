@@ -19,6 +19,7 @@ from app.database.models import (
     ActiveTask,
     AISettings,
     AIUsage,
+    Base,
     BusinessConnection,
     Chat,
     ChatSetting,
@@ -30,6 +31,16 @@ from app.database.models import (
     UserSetting,
     utcnow,
 )
+
+
+async def insert_new(session: AsyncSession, model: type[Base], unique: list[str], **values: Any) -> bool:
+    """Insert unless the row exists. Updates handled at once may both see "no row", so the database decides."""
+    if session.bind.dialect.name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert
+    result = await session.execute(insert(model).values(**values).on_conflict_do_nothing(index_elements=unique))
+    return result.rowcount == 1
 
 
 class UserRepo:
@@ -53,16 +64,19 @@ class UserRepo:
         user = await self.get_by_telegram_id(telegram_id)
         created = False
         if user is None:
-            user = User(
+            created = await insert_new(
+                self.s,
+                User,
+                ["telegram_id"],
                 telegram_id=telegram_id,
                 username=username,
                 first_name=first_name,
                 last_name=last_name,
                 language_code=language_code,
             )
-            self.s.add(user)
-            created = True
-        else:
+            user = await self.get_by_telegram_id(telegram_id)
+            assert user is not None
+        if not created:
             changed = (user.username, user.first_name, user.last_name, user.language_code) != (
                 username,
                 first_name,
@@ -101,8 +115,12 @@ class ConnectionRepo:
         """Insert or update; returns (current, snapshot_of_previous_or_None)."""
         conn = await self.get(connection_id)
         previous: BusinessConnection | None = None
+        created = False
         if conn is None:
-            conn = BusinessConnection(
+            created = await insert_new(
+                self.s,
+                BusinessConnection,
+                ["connection_id"],
                 connection_id=connection_id,
                 user_id=user_id,
                 user_chat_id=user_chat_id,
@@ -110,8 +128,9 @@ class ConnectionRepo:
                 permissions=permissions,
                 connected_at=connected_at,
             )
-            self.s.add(conn)
-        else:
+            conn = await self.get(connection_id)
+            assert conn is not None
+        if not created:
             previous = BusinessConnection(
                 connection_id=conn.connection_id,
                 user_id=conn.user_id,
@@ -167,7 +186,10 @@ class ChatRepo:
         chat = await self.get(user_id, chat_id)
         created = False
         if chat is None:
-            chat = Chat(
+            created = await insert_new(
+                self.s,
+                Chat,
+                ["user_id", "chat_id"],
                 user_id=user_id,
                 chat_id=chat_id,
                 chat_title=title,
@@ -177,9 +199,9 @@ class ChatRepo:
                 is_allowed=default_allowed,
                 last_message_at=seen_at,
             )
-            self.s.add(chat)
-            created = True
-        else:
+            chat = await self.get(user_id, chat_id)
+            assert chat is not None
+        if not created:
             if title:
                 chat.chat_title = title
             if username:
