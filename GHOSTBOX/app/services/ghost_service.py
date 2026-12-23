@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, Message
 
 from app.i18n import t
@@ -126,7 +126,25 @@ class GhostService:
             "voice": lambda: self.bot.send_voice(chat_id=dm, voice=fid, **cap),
         }
         factory = senders.get(media.media_type) or (lambda: self.bot.send_document(chat_id=dm, document=fid, **cap))
-        await call_with_retry(factory, max_flood_wait=30)
+        try:
+            await call_with_retry(factory, max_flood_wait=30)
+        except TelegramBadRequest as exc:
+            if "SelfDestructingPhoto" not in str(exc):
+                raise
+            # Use Telegram's documented server-side copy operation as a separate
+            # supported path. Do not download, retype, or reconstruct protected media.
+            try:
+                await call_with_retry(
+                    lambda: self.bot.copy_message(
+                        chat_id=dm,
+                        from_chat_id=message.chat.id,
+                        message_id=message.message_id,
+                    ),
+                    max_flood_wait=30,
+                )
+            except TelegramAPIError:
+                logger.info("Telegram copyMessage also rejected view-once media in chat %s", message.chat.id)
+                raise exc
         return True
 
     async def reply_from_dm(self, user_id: int, origin: GhostCb, reply: Message, lang: str) -> tuple[bool, str]:
