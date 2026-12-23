@@ -46,9 +46,10 @@ Current public code reviewed in the live branch:
 
 - `GHOSTBOX/app/handlers/business.py`: handles Telegram Business updates and has a structure-only diagnostic for owner replies.
 - `GHOSTBOX/app/commands/implementations/messages.py` and `GHOSTBOX/app/services/ghost_service.py`: `.onesave` requires the owner to reply to a message. `GhostService.copy_to_owner` first tries to send the exposed `file_id` as the original media type; after Telegram returns `SelfDestructingPhoto`, it makes one additional Bot API `copyMessage` attempt. Production logs now confirm that this fallback is also rejected for the tested View Once cases. It does not disguise the media as another type.
-- `GHOSTBOX/app/utils/media.py`: extracts normal Bot API media objects such as photo, video, video note, voice and document.
-- `GHOSTBOX/app/services/message_store.py`: stores incoming Business messages, metadata and downloaded media through a bounded worker queue.
-- `GHOSTBOX/app/services/archive_service.py`: creates self-contained HTML chat archives with embedded media.
+- `GHOSTBOX/app/utils/media.py`: extracts photo, video, animation, document, audio, voice, video note and sticker objects from Bot API messages.
+- `GHOSTBOX/app/services/message_store.py`: stores incoming Business messages and media metadata, then downloads available files through a bounded background queue. It retries transient download failures, marks oversized or unavailable files, enforces disk/user quotas, and removes orphaned files.
+- `GHOSTBOX/app/services/archive_service.py`: streams paginated messages into size-limited, self-contained HTML parts, embeds saved media as base64, and uses HTML autoescaping plus a restrictive Content Security Policy.
+- Test coverage: `tests/test_media.py` currently concentrates on photo download/storage failure cases; `tests/test_archive.py` covers archive media embedding and missing-file states; `tests/test_ghost.py` covers ordinary message/sticker copy and reply behavior. There is no dedicated `.onesave` regression test, and media extraction is not comprehensively parameterized across video, round video, voice, audio and document types.
 
 ### Observed live Railway evidence
 
@@ -69,10 +70,11 @@ A pre-existing Railway patch also contains a staged creation for a service named
 1. Keep the main production integration on Telegram Business / Bot API. Do not add a user-account MTProto session to a public multi-user product: its session is account-wide authority and creates a major credential-compromise risk.
 2. Keep the existing diagnostic limited to field names and media type. Do not log file IDs, message content, media bytes, phone numbers, session material or user identifiers.
 3. Use a controlled test account and test-only media to determine what Telegram actually includes in the reply update. Record separately: ordinary photo reply, protected ordinary photo reply, and View Once reply-before-open. The last case must not be inferred from `has_protected_content`.
-4. Remove the now-proven-useless `copyMessage` fallback after adding regression tests: keep the first supported send attempt, report Telegram's explicit denial, and do not try a second method after the server has classified the media as self-destructing.
-5. Add terminal audit outcomes for `.onesave` (`saved`, `no_media`, `protected`, `telegram_rejected`) without logging raw API error text, file IDs, or message contents.
-6. Continue improving the parts that are fully supported: ordinary photo/video/round-video/voice/document capture, retry queue, file-size handling, retention, archive exports, per-chat controls, status visibility, and consent/retention disclosures.
-7. Never commit the staged Railway service creation as part of this code work. Test source changes in an isolated branch and sandbox; deploy only a reviewed change.
+4. Add focused unit tests for `extract_media` and `.onesave` across photo, video, round video, voice, audio and document; include Telegram rejection and ordinary-media success cases.
+5. Remove the now-proven-useless `copyMessage` fallback after those regression tests pass: keep the first supported send attempt, report Telegram's explicit denial, and do not make a second request after the server has classified the media as self-destructing.
+6. Add terminal audit outcomes for `.onesave` (`saved`, `no_media`, `protected`, `telegram_rejected`) without logging raw API error text, file IDs, or message contents.
+7. Continue improving the parts that are fully supported: ordinary media capture, retry queue, file-size handling, retention, archive exports, per-chat controls, status visibility, and consent/retention disclosures.
+8. Never commit the staged Railway service creation as part of this code work. Test source changes in an isolated branch and sandbox; deploy only a reviewed change.
 
 ## Public references
 
