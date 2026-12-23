@@ -50,8 +50,8 @@ STRINGS: dict[str, str] = {
     "cat.automation.desc": "Message repeat, echo and the “typing…” status.",
     "cat.ai.desc": "Roast your chat partner and a philosophical auto-reply.",
     "cat.humor.desc": "Roasts, harsh banter, memes, funny sounds and symbol art.",
-    "cat.messages.desc": "Saving deleted messages and chat archives.",
-    "cat.tools.desc": "OneSave, mute, emergency stop and help.",
+    "cat.messages.desc": "Saving available media, deleted messages and chat archives.",
+    "cat.tools.desc": "Mute, emergency stop and help.",
     "category.header": "{title}\n<i>{desc}</i>\n\nPick a feature:",
     # ---------------------------------------------------------------- feature card
     "card.how": "How it works",
