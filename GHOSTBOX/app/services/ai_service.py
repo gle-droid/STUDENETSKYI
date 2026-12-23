@@ -361,8 +361,15 @@ class AIService:
 _WRAPPING_QUOTES = {('"', '"'), ("«", "»"), ("“", "”")}
 
 
+# Models sometimes write their thoughts or a leftover closing tag into the answer.
+_THOUGHTS = re.compile(r"<(thought|think|thinking)>.*?</\1>", re.DOTALL | re.IGNORECASE)
+_STRAY_TAG = re.compile(
+    r"(?:\s*</(?:thought|think|thinking|chat|style|wish|code|div|p|answer|response)>)+[ \t]*$", re.MULTILINE | re.IGNORECASE
+)
+
+
 def clean_ai_text(text: str) -> str:
-    text = (text or "").strip()
+    text = _STRAY_TAG.sub("", _THOUGHTS.sub("", text or "")).strip()
     if len(text) >= 2 and (text[0], text[-1]) in _WRAPPING_QUOTES:
         opening, closing = text[0], text[-1]
         wraps_once = text.count(opening) == 2 if opening == closing else (text.count(opening) == 1 and text.count(closing) == 1)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import DeleteBusinessMessages
 from aiogram.types import Animation, Document, PhotoSize, Sticker, User, Video
 
@@ -33,7 +34,7 @@ def deleted(app: App) -> list[int]:
 async def test_only_stickers_and_gifs_go(app: App, own: bool) -> None:
     await connect(app)
     owner, partner = app.owner_in_business_chat(), app.partner_in_business_chat()
-    await owner.send(".antigif все" if own else ".antigif")
+    await owner.send(".antigif" if own else ".antigif он")
     before = len(deleted(app))
     for fields in [*UNWANTED, *WANTED]:
         await partner.send(fields=fields)
@@ -52,3 +53,13 @@ async def test_nothing_is_deleted_before_it_is_switched_on(app: App) -> None:
     await connect(app)
     await app.partner_in_business_chat().send(fields=STICKER)
     assert not deleted(app)
+
+
+async def test_the_owner_learns_once_why_nothing_is_deleted(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antigif")
+    app.env.on(DeleteBusinessMessages).raises(TelegramBadRequest, "Bad Request: BUSINESS_PEER_USAGE_MISSING")
+    before = len(dm_texts(app))
+    for _ in range(3):
+        await app.partner_in_business_chat().send(fields=STICKER)
+    assert len(dm_texts(app)) == before + 1 and "Проверь права бота" in dm_texts(app)[-1]

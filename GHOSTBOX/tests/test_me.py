@@ -10,6 +10,8 @@ from aiogram.methods import AnswerCallbackQuery, SendMessage
 from aiogram.types import InlineKeyboardButton, Message, User
 
 from app.integrations.ai_provider import AIResponse, AITimeout
+from app.services.ai_service import clean_ai_text
+from app.services.me_mode import asks_if_bot
 from app.services.me_service import MAX_VARIANT, split_variants
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
@@ -137,3 +139,51 @@ def test_answers_are_separated_and_cleaned() -> None:
     assert split_variants("Вариант 1: да\n====\nда\n===\n\n===\n10. октября буду") == ["да", "10. октября буду"]
     assert split_variants(" \n===\n ") == [] and split_variants("один") == ["один"]
     assert len(split_variants("я" * 5000)[0]) == MAX_VARIANT
+
+
+async def auto(app: App) -> None:
+    app.services.me_mode.debounce = 0.05
+    app.services.me_mode.cooldown = 0
+    await app.owner_in_business_chat().send(".me авто")
+
+
+async def test_auto_answers_in_the_owners_style_until_switched_off(app: App, chat: FakeFactory) -> None:
+    await auto(app)
+    assert "отвечает сам" in dm_texts(app)[-1]
+    answers(chat, "ща гляну))")
+    await app.partner_in_business_chat().send("ты тут?")
+    await app.partner_in_business_chat().send("ау")
+    await asyncio.sleep(0.3)
+    assert [(c.text, c.business_connection_id) for c in to_partner(app)] == [("ща гляну))", CONNECTION_ID)]  # one answer to both
+    assert "приветик))" in prompt(chat) and "ты тут?" in prompt(chat) and "ау" in prompt(chat)
+    await app.owner_in_business_chat().send(".unme")
+    await app.partner_in_business_chat().send("эй")
+    await asyncio.sleep(0.2)
+    assert len(to_partner(app)) == 1
+
+
+async def test_auto_keeps_out_when_the_owner_answers(app: App, chat: FakeFactory) -> None:
+    await auto(app)
+    await app.partner_in_business_chat().send("ты тут?")
+    await app.owner_in_business_chat().send("да, тут")
+    await asyncio.sleep(0.2)
+    assert not to_partner(app)
+
+
+@pytest.mark.parametrize(("question", "answer"), [("это ты или бот отвечает?", "отвечает бот"), ("are you a bot?", "A bot is answering")])
+async def test_auto_never_pretends_to_be_the_owner(app: App, chat: FakeFactory, question: str, answer: str) -> None:
+    await auto(app)
+    answers(chat, "я это)")
+    await app.partner_in_business_chat().send(question)
+    await asyncio.sleep(0.2)
+    assert [answer in c.text for c in to_partner(app)] == [True]
+
+
+def test_only_questions_about_the_bot_are_answered_by_the_code() -> None:
+    assert all(asks_if_bot(text) for text in ["ты бот", "бот?", "ты че, нейронка что ли", "Это ИИ пишет?", "вы робот"])
+    assert not any(asks_if_bot(text) for text in ["пойдём?", "ты работаешь?", "это работа", "ты и я", "заботишься ты"])
+
+
+def test_service_tags_of_the_ai_never_reach_the_chat() -> None:
+    assert clean_ai_text("ща</thought>") == "ща" and clean_ai_text("раз</div>\n===\nдва</chat>") == "раз\n===\nдва"
+    assert clean_ai_text("<thought>так, подумаю</thought>\nпривет") == "привет" and clean_ai_text("a < b") == "a < b"

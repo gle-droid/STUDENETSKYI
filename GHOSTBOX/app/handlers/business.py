@@ -33,7 +33,7 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, ROAST, SOKRAT
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, ME, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.profanity import has_profanity
@@ -160,6 +160,8 @@ async def _run_command(
 
 
 _bull_last: RecentDict[tuple[int, int], float] = RecentDict(20_000)
+_told_not_deleted: RecentDict[tuple[int, int], float] = RecentDict(10_000)
+NOT_DELETED_NOTICE = 600.0
 _bull_tasks: set[asyncio.Task[None]] = set()
 
 
@@ -239,6 +241,19 @@ async def _delete_reason(services: Services, user_id: int, message: Message, out
     return None
 
 
+async def _tell_not_deleted(services: Services, bot: Bot, info: ConnectionInfo, message: Message, reason: str) -> None:
+    """The owner switched on deleting and it does not work: say so, at most once in ten minutes for a chat."""
+    key, now = (info.user_id, message.chat.id), time.monotonic()
+    if now < _told_not_deleted.get(key, 0.0):
+        return
+    _told_not_deleted[key] = now + NOT_DELETED_NOTICE
+    logger.warning("%s: not deleted, right to delete: %s", reason, info.can("can_delete_all_messages"))
+    context = await owner_context(services, info)
+    if context is not None:
+        user, _, lang = context
+        await notify_user(bot, user.telegram_id, t(lang, "delete.failed", chat=h(chat_title(message.chat))))
+
+
 async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, message: Message, outgoing: bool) -> bool:
     """Mute and word filters run before anything else: no database writes, the message goes at once.
 
@@ -251,6 +266,7 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
     if not await services.business.is_chat_allowed(user_id, chat_id):
         return False  # the owner told GHOSTBOX to ignore this chat
     if not info.can("can_delete_all_messages"):
+        await _tell_not_deleted(services, bot, info, message, reason)
         return reason == MUTE
     try:
         await call_with_retry(
@@ -258,6 +274,7 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
         )
     except (TelegramAPIError, FloodWaitTooLong) as exc:
         logger.warning("%s delete failed: %s", reason, exc)
+        await _tell_not_deleted(services, bot, info, message, reason)
         return reason == MUTE
     if reason in {ANTIMAT, ANTIGIF, BAN}:
         await services.modes.change(user_id, chat_id, reason, lambda on, now: (on, {**now, "count": int(now.get("count", 0)) + 1}))
@@ -312,6 +329,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
     if by_hand:
+        services.me_mode.forget(user.id, message.chat.id)  # the owner answers: the AI must not talk over them
         await services.ghost.schedule_vanish(user.id, info, message)
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
@@ -337,8 +355,9 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.echo.handle_incoming(user.id, sender, message)
     sokrat_on = await services.modes.is_active(user.id, message.chat.id, SOKRAT)
     roast_on = await services.modes.is_active(user.id, message.chat.id, ROAST)
+    me_on = await services.modes.is_active(user.id, message.chat.id, ME)
     meme_on = await services.modes.is_active(user.id, message.chat.id, MEME)
-    if cached.text and (sokrat_on or roast_on or meme_on):
+    if cached.text and (sokrat_on or roast_on or meme_on or me_on):
         target = TaskTarget(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,
@@ -354,6 +373,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
             services.roast_mode.on_incoming(target, cached)
         if meme_on:
             services.meme_mode.on_incoming(target, cached)
+        if me_on:
+            services.me_mode.on_incoming(target, cached)
 
 
 @router.edited_business_message()

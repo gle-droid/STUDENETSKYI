@@ -13,21 +13,26 @@ from app.utils.formatting import h
 BUSINESS = frozenset({ChatKind.BUSINESS})
 
 
+PARTNER_WORDS = {"он", "она", "them"}
+
+
 def parse_antigif(parsed: ParsedCommand) -> bool:
-    """True = also the owner's own stickers and GIFs."""
+    """True = everybody's stickers and GIFs, False = only the other person's."""
     values = [t.value.lower() for t in parsed.tokens]
-    if not values:
-        return False
-    if len(values) == 1 and values[0] in ALL_WORDS:
+    if not values or (len(values) == 1 and values[0] in ALL_WORDS):
         return True
+    if len(values) == 1 and values[0] in PARTNER_WORDS:
+        return False
     raise UsageError("usage.antigif")
 
 
 async def antigif(ctx: CommandContext, own: bool) -> None:
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
+        await ctx.services.audit.log(ctx.user.id, "antigif.enable", "no_rights", chat_id=ctx.chat_id)
         await ctx.reply_dm(ctx.t("antigif.no_rights"))
         return
     await ctx.services.modes.change(ctx.user.id, ctx.chat_id, ANTIGIF, lambda _, config: (True, {**config, "own": own}))
+    await ctx.services.audit.log(ctx.user.id, "antigif.enable", chat_id=ctx.chat_id, own=own)
     await ctx.reply_dm(ctx.t("antigif.on_all" if own else "antigif.on", chat=h(ctx.chat_title)))
 
 

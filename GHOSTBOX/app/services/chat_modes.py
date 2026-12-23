@@ -18,6 +18,7 @@ from app.utils.cached_reads import CachedReads
 ECHO = "echo"
 SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
+ME = "me"  # the AI answers every partner message the way the owner writes
 MEME = "meme"  # auto-memes: every partner message gets a meme picture
 GHOST = "ghost"  # partner messages are copied to the owner's DM, replies go back from there
 VANISH = "vanish"  # the owner's own messages in the chat are deleted after a delay

@@ -27,6 +27,7 @@ from app.services.feature_switch import FeatureSwitch
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
 from app.services.maintenance import MaintenanceService
+from app.services.me_mode import MeMode
 from app.services.me_service import MeService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
@@ -65,6 +66,7 @@ class Services:
     growth: GrowthService
     ghost: GhostService
     me: MeService
+    me_mode: MeMode
     sound: SoundService
     business: BusinessService
     modes: ChatModes
@@ -99,6 +101,7 @@ class Services:
         await self.sokrat.shutdown()
         await self.roast_mode.shutdown()
         await self.meme_mode.shutdown()
+        await self.me_mode.shutdown()
         await self.antidelete.shutdown()
         await self.tasks.shutdown()
         await self.store.stop_workers()
@@ -128,7 +131,9 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
     roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)
     meme_mode = AutoMemeService(bot, ai, modes, cache, config, audit, answers, MemeSource(config.meme_subreddits))
-    switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode), audit)
+    me = MeService(bot, ai, db, cache, business, audit)
+    me_mode = MeMode(me, bot, ai, modes, cache, config, audit, answers)
+    switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, me_mode), audit)
     banners = BannerStore(config.storage_dir / "banners")
     services = Services(
         config=config,
@@ -143,7 +148,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         channel=channel,
         growth=growth,
         ghost=GhostService(bot, modes, business),
-        me=MeService(bot, ai, db, cache, business, audit),
+        me=me,
+        me_mode=me_mode,
         sound=SoundService(bot, settings),
         business=business,
         modes=modes,

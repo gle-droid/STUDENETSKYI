@@ -63,7 +63,7 @@ PRIVATE_CASES = [
     *COMMON_WRONG, *PERSONAL_CASES, (".print", "print.no_chats"), (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "ban", "unban", "me"
+        "antigif", "unantigif", "ban", "unban", "me", "unme"
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
@@ -76,18 +76,19 @@ BUSINESS_CASES = [
     (".stalk", "stalk.not_enough"), (".unstalk", "stalk.not_on"), (".mute 0m", usage("mute")), (".mute @someone 1h", usage("mute")),
     (".unmute", "bmute.not_on"), (".mute 1h", "bmute.done"), (".unmute", "bmute.off"), (".mute", "bmute.done"), (".unmute", "bmute.off"),
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
-    (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif", "antigif.on"), (".antigif все", "antigif.on_all"),
+    (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif он", "antigif.on"), (".antigif", "antigif.on_all"),
     (".unantigif", "antigif.off"),
     (".unantimat", "antimat.off"), (".ban", "ban.empty"), (".unban спам", "ban.empty"), (f".ban {'я' * 200}", usage("ban")),
     (".ban *", usage("ban")), (".ban займ*", "ban.added"), (".ban займ*", "ban.exists"), (".ban", "ban.list"),
     (f".me {'я' * 301}", usage("me")), (".me", "me.no_context"),
+    (".unme", "me_auto.already_off"), (".me авто", "me_auto.enabled"), (".unme", "me_auto.disabled"),
     (".unban нет", "ban.not_found"), (".unban займ*", "ban.removed"), (".ban раз", "ban.added"), (".unban все", "ban.cleared"),
 ]  # fmt: skip
 GROUP_CASES = [
     *COMMON_WRONG,
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull", "antidelete", "antichat",
-        "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban", "me",
+        "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban", "me", "unme",
     )],
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),
     (".mute @oleg 1h", "mute.cannot_self"), (".mute @petya 1h спам", "mute.done_reason"), (".unmute @petya", "mute.unmuted"),
