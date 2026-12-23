@@ -72,6 +72,7 @@ BUSINESS_CASES = [
     (".unmeme", "meme.already_off"), (".meme x", usage("meme")), (".bull", "bull.auto_on_pro"), (".unbull", "bull.auto_off"),
     (".unbull", "bull.auto_not_on"), (".unghost", "ghost.not_on"), (".ghost 5s", usage("ghost")), (".ghost 48h", usage("ghost")),
     (".ghost 0", usage("ghost")), (".ghost", "ghost.on"), (".ghost 5m", "ghost.vanish_on"), (".unghost", "ghost.off"),
+    (".onesave", "onesave.reply_first"),
     (".stalk", "stalk.not_enough"), (".unstalk", "stalk.not_on"), (".mute 0m", usage("mute")), (".mute @someone 1h", usage("mute")),
     (".unmute", "bmute.not_on"), (".mute 1h", "bmute.done"), (".unmute", "bmute.off"), (".mute", "bmute.done"), (".unmute", "bmute.off"),
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
