@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from aiogram.exceptions import TelegramBadRequest
+
 from app.commands.context import CommandContext
 from app.commands.errors import UsageError
 from app.commands.implementations.automation import PERSONAL
@@ -53,7 +55,14 @@ async def onesave(ctx: CommandContext, _: None) -> None:
         await ctx.reply(ctx.t("onesave.no_media"))
         return
     # Only media actually exposed by Telegram in this Business update can be copied.
-    await ctx.services.ghost.copy_to_owner(ctx.user.telegram_id, ctx.chat_title, target, ctx.lang)
+    try:
+        await ctx.services.ghost.copy_to_owner(ctx.user.telegram_id, ctx.chat_title, target, ctx.lang)
+    except TelegramBadRequest as exc:
+        # Telegram rejects view-once media as SelfDestructingPhoto. Do not retry it
+        # under another media type or claim that the protected media was saved.
+        if "SelfDestructingPhoto" not in str(exc):
+            raise
+        await ctx.reply(ctx.t("onesave.protected"))
 
 
 async def antichat(ctx: CommandContext, _: None) -> None:
