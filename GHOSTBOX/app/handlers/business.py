@@ -3,7 +3,7 @@
 Updates arrive with a `business_connection_id`; the owner is the account that connected
 GHOSTBOX. Messages from the owner are "outgoing", messages from the other person
 "incoming". Messages a bot sent on the owner's behalf carry `sender_business_bot` and are
-never answered (loop protection).
+never answered (loop protection; for a partner who uses GHOSTBOX too see `auto_answers`).
 """
 
 from __future__ import annotations
@@ -12,22 +12,25 @@ import asyncio
 import logging
 import random
 import time
+from typing import Any
 
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BusinessConnection, BusinessMessagesDeleted, InlineKeyboardMarkup, Message
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.commands.implementations.groups import MUTE
 from app.commands.implementations.humor import BULL, BULL_AUTO_GAP
 from app.commands.parser import parse_command
-from app.commands.registry import ChatKind
+from app.commands.registry import ChatKind, CommandSpec
 from app.container import Services
 from app.database.models import User
-from app.handlers.stop_word import is_stop_word, stop_spam
+from app.handlers.stop_word import stop_spam_on_request
 from app.i18n import t
 from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
+from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
 from app.services.chat_modes import ANTIMAT, BAN, ECHO, GHOST, MEME, ROAST, SOKRAT
@@ -36,8 +39,10 @@ from app.services.notify import TaskTarget
 from app.services.profanity import has_profanity
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
+from app.services.update_order import Turn
 from app.utils.formatting import display_name, h
 from app.utils.media import message_text
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 router = Router(name="business")
@@ -117,33 +122,43 @@ def _cached(message: Message, outgoing: bool) -> CachedMessage:
     )
 
 
-async def _handle_command(
-    services: Services, bot: Bot, message: Message, info: ConnectionInfo, user: User, prefs: Prefs, lang: str, allowed: bool
-) -> bool:
-    """Run a dot-command typed by the owner. Returns True if the message was a known command."""
+def _command(services: Services, message: Message) -> CommandSpec | None:
+    """The command in this message. None: ".net" or "...", ordinary text."""
     parsed = parse_command(message.text)
-    if parsed is None or services.registry.get(parsed.name) is None:
-        return False  # ".net" or "...": ordinary text, leave it alone
+    return services.registry.get(parsed.name) if parsed is not None else None
+
+
+async def _run_command(
+    services: Services,
+    bot: Bot,
+    message: Message,
+    spec: CommandSpec,
+    info: ConnectionInfo,
+    user: User,
+    prefs: Prefs,
+    lang: str,
+    allowed: bool,
+) -> None:
+    """Run a dot-command typed by the owner."""
     title = chat_title(message.chat)
-    if not allowed:
+    if not allowed and not spec.turns_off:
         markup = InlineKeyboardMarkup(
             inline_keyboard=[[btn(t(lang, "dispatch.btn_allow_chat"), ChatCb(action="allow_now", chat_id=message.chat.id).pack(), SUCCESS)]]
         )
         await notify_user(
-            bot, user.telegram_id, t(lang, "dispatch.chat_not_allowed", chat=h(title), name=h(parsed.name)), reply_markup=markup
+            bot, user.telegram_id, t(lang, "dispatch.chat_not_allowed", chat=h(title), name=h(spec.name)), reply_markup=markup
         )
-        return True
+        return
     if prefs.get("business.delete_commands"):
-        sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id)
-        deleted = info.can("can_delete_all_messages") and await sender.delete([message.message_id])
-        if not deleted and user.id not in _cmd_delete_warned:
+        if info.can("can_delete_all_messages"):
+            await ChatSender(bot, message.chat.id, business_connection_id=info.connection_id).delete([message.message_id])
+        elif user.id not in _cmd_delete_warned:
             _cmd_delete_warned.add(user.id)
             await notify_user(bot, user.telegram_id, t(lang, "biz.cmd_not_deleted"))
     await services.dispatcher.dispatch(bot=bot, message=message, kind=ChatKind.BUSINESS, user=user, lang=lang, prefs=prefs, connection=info)
-    return True
 
 
-_bull_last: dict[tuple[int, int], float] = {}
+_bull_last: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 _bull_tasks: set[asyncio.Task[None]] = set()
 
 
@@ -159,6 +174,7 @@ async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_i
         for index, phrase in enumerate(phrases):
             if index:
                 await asyncio.sleep(random.uniform(0.3, 0.5))
+            services.auto_answers.note(chat_id, phrase)
             await sender.send_text(phrase)
     except Exception:
         logger.exception("bull auto-reply failed")
@@ -169,14 +185,16 @@ async def _muted(services: Services, user_id: int, chat_id: int) -> bool:
 
 
 async def _timed_mode(services: Services, user_id: int, chat_id: int, feature: str) -> bool:
-    enabled, config = await services.modes.get(user_id, chat_id, feature)
-    if not enabled:
+    def is_over(config: dict[str, Any]) -> bool:
+        until = config.get("until")
+        return until is not None and until <= time.time()
+
+    enabled, config = await services.modes.active(user_id, chat_id, feature)
+    if enabled and is_over(config):
+        # Checked again while saving: the owner may have just switched it on anew.
+        await services.modes.change(user_id, chat_id, feature, lambda _, now: (False, {}) if is_over(now) else None)
         return False
-    until = config.get("until")
-    if until is not None and until <= time.time():
-        await services.modes.set(user_id, chat_id, feature, False, {})
-        return False
-    return True
+    return enabled
 
 
 OWNER_CHECK_TTL = 60.0  # seconds a passed owner/subscription check is trusted by the fast delete path
@@ -194,8 +212,6 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
     user = context[0]
     if not await services.pro.has_access(user.id, user.telegram_id):
         return False
-    if len(cache) > 50_000:
-        cache.clear()
     cache[info.user_id] = now + OWNER_CHECK_TTL
     return True
 
@@ -208,11 +224,11 @@ async def _delete_reason(services: Services, user_id: int, message: Message, out
         return None  # what the bot sent for the owner, and the owner's commands
     if not outgoing and await _muted(services, user_id, chat_id):
         return MUTE
-    enabled, config = await services.modes.get(user_id, chat_id, ANTIMAT)
+    enabled, config = await services.modes.active(user_id, chat_id, ANTIMAT)
     if enabled and (not outgoing or config.get("own")) and has_profanity(text):
         return ANTIMAT
     if not outgoing:
-        enabled, config = await services.modes.get(user_id, chat_id, BAN)
+        enabled, config = await services.modes.active(user_id, chat_id, BAN)
         if enabled and find_banned(text, config.get("words", [])):
             return BAN
     return None
@@ -227,6 +243,8 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
     reason = await _delete_reason(services, user_id, message, outgoing)
     if reason is None or not await _owner_may_use(services, info):
         return False
+    if not await services.business.is_chat_allowed(user_id, chat_id):
+        return False  # the owner told GHOSTBOX to ignore this chat
     if not info.can("can_delete_all_messages"):
         return reason == MUTE
     try:
@@ -237,19 +255,37 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
         logger.warning("%s delete failed: %s", reason, exc)
         return reason == MUTE
     if reason in {ANTIMAT, BAN}:
-        _, config = await services.modes.get(user_id, chat_id, reason)
-        await services.modes.update_config(user_id, chat_id, reason, count=int(config.get("count", 0)) + 1)
+        await services.modes.change(user_id, chat_id, reason, lambda on, now: (on, {**now, "count": int(now.get("count", 0)) + 1}))
     return True
+
+
+async def _keep(services: Services, info: ConnectionInfo, message: Message, outgoing: bool, with_media: bool) -> None:
+    """Save the message. A failure (a full disk, a busy database) must not stop echo, ghost mode and the rest."""
+    try:
+        await services.store.store(
+            user_id=info.user_id, connection_id=info.connection_id, message=message, is_outgoing=outgoing, with_media=with_media
+        )
+    except SQLAlchemyError:
+        logger.exception("message not saved")
 
 
 @router.business_message()
 async def on_business_message(message: Message, bot: Bot, services: Services) -> None:
     if not message.business_connection_id:
         return
-    info = await services.business.get(message.business_connection_id)
+    # Joined before the first `await`: an edit or a deletion of this message waits until it is saved.
+    with services.order.join(message.business_connection_id, message.chat.id, message.message_id) as turn:
+        await _on_message(message, bot, services, turn)
+
+
+async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn) -> None:
+    await turn.wait()
+    info = await services.business.get(str(message.business_connection_id))
     if info is None or not info.is_enabled:
         return
     outgoing = _is_outgoing(message, info)
+    if not outgoing:
+        await stop_spam_on_request(services, bot, info, message)
     if await _fast_delete(services, bot, info, message, outgoing):
         return
     context = await owner_context(services, info)
@@ -259,49 +295,44 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
     paid = await services.pro.has_access(user.id, user.telegram_id)
     chat = await services.business.touch_chat(info, message.chat)
 
-    if outgoing and message.sender_business_bot is None and message.text:
-        if await _handle_command(services, bot, message, info, user, prefs, lang, chat.is_allowed):
-            return
+    by_hand = outgoing and message.sender_business_bot is None  # typed by the owner, not sent by a bot for them
+    if by_hand and (spec := _command(services, message)) is not None:
+        turn.done()  # commands are not saved, and some of them run for a long time
+        await _run_command(services, bot, message, spec, info, user, prefs, lang, chat.is_allowed)
+        return
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
-    if outgoing and message.sender_business_bot is None:
+    if prefs.keeps_messages:
+        await _keep(services, info, message, outgoing, with_media=bool(prefs.get("storage.media")))
+    turn.done()  # saved: from here on everything talks to Telegram and may take its time
+
+    if by_hand:
         await services.ghost.schedule_vanish(user.id, info, message)
-    if not outgoing and is_stop_word(message.text):
-        # The other person says "стоп": stop sending to them right away.
-        await stop_spam(services, bot, user.id, user.telegram_id, message.chat.id, chat.title, lang)
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
-        if await services.modes.is_enabled(user.id, message.chat.id, GHOST):
+        if await services.modes.is_active(user.id, message.chat.id, GHOST):
             try:
                 await services.ghost.copy_to_owner(user.telegram_id, chat.title, message, lang)
             except (TelegramAPIError, FloodWaitTooLong) as exc:
                 logger.warning("ghost copy failed: %s", exc)
 
-    if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
-        await services.store.store(
-            user_id=user.id,
-            connection_id=info.connection_id,
-            message=message,
-            is_outgoing=outgoing,
-            with_media=bool(prefs.get("storage.media")),
-        )
     cached = _cached(message, outgoing)
     services.context_cache.add(user.id, message.chat.id, cached)
 
-    if outgoing:
-        return  # echo and Socrates only react to the other person
+    if outgoing or is_from_bot(message) or services.auto_answers.take(info.owner_telegram_id, message):
+        return  # the automatic modes only react to the other person, and not to what GHOSTBOX wrote for them
     if not info.can("can_reply"):
         return
     if await _timed_mode(services, user.id, message.chat.id, BULL):
         task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))
         _bull_tasks.add(task)
         task.add_done_callback(_bull_tasks.discard)
-    if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
+    if await services.modes.is_active(user.id, message.chat.id, ECHO):
         sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
         await services.echo.handle_incoming(user.id, sender, message)
-    sokrat_on = await services.modes.is_enabled(user.id, message.chat.id, SOKRAT)
-    roast_on = await services.modes.is_enabled(user.id, message.chat.id, ROAST)
-    meme_on = await services.modes.is_enabled(user.id, message.chat.id, MEME)
+    sokrat_on = await services.modes.is_active(user.id, message.chat.id, SOKRAT)
+    roast_on = await services.modes.is_active(user.id, message.chat.id, ROAST)
+    meme_on = await services.modes.is_active(user.id, message.chat.id, MEME)
     if cached.text and (sokrat_on or roast_on or meme_on):
         target = TaskTarget(
             user_id=user.id,
@@ -324,7 +355,13 @@ async def on_business_message(message: Message, bot: Bot, services: Services) ->
 async def on_business_edit(message: Message, bot: Bot, services: Services) -> None:
     if not message.business_connection_id:
         return
-    info = await services.business.get(message.business_connection_id)
+    with services.order.join(message.business_connection_id, message.chat.id, message.message_id) as turn:
+        await _on_edit(message, bot, services, turn)
+
+
+async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -> None:
+    await turn.wait()
+    info = await services.business.get(str(message.business_connection_id))
     if info is None or not info.is_enabled:
         return
     context = await owner_context(services, info)
@@ -340,19 +377,21 @@ async def on_business_edit(message: Message, bot: Bot, services: Services) -> No
     if text:
         services.context_cache.update_text(user.id, message.chat.id, message.message_id, text)
 
-    if prefs.get("storage.enabled") or prefs.get("antidelete.enabled"):
+    if prefs.keeps_messages:
         result = await services.store.record_edit(user.id, message)
-        notify = prefs.get("antidelete.enabled") and prefs.get("antidelete.edits") and (not outgoing or prefs.get("antidelete.own"))
+        turn.done()
+        notify = prefs.antidelete_on and prefs.get("antidelete.edits") and (not outgoing or prefs.get("antidelete.own"))
         if result is not None and notify:
             await services.antidelete.notify_edited(
                 owner_telegram_id=user.telegram_id, lang=lang, chat_title=chat_title(message.chat), result=result
             )
-    if not outgoing and info.can("can_reply") and await services.modes.is_enabled(user.id, message.chat.id, ECHO):
+    if not outgoing and info.can("can_reply") and await services.modes.is_active(user.id, message.chat.id, ECHO):
         await services.echo.handle_edit(ChatSender(bot, message.chat.id, business_connection_id=info.connection_id), message)
 
 
 @router.deleted_business_messages()
 async def on_business_deleted(event: BusinessMessagesDeleted, services: Services) -> None:
+    await services.order.settled(event.business_connection_id, event.chat.id, event.message_ids)
     info = await services.business.get(event.business_connection_id)
     if info is None:
         return
@@ -362,10 +401,10 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     user, prefs, lang = context
     if not await services.pro.has_access(user.id, user.telegram_id):
         return
-    if not (prefs.get("storage.enabled") or prefs.get("antidelete.enabled")):
+    if not prefs.keeps_messages or not await services.business.is_chat_allowed(user.id, event.chat.id):
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
-    if rows and prefs.get("antidelete.enabled"):
+    if rows and prefs.antidelete_on:
         await services.antidelete.deleted(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,

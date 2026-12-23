@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+from contextlib import aclosing
 from datetime import UTC, datetime
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from app.container import Services
 from app.database.models import User
@@ -16,9 +17,10 @@ from app.database.repositories import ChatRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.handlers.states import ArchiveInput
 from app.i18n import t
+from app.integrations.telegram import FloodWaitTooLong, send_file
 from app.keyboards.callbacks import ArcCb
 from app.keyboards.common import DANGER, SUCCESS, back_button, btn
-from app.services.archive_service import ArchiveError, ArchiveRequest, parse_custom_period, period_bounds
+from app.services.archive_service import ArchiveError, ArchiveRequest, parse_custom_period, part_caption, period_bounds
 from app.ui.screen import Screen
 from app.utils.formatting import fmt_datetime, h, to_local, truncate
 
@@ -33,7 +35,10 @@ def resolve_period(period: str) -> tuple[datetime | None, datetime | None]:
     """`all`, `1`, `7`, `30` or a custom range encoded as `c<since>_<until>` (unix seconds)."""
     if period.startswith("c"):
         since_raw, until_raw = period[1:].split("_", 1)
-        return datetime.fromtimestamp(int(since_raw), UTC), datetime.fromtimestamp(int(until_raw), UTC)
+        try:
+            return datetime.fromtimestamp(int(since_raw), UTC), datetime.fromtimestamp(int(until_raw), UTC)
+        except (OverflowError, OSError) as exc:  # a date no calendar has
+            raise ValueError(period) from exc
     return period_bounds(period)
 
 
@@ -53,10 +58,7 @@ async def show_chat_choice(services: Services, user: User, lang: str, dm_chat_id
     prefs = await services.settings.prefs(user.id)
     async with services.db.session() as s:
         stats = sorted(await MessageRepo(s).chats_with_messages(user.id), key=lambda item: -item[1])[:MAX_CHATS]
-        titles = {}
-        for chat_id, _ in stats:
-            chat = await ChatRepo(s).get(user.id, chat_id)
-            titles[chat_id] = (chat.chat_title if chat else None) or str(chat_id)
+        titles = await ChatRepo(s).titles(user.id, [chat_id for chat_id, _ in stats])
     storage_on = bool(prefs.get("storage.enabled"))
     if not stats:
         text = t(lang, "antichat.no_chats" if storage_on else "antichat.need_storage")
@@ -65,7 +67,8 @@ async def show_chat_choice(services: Services, user: User, lang: str, dm_chat_id
         if not storage_on:
             text += "\n\n" + t(lang, "antichat.no_storage_note")
     buttons = [
-        [btn(f"{h(truncate(titles[chat_id], 40))} · {count}", ArcCb(action="opt", chat_id=chat_id).pack())] for chat_id, count in stats
+        [btn(f"{truncate(titles.get(chat_id, str(chat_id)), 40)} · {count}", ArcCb(action="opt", chat_id=chat_id).pack())]
+        for chat_id, count in stats
     ]
     buttons.append([back_button(lang, "main")])
     await services.ui.show(dm_chat_id, lang, Screen("archive", text, InlineKeyboardMarkup(inline_keyboard=buttons)), edit=edit)
@@ -145,23 +148,20 @@ async def build_and_send(
         lang=lang,
         tz=str(prefs.get("timezone")),
     )
+    messages = media_files = size = 0
     try:
-        result = await services.archive.build(request)
+        async with aclosing(services.archive.parts(request)) as parts:
+            async for part in parts:
+                await send_file(services.bot, owner_chat_id, part.path, part.filename, part_caption(lang, part))
+                messages, media_files, size = messages + part.messages, media_files + part.media, size + part.size
     except ArchiveError as exc:
         return t(lang, exc.key)
-    try:
-        caption = t(lang, "antichat.done", chat=h(result.chat_title), messages=result.messages, media=result.media)
-        if result.skipped:
-            caption += "\n" + t(lang, "antichat.skipped", count=len(result.skipped))
-        await services.bot.send_document(owner_chat_id, FSInputFile(result.path, filename=result.path.name), caption=caption)
-        await services.audit.log(user.id, "antichat.sent", chat_id=chat_id, messages=result.messages, media=result.media, size=result.size)
-        return None
-    except (TelegramBadRequest, TelegramForbiddenError) as exc:
+    except (TelegramAPIError, FloodWaitTooLong) as exc:
         logger.warning("archive send failed: %s", exc)
         await services.audit.log(user.id, "antichat.sent", "error", chat_id=chat_id, error=type(exc).__name__)
-        return t(lang, "err.generic")
-    finally:
-        await services.archive.cleanup(result)
+        return t(lang, "antichat.send_failed")
+    await services.audit.log(user.id, "antichat.sent", chat_id=chat_id, messages=messages, media=media_files, size=size)
+    return None
 
 
 @router.callback_query(ArcCb.filter())
@@ -203,8 +203,6 @@ async def on_archive(callback: CallbackQuery, callback_data: ArcCb, services: Se
 @router.message(ArchiveInput.custom_period, F.text)
 async def on_custom_period(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
     raw = (message.text or "").strip()
-    if raw.startswith("/"):
-        return
     prefs = await services.settings.prefs(user.id)
     try:
         since, until = parse_custom_period(raw, str(prefs.get("timezone")))

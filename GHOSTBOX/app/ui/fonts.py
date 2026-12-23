@@ -1,4 +1,6 @@
-"""System font locations used to draw the menu banners."""
+"""System font locations used to draw the menu banners and the .art pictures."""
+
+from pathlib import Path
 
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -15,3 +17,7 @@ EMOJI_CANDIDATES = [
     "/usr/share/fonts/noto/NotoColorEmoji.ttf",
 ]
 EMOJI_BITMAP_SIZE = 109  # NotoColorEmoji only has bitmap strikes at this size
+
+
+def first_font(candidates: list[str]) -> str | None:
+    return next((path for path in candidates if Path(path).is_file()), None)

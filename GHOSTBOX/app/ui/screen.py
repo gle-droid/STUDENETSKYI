@@ -9,7 +9,6 @@ from __future__ import annotations
 import html
 import logging
 import re
-from collections import OrderedDict
 from dataclasses import dataclass
 
 from aiogram import Bot
@@ -17,6 +16,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaPhoto, Message
 
 from app.ui.banners import BannerStore
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
@@ -40,20 +40,18 @@ class ScreenPresenter:
     def __init__(self, bot: Bot, banners: BannerStore) -> None:
         self.bot = bot
         self.banners = banners
-        self._shown: OrderedDict[tuple[int, int], str] = OrderedDict()
+        self._shown: RecentDict[tuple[int, int], str] = RecentDict(50_000)
 
     def _remember(self, message: Message, banner: str, lang: str) -> None:
         self._shown[(message.chat.id, message.message_id)] = banner
-        while len(self._shown) > 50_000:
-            self._shown.popitem(last=False)
         if message.photo:
             self.banners.remember(banner, lang, message.photo[-1].file_id)
 
-    def _photo(self, banner: str, lang: str) -> str | FSInputFile:
+    async def _photo(self, banner: str, lang: str) -> str | FSInputFile:
         file_id = self.banners.file_id(banner, lang)
         if file_id:
             return file_id
-        path = self.banners.path(banner, lang)
+        path = await self.banners.path(banner, lang)
         return FSInputFile(path, filename=path.name)
 
     async def show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None = None) -> Message | None:
@@ -70,7 +68,7 @@ class ScreenPresenter:
                 result = await self.bot.edit_message_media(
                     chat_id=edit.chat.id,
                     message_id=edit.message_id,
-                    media=InputMediaPhoto(media=self._photo(screen.banner, lang), caption=screen.text, parse_mode="HTML"),
+                    media=InputMediaPhoto(media=await self._photo(screen.banner, lang), caption=screen.text, parse_mode="HTML"),
                     reply_markup=screen.markup,
                 )
                 if isinstance(result, Message):
@@ -83,13 +81,16 @@ class ScreenPresenter:
                     return edit
                 logger.info("cannot edit menu message, sending a new one: %s", exc)
                 self.banners.forget(screen.banner, lang)
+            except OSError:
+                logger.exception("no picture for the menu")  # e.g. the disk is full: the menu works without it
+                return await self._text(chat_id, screen, None)
         return await self._send(chat_id, lang, screen)
 
     async def _send(self, chat_id: int, lang: str, screen: Screen) -> Message | None:
         for attempt in range(2):
             try:
                 message = await self.bot.send_photo(
-                    chat_id=chat_id, photo=self._photo(screen.banner, lang), caption=screen.text, reply_markup=screen.markup
+                    chat_id=chat_id, photo=await self._photo(screen.banner, lang), caption=screen.text, reply_markup=screen.markup
                 )
                 self._remember(message, screen.banner, lang)
                 return message
@@ -101,6 +102,9 @@ class ScreenPresenter:
                 return await self._text(chat_id, screen, None)
             except TelegramForbiddenError:
                 return None
+            except OSError:
+                logger.exception("no picture for the menu")
+                return await self._text(chat_id, screen, None)
         return None
 
     async def _text(self, chat_id: int, screen: Screen, edit: Message | None) -> Message | None:

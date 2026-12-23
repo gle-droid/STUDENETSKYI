@@ -6,18 +6,17 @@ only the reply is a roast.
 
 from __future__ import annotations
 
-from typing import Any
-
 from aiogram import Bot
 
 from app.config import Settings
 from app.services.ai_service import AIService
 from app.services.audit import AuditLog
+from app.services.auto_answers import AutoAnswers
 from app.services.chat_modes import ROAST, ChatModes
 from app.services.context_cache import CachedMessage, ContextCache
 from app.services.roast_service import PROFANITY_OFF, PROFANITY_ON
 from app.services.settings_service import SettingsService
-from app.services.sokrat_service import SokratService, SokratStyle
+from app.services.sokrat_service import SokratService
 
 REPLY_CHARS = 400
 
@@ -49,15 +48,13 @@ class AutoRoastService(SokratService):
         cache: ContextCache,
         config: Settings,
         audit: AuditLog,
+        answers: AutoAnswers,
         settings: SettingsService,
     ) -> None:
-        super().__init__(bot, ai, modes, cache, config, audit)
+        super().__init__(bot, ai, modes, cache, config, audit, answers)
         self.settings = settings
 
-    def _pick_style(self, key: tuple[int, int], configured: Any) -> SokratStyle:
-        return SokratStyle(id=0, key="roast", name_ru="прожарка", name_en="roast", prompt="")
-
-    async def _generate(self, user_id: int, key: tuple[int, int], style: SokratStyle, batch: list[CachedMessage]) -> str:
+    async def _generate(self, user_id: int, key: tuple[int, int], batch: list[CachedMessage]) -> str:
         prefs = await self.settings.prefs(user_id)
         profanity = PROFANITY_ON if prefs.get("ai.profanity") else PROFANITY_OFF
         system = SYSTEM_PROMPT.format(chars=REPLY_CHARS, profanity=profanity)

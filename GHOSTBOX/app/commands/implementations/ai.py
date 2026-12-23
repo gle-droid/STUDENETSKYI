@@ -62,11 +62,10 @@ def parse_sokrat(parsed: ParsedCommand) -> None:
 
 
 async def sokrat(ctx: CommandContext, _: None) -> None:
-    service = ctx.services.sokrat
     if not await ctx.services.ai.is_available(ctx.user.id):
         raise CommandError("dispatch.need_ai")
-    config = await service.enable(ctx.user.id, ctx.chat_id)
-    await ctx.reply(ctx.t("sokrat.enabled", chat=h(ctx.chat_title), style=h(service.style_label(config.get("style"), ctx.lang))))
+    await ctx.services.sokrat.enable(ctx.user.id, ctx.chat_id)
+    await ctx.reply(ctx.t("sokrat.enabled", chat=h(ctx.chat_title)))
 
 
 async def unroast(ctx: CommandContext, _: None) -> None:
@@ -92,7 +91,7 @@ async def unsokrat(ctx: CommandContext, _: None) -> None:
     await ctx.reply(ctx.t("sokrat.disabled", chat=h(ctx.chat_title)))
 
 
-def register(registry: CommandRegistry, style_count: int) -> None:
+def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("roast", Category.AI, "🔥", ("roast", "unroast"), order=10))
     registry.add_feature(Feature("meme", Category.AI, "🖼", ("meme", "unmeme"), order=15))
     registry.add_feature(Feature("sokrat", Category.AI, "🏛", ("sokrat", "unsokrat"), order=20))
@@ -108,9 +107,9 @@ def register(registry: CommandRegistry, style_count: int) -> None:
             cooldown=30,
         )
     )
-    registry.add(CommandSpec("unroast", "roast", unroast, PERSONAL, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("unroast", "roast", unroast, PERSONAL, parse=no_args, toggleable=False, turns_off=True))
     business = frozenset({ChatKind.BUSINESS})
     registry.add(CommandSpec("meme", "meme", meme, business, parse=no_args, sends_to_chat=True))
-    registry.add(CommandSpec("unmeme", "meme", unmeme, business, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("unmeme", "meme", unmeme, business, parse=no_args, toggleable=False, turns_off=True))
     registry.add(CommandSpec("sokrat", "sokrat", sokrat, PERSONAL, parse=parse_sokrat, sends_to_chat=True))
-    registry.add(CommandSpec("unsokrat", "sokrat", unsokrat, PERSONAL, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("unsokrat", "sokrat", unsokrat, PERSONAL, parse=no_args, toggleable=False, turns_off=True))

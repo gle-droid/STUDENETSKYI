@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
 from aiogram.enums import ChatMemberStatus, MessageEntityType
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import ChatMemberRestricted, ChatPermissions, Message
 from aiogram.types import User as TgUser
 
@@ -22,10 +22,11 @@ from app.commands.errors import CommandError
 from app.database.database import Database
 from app.database.repositories import GroupMemberRepo, ModerationRepo
 from app.i18n import t
-from app.integrations.telegram import call_with_retry
+from app.integrations.telegram import SEND_ERRORS, TEMPORARY_ERRORS, call_with_retry
 from app.services.audit import AuditLog
 from app.utils.formatting import display_name, h
 from app.utils.permissions import get_member_rights
+from app.utils.recent import RecentDict
 from app.utils.validators import Duration, format_duration, parse_user_id, parse_username
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ class ModerationService:
         self.bot = bot
         self.db = db
         self.audit = audit
-        self._seen: dict[tuple[int, int], float] = {}
+        self._seen: RecentDict[tuple[int, int], float] = RecentDict(100_000)
 
     # ------------------------------------------------------------------ member cache
     async def remember_member(self, chat_id: int, user: TgUser) -> None:
@@ -89,8 +90,6 @@ class ModerationService:
         if now - self._seen.get(key, 0) < MEMBER_CACHE_SECONDS:
             return
         self._seen[key] = now
-        if len(self._seen) > 100_000:
-            self._seen.clear()
         try:
             async with self.db.session() as s:
                 await GroupMemberRepo(s).upsert(chat_id, user.id, user.username, user.first_name)
@@ -151,9 +150,9 @@ class ModerationService:
                 ),
                 max_flood_wait=30,
             )
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+        except SEND_ERRORS as exc:
             await self.audit.log(None, "mute", "failed", chat_id=chat_id, target=target.user_id, error=str(exc)[:200])
-            raise CommandError("mute.api_error", error=h(_api_message(exc))) from exc
+            raise
         async with self.db.session() as s:
             await ModerationRepo(s).create(chat_id, actor_id, target.user_id, target.name, reason, expires_at)
         await self.audit.log(None, "mute", chat_id=chat_id, target=target.user_id, seconds=duration.seconds or 0)
@@ -161,19 +160,16 @@ class ModerationService:
 
     async def unmute(self, *, chat_id: int, target: Target) -> bool:
         """Lift the restriction; returns whether GHOSTBOX had an active record for it."""
-        try:
-            permissions = await self._default_permissions(chat_id)
-            await call_with_retry(
-                lambda: self.bot.restrict_chat_member(
-                    chat_id=chat_id,
-                    user_id=target.user_id,
-                    permissions=permissions,
-                    use_independent_chat_permissions=True,
-                ),
-                max_flood_wait=30,
-            )
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
-            raise CommandError("mute.api_error", error=h(_api_message(exc))) from exc
+        permissions = await self._default_permissions(chat_id)
+        await call_with_retry(
+            lambda: self.bot.restrict_chat_member(
+                chat_id=chat_id,
+                user_id=target.user_id,
+                permissions=permissions,
+                use_independent_chat_permissions=True,
+            ),
+            max_flood_wait=30,
+        )
         async with self.db.session() as s:
             lifted = await ModerationRepo(s).lift_active(chat_id, target.user_id)
         await self.audit.log(None, "unmute", chat_id=chat_id, target=target.user_id)
@@ -205,15 +201,15 @@ class ModerationService:
                         permissions=permissions,
                         use_independent_chat_permissions=True,
                     )
-            except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            except TEMPORARY_ERRORS as exc:
+                logger.warning("ended mutes wait, Telegram is not available: %s", exc)
+                break  # the next run goes on from here
+            except TelegramAPIError as exc:
                 attempts = record.attempts + 1
                 status = "failed" if attempts >= MAX_EXPIRY_ATTEMPTS else "active"
                 logger.info("auto-unmute %s failed (%s/%s): %s", record.id, attempts, MAX_EXPIRY_ATTEMPTS, exc)
                 async with self.db.session() as s:
                     await ModerationRepo(s).set_status(record.id, status, attempts=attempts)
-                continue
-            except TelegramAPIError as exc:
-                logger.warning("auto-unmute %s postponed: %s", record.id, exc)
                 continue
             async with self.db.session() as s:
                 await ModerationRepo(s).set_status(record.id, "expired")
@@ -229,8 +225,3 @@ class ModerationService:
         if duration.forever:
             return t(lang, "mute.duration_forever")
         return t(lang, "mute.duration_for", value=format_duration(duration, lang))
-
-
-def _api_message(exc: TelegramAPIError) -> str:
-    text = getattr(exc, "message", None) or str(exc)
-    return text.removeprefix("Telegram server says - ")[:200]

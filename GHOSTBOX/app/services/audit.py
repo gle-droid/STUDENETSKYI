@@ -8,6 +8,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.database.database import Database
 from app.database.repositories import LogRepo
 
@@ -24,10 +26,14 @@ class AuditLog:
             return await LogRepo(s).payment_known(tx)
 
     async def log(self, user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
-        safe = {k: v for k, v in details.items() if isinstance(v, (str, int, float, bool)) or v is None}
-        logger.info("user=%s action=%s status=%s %s", user_id, action, status, safe)
         try:
             async with self.db.session() as s:
-                await LogRepo(s).add(user_id, action, status, safe)
+                await self.log_in(s, user_id, action, status, **details)
         except Exception:
             logger.exception("failed to write audit log")
+
+    async def log_in(self, s: AsyncSession, user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
+        """As a part of a transaction: the entry is saved together with what it tells about, or neither of them is."""
+        safe = {k: v for k, v in details.items() if isinstance(v, (str, int, float, bool)) or v is None}
+        logger.info("user=%s action=%s status=%s %s", user_id, action, status, safe)
+        await LogRepo(s).add(user_id, action, status, safe)

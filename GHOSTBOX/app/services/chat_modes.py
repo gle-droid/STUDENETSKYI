@@ -1,16 +1,19 @@
 """Per-chat feature modes (echo, sokrat, roast) stored in `chat_settings`, cached in memory.
 
-These checks run for every incoming business message, so the cache avoids a database
-round-trip per message.
+A message in a connected chat is checked against every mode, so all modes of a chat are read
+with one query and then kept: a quiet chat costs the database nothing.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from app.database.database import Database
 from app.database.repositories import ChatSettingsRepo
+from app.services.settings_service import SettingsService
+from app.utils.cached_reads import CachedReads
 
 ECHO = "echo"
 SOKRAT = "sokrat"
@@ -21,33 +24,59 @@ VANISH = "vanish"  # the owner's own messages in the chat are deleted after a de
 STALK = "stalk"  # dossier mode: notify when the partner returns after a silence or changes name
 ANTIMAT = "antimat"  # messages with swear words are deleted (the partner's, or everyone's with own=True)
 BAN = "ban"  # partner messages with the owner's forbidden words are deleted
-CHAT_MODE_FEATURES = (ECHO, SOKRAT, ROAST, MEME)
+FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature
+
+type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
+type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)
+
+NUMBERS = ("count", "delay", "last", "until")
+TEXTS = ("name", "username")
+MAX_NUMBER = 2**37  # as a time it is the year 6325: nothing real is bigger, and much bigger ones cannot be shown as a date
+
+
+def _is_sound(key: str, value: Any) -> bool:
+    if key in NUMBERS:
+        return isinstance(value, int | float) and abs(value) < MAX_NUMBER
+    return isinstance(value, str) if key in TEXTS else True
+
+
+def usable(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Without damaged values: they count as never set, and the mode goes on with its defaults."""
+    config = {key: value for key, value in configuration.items() if _is_sound(key, value)}
+    if "words" in config:
+        words = config["words"] if isinstance(config["words"], list) else []
+        config["words"] = [word for word in words if isinstance(word, str) and word.strip()]
+    return config
 
 
 class ChatModes:
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, settings: SettingsService) -> None:
         self.db = db
-        self._cache: dict[tuple[int, int, str], tuple[bool, dict[str, Any]]] = {}
-        self._writes = 0  # a read that overlapped a write must not put the old value into the cache
-        self._lock = asyncio.Lock()  # a counter update must not turn a mode back on that was switched off meanwhile
+        self.settings = settings
+        self._modes: CachedReads[tuple[int, int], dict[str, Mode]] = CachedReads(self._read, limit=20_000)  # (user, chat) -> by name
+        self._lock = asyncio.Lock()  # changes run one after another, so none is lost and nothing comes back on by itself
 
-    async def get(self, user_id: int, chat_id: int, feature: str) -> tuple[bool, dict[str, Any]]:
-        key = (user_id, chat_id, feature)
-        cached = self._cache.get(key)
-        if cached is not None:
-            return cached
-        writes = self._writes
+    async def _read(self, key: tuple[int, int]) -> dict[str, Mode]:
         async with self.db.session() as s:
-            row = await ChatSettingsRepo(s).get(user_id, chat_id, feature)
-        value = (bool(row.is_enabled), dict(row.configuration or {})) if row else (False, {})
-        if len(self._cache) > 50_000:
-            self._cache.clear()
-        if writes == self._writes:
-            self._cache[key] = value
-        return value
+            rows = await ChatSettingsRepo(s).for_chat(*key)
+        return {row.feature: (bool(row.is_enabled), usable(row.configuration)) for row in rows}
+
+    async def get(self, user_id: int, chat_id: int, feature: str) -> Mode:
+        modes = await self._modes.get((user_id, chat_id)) or {}
+        return modes.get(feature, (False, {}))
 
     async def is_enabled(self, user_id: int, chat_id: int, feature: str) -> bool:
         return (await self.get(user_id, chat_id, feature))[0]
+
+    async def active(self, user_id: int, chat_id: int, feature: str) -> Mode:
+        """Like `get`, for the code that acts in the chat: a mode is paused while its feature is switched off in the settings."""
+        enabled, config = await self.get(user_id, chat_id, feature)
+        if enabled:
+            enabled = (await self.settings.prefs(user_id)).feature_on(FEATURE_OF_MODE.get(feature, feature))
+        return enabled, config
+
+    async def is_active(self, user_id: int, chat_id: int, feature: str) -> bool:
+        return (await self.active(user_id, chat_id, feature))[0]
 
     async def set(self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None = None) -> None:
         async with self._lock:
@@ -55,37 +84,33 @@ class ChatModes:
 
     async def _write(self, user_id: int, chat_id: int, feature: str, enabled: bool, configuration: dict[str, Any] | None) -> None:
         async with self.db.session() as s:
-            row = await ChatSettingsRepo(s).set(user_id, chat_id, feature, enabled, configuration)
-            value = (row.is_enabled, dict(row.configuration or {}))
-        self._writes += 1
-        self._cache[(user_id, chat_id, feature)] = value
+            await ChatSettingsRepo(s).set(user_id, chat_id, feature, enabled, configuration)
+        self._modes.forget((user_id, chat_id))
 
-    async def update_config(self, user_id: int, chat_id: int, feature: str, **changes: Any) -> dict[str, Any]:
+    async def change(self, user_id: int, chat_id: int, feature: str, change: Change) -> Mode:
+        """Save what `change` makes of the mode as it is now. For a new value that depends on the old one. Returns the old mode."""
         async with self._lock:
-            enabled, config = await self.get(user_id, chat_id, feature)
-            config = {**config, **changes}
-            await self._write(user_id, chat_id, feature, enabled, config)
-        return config
+            before = await self.get(user_id, chat_id, feature)
+            after = change(*before)
+            if after is not None:
+                await self._write(user_id, chat_id, feature, *after)
+        return before
 
-    async def enabled_chats(self, user_id: int, feature: str | None = None) -> list[tuple[int, str]]:
-        async with self.db.session() as s:
-            rows = await ChatSettingsRepo(s).enabled_for_user(user_id, feature)
-        return [(row.chat_id, row.feature) for row in rows]
+    async def update_config(self, user_id: int, chat_id: int, feature: str, **changes: Any) -> None:
+        await self.change(user_id, chat_id, feature, lambda enabled, config: (enabled, {**config, **changes}))
 
     async def enabled_everywhere(self, feature: str) -> list[tuple[int, int, dict[str, Any]]]:
         """(user_id, chat_id, configuration) of every chat where `feature` is on, for background jobs."""
         async with self.db.session() as s:
             rows = await ChatSettingsRepo(s).enabled_with_feature(feature)
-        return [(row.user_id, row.chat_id, dict(row.configuration or {})) for row in rows]
+        return [(row.user_id, row.chat_id, usable(row.configuration)) for row in rows]
 
-    async def disable_all(self, user_id: int) -> int:
+    async def disable_all(self, user_id: int, chat_id: int | None = None) -> int:
         async with self._lock:
             async with self.db.session() as s:
-                count = await ChatSettingsRepo(s).disable_all(user_id)
+                count = await ChatSettingsRepo(s).disable_all(user_id, chat_id)
             self.forget_user(user_id)
         return count
 
     def forget_user(self, user_id: int) -> None:
-        self._writes += 1
-        for key in [k for k in self._cache if k[0] == user_id]:
-            del self._cache[key]
+        self._modes.forget_where(lambda key, _: key[0] == user_id)

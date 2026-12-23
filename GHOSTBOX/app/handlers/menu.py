@@ -85,7 +85,7 @@ def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, detail
             else btn(t(lang, "card.btn_details"), FeatCb(key=key, action="details").pack(), PRIMARY)
         ]
     ]
-    if any(spec.toggleable for spec in registry.commands_of(key)):
+    if services.switch.switchable(key):
         if feature_enabled(prefs, feature):
             buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack(), DANGER)])
         else:
@@ -198,13 +198,12 @@ async def on_feature(callback: CallbackQuery, callback_data: FeatCb, services: S
         return
     notice = None
     if action in {"on", "off"}:
-        disabled = [k for k in (prefs.get("commands.disabled") or []) if k != key]
-        if action == "off":
-            disabled.append(key)
-        await services.settings.set(user.id, "commands.disabled", disabled)
-        await services.audit.log(user.id, "feature.toggle", feature=key, enabled=action == "on")
+        enabled = await services.switch.set(user.id, key, action == "on")
+        if enabled is None:
+            await answer(callback, t(lang, "err.callback_expired"))
+            return
         prefs = await services.settings.prefs(user.id)
-        notice = t(lang, "card.toggled_on" if action == "on" else "card.toggled_off")
+        notice = t(lang, "card.toggled_on" if enabled else "card.toggled_off")
     screen = feature_screen(services, lang, key, prefs, details=action == "details")
     assert screen is not None
     await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))

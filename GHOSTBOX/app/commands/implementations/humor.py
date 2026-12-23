@@ -13,14 +13,16 @@ from app.commands.implementations.automation import ALL
 from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
-from app.services.bull_service import MAX_BATCH, MAX_PHRASE_LENGTH, BullLimitError
-from app.utils.formatting import h, truncate
+from app.services.bull_service import MAX_BATCH, MAX_CUSTOM, MAX_PHRASE_LENGTH, BullLimitError
+from app.utils.formatting import h, split_text, truncate
+from app.utils.recent import RecentDict
+from app.utils.validators import parse_int
 
 BULL_COOLDOWN = 20.0
 BULL = "bull"  # chat mode key: auto-reply in a Business chat
 BULL_AUTO_HOURS = 2  # the auto mode switches itself off after this
 BULL_AUTO_GAP = 5.0  # seconds between two auto-replies in one chat
-_last_bull: dict[tuple[int, int], float] = {}
+_last_bull: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 
 
 @dataclass(frozen=True)
@@ -43,12 +45,14 @@ def parse_bull(parsed: ParsedCommand) -> BullArgs:
     if head in {"list", "список"}:
         return BullArgs("list")
     if head in {"del", "delete", "удалить"}:
-        if len(tokens) != 2 or not tokens[1].value.isdigit():
+        index = parse_int(tokens[1].value, 1, MAX_CUSTOM) if len(tokens) == 2 else None
+        if index is None:
             raise UsageError("usage.bull_index")
-        return BullArgs("del", count=int(tokens[1].value))
-    if len(tokens) == 1 and head.isdigit() and 1 <= int(head) <= MAX_BATCH:
-        return BullArgs("send", count=int(head))
-    raise UsageError("usage.bull_count")
+        return BullArgs("del", count=index)
+    count = parse_int(head, 1, MAX_BATCH) if len(tokens) == 1 else None
+    if count is None:
+        raise UsageError("usage.bull_count")
+    return BullArgs("send", count=count)
 
 
 async def bull(ctx: CommandContext, args: BullArgs) -> None:
@@ -68,7 +72,8 @@ async def bull(ctx: CommandContext, args: BullArgs) -> None:
             await ctx.reply(ctx.t("bull.list_empty"))
             return
         lines = "\n".join(f"{i}. {h(truncate(text, 120))}" for i, text in enumerate(items, start=1))
-        await ctx.reply(ctx.t("bull.list", items=lines))
+        for part in split_text(ctx.t("bull.list", items=lines), 3800):  # a hundred phrases need more than one message
+            await ctx.reply(part)
         return
     if args.action == "del":
         if not await service.delete(ctx.user.id, args.count or 0):
@@ -109,4 +114,4 @@ async def unbull(ctx: CommandContext, _: None) -> None:
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("bull", Category.HUMOR, "😈", ("bull", "unbull"), order=10))
     registry.add(CommandSpec("bull", "bull", bull, ALL, parse=parse_bull))
-    registry.add(CommandSpec("unbull", "bull", unbull, frozenset({ChatKind.BUSINESS}), parse=no_args))
+    registry.add(CommandSpec("unbull", "bull", unbull, frozenset({ChatKind.BUSINESS}), parse=no_args, toggleable=False, turns_off=True))

@@ -61,7 +61,13 @@ class AdminStats:
         today = datetime.now(ZoneInfo(self.tz)).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
         day, week, month = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
         stats = Stats()
-        is_command = ActionLog.action.like("command.%")
+        # Worked out once, by the date: on its own, SQLite counts different people by walking through the whole log.
+        used = (
+            select(ActionLog.user_id, ActionLog.action, ActionLog.status, ActionLog.created_at)
+            .where(ActionLog.created_at >= week, ActionLog.action.like("command.%"))
+            .cte("used")
+            .prefix_with("MATERIALIZED")
+        )
         async with self.db.session() as s:
 
             async def count(query) -> int:  # type: ignore[no-untyped-def]
@@ -73,9 +79,9 @@ class AdminStats:
             stats.connected = await count(
                 select(func.count(func.distinct(BusinessConnection.user_id))).where(BusinessConnection.is_enabled.is_(True))
             )
-            active = select(func.count(func.distinct(ActionLog.user_id))).where(is_command)
-            stats.active_day = await count(active.where(ActionLog.created_at >= day))
-            stats.active_week = await count(active.where(ActionLog.created_at >= week))
+            active = select(func.count(func.distinct(used.c.user_id)))
+            stats.active_day = await count(active.where(used.c.created_at >= day))
+            stats.active_week = await count(active)
             stats.messages = await count(select(func.count(StoredMessage.id)))
             stats.media_bytes = await count(select(func.sum(MediaFile.file_size)).where(MediaFile.status == "saved"))
 
@@ -90,16 +96,14 @@ class AdminStats:
                 select(ActionLog.action, ActionLog.details, ActionLog.created_at).where(ActionLog.action.in_(PAYMENT_ACTIONS))
             )
             for action, details, created_at in rows:
-                stars = int((details or {}).get("stars") or 0)
+                stars = int(details.get("stars") or 0)
                 bucket = stats.donations if action == "donate.paid" else stats.subscriptions
                 bucket.total += stars
                 bucket.month += stars if created_at >= month else 0
                 bucket.today += stars if created_at >= today else 0
 
             commands = await s.execute(
-                select(ActionLog.action, func.count(ActionLog.id))
-                .where(is_command, ActionLog.status == "started", ActionLog.created_at >= week)
-                .group_by(ActionLog.action)
+                select(used.c.action, func.count()).select_from(used).where(used.c.status == "started").group_by(used.c.action)
             )
             totals = Counter({action.removeprefix("command."): int(number) for action, number in commands})
             stats.top = totals.most_common(5)
@@ -111,7 +115,7 @@ class AdminStats:
         now = time.time()
         rows = await s.execute(select(UserSetting.user_id, UserSetting.setting_value).where(UserSetting.setting_key == "pro.until"))
         active = {user_id for user_id, until in rows if isinstance(until, int | float) and until > now}
-        paid = await s.scalars(select(ActionLog.user_id).where(ActionLog.action.in_(("pro.paid", "gift.redeemed"))).distinct())
+        paid = await s.scalars(select(ActionLog.user_id).where(ActionLog.action.in_(("pro.paid", "gift.redeemed"))))
         return active, {user_id for user_id in paid if user_id is not None}
 
     async def latest_users(self, limit: int = 10) -> list[UserLine]:

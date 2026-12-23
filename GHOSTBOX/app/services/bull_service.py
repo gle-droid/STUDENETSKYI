@@ -7,6 +7,7 @@ import random
 from pathlib import Path
 
 from app.services.settings_service import Prefs, SettingsService
+from app.utils.recent import RecentDict
 
 PHRASES_PATH = Path(__file__).resolve().parent.parent / "data" / "bull_phrases.json"
 MAX_CUSTOM = 100
@@ -30,7 +31,7 @@ class BullService:
     def __init__(self, settings: SettingsService, phrases: list[str] | None = None) -> None:
         self.settings = settings
         self.phrases = phrases if phrases is not None else load_phrases()
-        self._last_batch: dict[tuple[int, int], set[str]] = {}
+        self._last_batch: RecentDict[tuple[int, int], set[str]] = RecentDict(10_000)
 
     def pool(self, prefs: Prefs) -> list[str]:
         custom = [p for p in prefs.get("bull.custom") or [] if p not in self.phrases]
@@ -57,31 +58,32 @@ class BullService:
             chosen = fresh + random.sample(rest, size - len(fresh))
             random.shuffle(chosen)
         self._last_batch[(user_id, chat_id)] = set(chosen)
-        if len(self._last_batch) > 10_000:
-            self._last_batch.clear()
         return chosen
 
     async def add(self, user_id: int, text: str) -> int:
         text = " ".join(text.split())
         if not text or len(text) > MAX_PHRASE_LENGTH:
             raise ValueError("invalid phrase")
-        prefs = await self.settings.prefs(user_id)
-        custom = list(prefs.get("bull.custom") or [])
-        if len(custom) >= MAX_CUSTOM:
-            raise BullLimitError
-        if text not in custom:
-            custom.append(text)
-            await self.settings.set(user_id, "bull.custom", custom)
-        return custom.index(text) + 1
+
+        def with_new(custom: list[str]) -> list[str]:
+            if text in custom:
+                return custom
+            if len(custom) >= MAX_CUSTOM:
+                raise BullLimitError
+            return [*custom, text]
+
+        return (await self.settings.change(user_id, "bull.custom", with_new)).index(text) + 1
 
     async def custom(self, user_id: int) -> list[str]:
         prefs = await self.settings.prefs(user_id)
         return list(prefs.get("bull.custom") or [])
 
     async def delete(self, user_id: int, index: int) -> bool:
-        custom = await self.custom(user_id)
-        if not 1 <= index <= len(custom):
-            return False
-        custom.pop(index - 1)
-        await self.settings.set(user_id, "bull.custom", custom)
-        return True
+        removed: list[str] = []
+
+        def without(custom: list[str]) -> list[str]:
+            removed.extend(custom[index - 1 : index] if index > 0 else [])
+            return [phrase for number, phrase in enumerate(custom, start=1) if number != index]
+
+        await self.settings.change(user_id, "bull.custom", without)
+        return bool(removed)

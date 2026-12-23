@@ -3,6 +3,7 @@
 Safety rules implemented here (the business handler adds the first two as well):
 * only messages from the chat partner trigger a reply — never the owner's own messages,
   never messages sent by a bot on the owner's behalf and never other bots;
+* what the automatic modes of GHOSTBOX wrote for the partner gets no reply (see `auto_answers`);
 * incoming messages are batched for a few seconds, so a burst of 5 messages gets one reply;
 * at most one reply per `COOLDOWN` seconds and `sokrat_daily_replies_per_chat` per day;
 * errors are reported to the owner's DM (rate limited) and never written into the chat.
@@ -11,33 +12,29 @@ Safety rules implemented here (the business handler adds the first two as well):
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app.config import Settings
 from app.i18n import t
 from app.integrations.ai_provider import AIError
-from app.integrations.telegram import ChatSender, FloodWaitTooLong, notify_user
-from app.services.ai_service import AIService
+from app.integrations.telegram import SEND_ERRORS, ChatSender, explain, notify_user
+from app.services.ai_service import AIService, quoted
 from app.services.audit import AuditLog
+from app.services.auto_answers import AutoAnswers
 from app.services.chat_modes import SOKRAT, ChatModes
 from app.services.context_cache import CachedMessage, ContextCache
 from app.services.notify import TaskTarget
 from app.utils.formatting import h, split_text
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
-STYLES_PATH = Path(__file__).resolve().parent.parent / "data" / "sokrat_styles.json"
-AUTO = "auto"
 DEBOUNCE_SECONDS = 1.5
 COOLDOWN_SECONDS = 5.0
 ERROR_NOTICE_INTERVAL = 600.0
@@ -45,33 +42,10 @@ CONTEXT_MESSAGES = 12
 MAX_INPUT_CHARS = 3000
 
 
-@dataclass(frozen=True)
-class SokratStyle:
-    id: int
-    key: str
-    name_ru: str
-    name_en: str
-    prompt: str
+SYSTEM_PROMPT = """Ты пишешь ответ собеседнику в личной переписке Telegram от лица владельца аккаунта в режиме «философский автоответчик».
 
-    def name(self, lang: str) -> str:
-        return self.name_en if lang == "en" else self.name_ru
-
-
-def load_styles(path: Path = STYLES_PATH) -> list[SokratStyle]:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    styles = [SokratStyle(**item) for item in raw]
-    ids = [s.id for s in styles]
-    if ids != list(range(1, len(styles) + 1)):
-        raise ValueError("sokrat styles must be numbered 1..N in order")
-    return styles
-
-
-AUTO_STYLE = SokratStyle(
-    id=0,
-    key=AUTO,
-    name_ru="подбирается сам",
-    name_en="picked automatically",
-    prompt="""Сам подбирай тон под последние сообщения собеседника и меняй его, когда меняется настроение:
+Стиль ответа:
+Сам подбирай тон под последние сообщения собеседника и меняй его, когда меняется настроение:
 - обида, грусть, усталость, ссора — начни с понимания: своими словами признай его чувство
   («понимаю, почему тебе обидно…»), потом спокойно и по-доброму порассуждай, что за этим стоит,
   и задай один-два мягких вопроса;
@@ -79,13 +53,7 @@ AUTO_STYLE = SokratStyle(
 - шутка, мем, лёгкая болтовня — ответь с иронией, игриво философствуя о пустяке;
 - вопрос или просьба совета — порассуждай с разных сторон и приведи житейский пример;
 - радость, хорошая новость — порадуйся вместе и порассуждай, почему это важно.
-Пиши живо, как человек в переписке, без пафоса и канцелярита.""",
-)
-
-SYSTEM_TEMPLATE = """Ты пишешь ответ собеседнику в личной переписке Telegram от лица владельца аккаунта в режиме «философский автоответчик».
-
-Стиль ответа:
-{style}
+Пиши живо, как человек в переписке, без пафоса и канцелярита.
 
 Правила:
 - Отвечай по существу последних сообщений собеседника, развивая их тему философски.
@@ -122,7 +90,7 @@ class SokratService:
         cache: ContextCache,
         config: Settings,
         audit: AuditLog,
-        styles: list[SokratStyle] | None = None,
+        answers: AutoAnswers,
     ) -> None:
         self.bot = bot
         self.ai = ai
@@ -130,48 +98,27 @@ class SokratService:
         self.cache = cache
         self.config = config
         self.audit = audit
-        self.styles = styles or load_styles()
+        self.answers = answers
         self.debounce = DEBOUNCE_SECONDS
         self.cooldown = COOLDOWN_SECONDS
         self._states: dict[tuple[int, int], _ChatState] = {}
-        self._openers: dict[tuple[int, int], deque[str]] = {}
-        self._last_style: dict[tuple[int, int], int] = {}
-        self._last_error_notice: dict[tuple[int, int], float] = {}
-        self._last_reply: dict[tuple[int, int], float] = {}  # outlives the worker, or the cooldown would never apply
-
-    # ------------------------------------------------------------------ styles
-    def style(self, style_id: int) -> SokratStyle | None:
-        if 1 <= style_id <= len(self.styles):
-            return self.styles[style_id - 1]
-        return None
-
-    def style_label(self, value: Any, lang: str) -> str:
-        return AUTO_STYLE.name(lang)
-
-    def styles_text(self, lang: str) -> str:
-        lines = [f"{s.id}. {h(s.name(lang))}" for s in self.styles]
-        return t(lang, "sokrat.styles", styles="\n".join(lines))
-
-    def _pick_style(self, key: tuple[int, int], configured: Any) -> SokratStyle:
-        """The tone is chosen by the model from the conversation itself (older per-style configs too)."""
-        return AUTO_STYLE
+        self._openers: RecentDict[tuple[int, int], deque[str]] = RecentDict(10_000)
+        self._last_error_notice: RecentDict[tuple[int, int], float] = RecentDict(10_000)
+        self._last_reply: RecentDict[tuple[int, int], float] = RecentDict(20_000)  # outlives the worker, or the cooldown would never apply
 
     # ------------------------------------------------------------------ on / off
-    async def enable(self, user_id: int, chat_id: int) -> dict[str, Any]:
-        _, config = await self.modes.get(user_id, chat_id, self.mode)
-        config = {**config, "style": AUTO}
-        await self.modes.set(user_id, chat_id, self.mode, True, config)
-        await self.audit.log(user_id, f"{self.name}.enable", chat_id=chat_id, style=str(config["style"]))
-        return config
+    async def enable(self, user_id: int, chat_id: int) -> None:
+        await self.modes.set(user_id, chat_id, self.mode, True)
+        await self.audit.log(user_id, f"{self.name}.enable", chat_id=chat_id)
 
     async def disable(self, user_id: int, chat_id: int) -> bool:
-        enabled, config = await self.modes.get(user_id, chat_id, self.mode)
+        enabled = await self.is_enabled(user_id, chat_id)
         state = self._states.pop((user_id, chat_id), None)
         if state and state.worker and not state.worker.done():
             state.worker.cancel()
         if not enabled:
             return False
-        await self.modes.set(user_id, chat_id, self.mode, False, config)
+        await self.modes.set(user_id, chat_id, self.mode, False)
         await self.audit.log(user_id, f"{self.name}.disable", chat_id=chat_id)
         return True
 
@@ -179,9 +126,17 @@ class SokratService:
         return await self.modes.is_enabled(user_id, chat_id, self.mode)
 
     def reset_context(self, user_id: int) -> None:
-        for store in (self._openers, self._last_style):
-            for key in [k for k in store if k[0] == user_id]:
-                del store[key]
+        for key in [k for k in self._openers if k[0] == user_id]:
+            del self._openers[key]
+
+    def forget(self, user_id: int, chat_id: int | None = None) -> None:
+        """The mode was switched off in one chat or everywhere: drop the answers being prepared."""
+        for key in [k for k in self._states if k[0] == user_id and chat_id in (None, k[1])]:
+            state = self._states.pop(key)
+            if state.worker and not state.worker.done():
+                state.worker.cancel()
+        if chat_id is None:
+            self.reset_context(user_id)
 
     # ------------------------------------------------------------------ incoming
     def on_incoming(self, target: TaskTarget, message: CachedMessage) -> None:
@@ -209,8 +164,6 @@ class SokratService:
                     continue  # more messages may have arrived meanwhile
                 batch, state.pending = state.pending, []
                 await self._answer(key, state.target, batch)
-                if len(self._last_reply) > 20_000:
-                    self._last_reply.clear()
                 self._last_reply[key] = time.monotonic()
         except asyncio.CancelledError:
             raise
@@ -222,7 +175,7 @@ class SokratService:
 
     async def _answer(self, key: tuple[int, int], target: TaskTarget, batch: list[CachedMessage]) -> None:
         user_id, chat_id = key
-        enabled, config = await self.modes.get(user_id, chat_id, self.mode)
+        enabled, config = await self.modes.active(user_id, chat_id, self.mode)
         if not enabled:
             return
         today = datetime.now(UTC).date().isoformat()
@@ -233,22 +186,20 @@ class SokratService:
                 await notify_user(self.bot, target.owner_telegram_id, t(target.lang, f"{self.name}.daily_limit", chat=h(target.chat_title)))
             return
 
-        style = self._pick_style(key, config.get("style"))
         sender = ChatSender(self.bot, chat_id, target.business_connection_id, max_flood_wait=30)
         typing = asyncio.create_task(self._keep_typing(sender))
         try:
-            text = await self._generate(user_id, key, style, batch)
-            await self._deliver(sender, text)
+            text = await self._generate(user_id, key, batch)
+            if not await self.modes.is_active(user_id, chat_id, self.mode):
+                return  # switched off while the answer was being written
+            await self._deliver(key, sender, text)
         except AIError as exc:
             await self._report_error(key, target, t(target.lang, exc.key))
             await self.audit.log(user_id, f"{self.name}.reply", "ai_error", chat_id=chat_id, error=exc.key)
             return
-        except FloodWaitTooLong as exc:
-            await self._report_error(key, target, t(target.lang, "err.flood", seconds=exc.retry_after))
-            return
-        except (TelegramForbiddenError, TelegramBadRequest) as exc:
-            logger.info("%s could not send to %s: %s", self.name, chat_id, exc)
-            await self._report_error(key, target, t(target.lang, "err.forbidden"))
+        except SEND_ERRORS as exc:
+            logger.warning("%s could not send to %s: %s", self.name, chat_id, exc)
+            await self._report_error(key, target, explain(target.lang, exc))
             return
         finally:
             typing.cancel()
@@ -256,17 +207,18 @@ class SokratService:
         opener = text.strip().split("\n", 1)[0][:60]
         self._openers.setdefault(key, deque(maxlen=5)).append(opener)
         await self.modes.update_config(user_id, chat_id, self.mode, day=today, count=used + 1)
-        await self.audit.log(user_id, f"{self.name}.reply", chat_id=chat_id, style=style.id, chars=len(text))
+        await self.audit.log(user_id, f"{self.name}.reply", chat_id=chat_id, chars=len(text))
 
-    async def _deliver(self, sender: ChatSender, text: str) -> None:
+    async def _deliver(self, key: tuple[int, int], sender: ChatSender, text: str) -> None:
         for part in split_text(text):
+            self.answers.note(sender.chat_id, part)
             await sender.send_text(part)
 
-    async def _generate(self, user_id: int, key: tuple[int, int], style: SokratStyle, batch: list[CachedMessage]) -> str:
+    async def _generate(self, user_id: int, key: tuple[int, int], batch: list[CachedMessage]) -> str:
         resolved = await self.ai.resolve(user_id)
         chars = resolved.max_chars if resolved else 1500
         openers = "; ".join(f"«{o[:40]}»" for o in self._openers.get(key, ())) or "—"
-        system = SYSTEM_TEMPLATE.format(style=style.prompt, chars=chars, openers=openers)
+        system = SYSTEM_PROMPT.format(chars=chars, openers=openers)
         transcript = self._transcript(key, batch)
         prompt = f"<chat>\n{transcript}\n</chat>\n\nНапиши один ответ собеседнику на его последние сообщения (отмечены «→»)."
         return await self.ai.generate(user_id, system=system, messages=[{"role": "user", "content": prompt}], purpose="sokrat")
@@ -282,9 +234,7 @@ class SokratService:
         for item in batch:
             lines.append(f"→ Собеседник: {item.text}")
         text = "\n".join(lines)
-        if len(text) > MAX_INPUT_CHARS:
-            text = text[-MAX_INPUT_CHARS:]
-        return text
+        return quoted(text[-MAX_INPUT_CHARS:])
 
     async def _keep_typing(self, sender: ChatSender) -> None:
         try:

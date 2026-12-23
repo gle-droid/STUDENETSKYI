@@ -5,16 +5,18 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime
+from functools import partial
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, Message, PreCheckoutQuery
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, PreCheckoutQuery
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, invoice_link, menu_message
 from app.handlers.donate import donation_for, thank_donor
-from app.i18n import t
+from app.i18n import t, telegram_language
+from app.integrations.telegram import call_with_retry, notify_user
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
 from app.services.growth_service import GIFT_PREFIX, share_url
@@ -29,13 +31,6 @@ def _date(ts: int) -> str:
     return datetime.fromtimestamp(ts, UTC).strftime("%d.%m.%Y")
 
 
-def renew_markup(lang: str) -> InlineKeyboardMarkup:
-    """The button under a reminder: opens the Pro section with the periods."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text=t(lang, "pro.btn_renew"), callback_data=NavCb(to="pro").pack(), style="success")]]
-    )
-
-
 async def _plan_button(bot: Bot, services: Services, lang: str, plan: Plan) -> InlineKeyboardButton | None:
     config = services.config
     key = "pro.plan_1" if plan.months == 1 else "pro.plan_n"
@@ -43,18 +38,22 @@ async def _plan_button(bot: Bot, services: Services, lang: str, plan: Plan) -> I
     off = discount(config, plan)
     if off:
         label += " " + t(lang, "pro.plan_off", off=off)
-    try:
-        link = await bot.create_invoice_link(
-            title=t(lang, "gift.invoice_title" if plan.gift else "pro.invoice_title_n", months=plan.months),
-            description=t(lang, "gift.invoice_desc" if plan.gift else "pro.invoice_desc_n", months=plan.months),
-            payload=plan.payload,
-            currency="XTR",
-            prices=[LabeledPrice(label="Pro", amount=plan.price)],
-        )
-    except Exception as exc:  # payments may be unavailable; the screen still explains Pro
-        logger.warning("cannot create Pro invoice link (%s months): %s", plan.months, exc)
+    link = await invoice_link(
+        bot,
+        title=t(lang, "gift.invoice_title" if plan.gift else "pro.invoice_title_n", months=plan.months),
+        description=t(lang, "gift.invoice_desc" if plan.gift else "pro.invoice_desc_n", months=plan.months),
+        label="Pro",
+        payload=plan.payload,
+        stars=plan.price,
+    )
+    if link is None:
         return None
     return InlineKeyboardButton(text=label, url=link, style="success" if plan.months == 12 else None)
+
+
+async def _plan_rows(bot: Bot, services: Services, lang: str, offered: list[Plan]) -> list[list[InlineKeyboardButton]]:
+    buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in offered))
+    return [[button] for button in buttons if button is not None]
 
 
 async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Screen:
@@ -69,8 +68,9 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
         spam=config.spam_max_count,
         ai=config.ai_daily_requests_per_user,
     )
-    buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in plans(config)))
-    rows = [[b] for b in buttons if b is not None]
+    rows = await _plan_rows(bot, services, lang, plans(config))
+    if not rows:
+        text += "\n\n" + t(lang, "pay.unavailable")
     rows.append(
         [
             InlineKeyboardButton(text=t(lang, "gift.btn"), callback_data=NavCb(to="gift").pack()),
@@ -81,11 +81,22 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
     return Screen("pro", text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
-async def gift_screen(services: Services, bot: Bot, lang: str) -> Screen:
-    buttons = await asyncio.gather(*(_plan_button(bot, services, lang, plan) for plan in gift_plans(services.config)))
-    rows = [[b] for b in buttons if b is not None]
+def _send_gift(lang: str, link: str, months: int, label: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=label, url=share_url(link, t(lang, "gift.share_text", months=months)), style="success")
+
+
+async def gift_screen(services: Services, bot: Bot, user: User, lang: str) -> Screen:
+    rows = await _plan_rows(bot, services, lang, gift_plans(services.config))
+    text = t(lang, "gift.body")
+    if not rows:
+        text += "\n\n" + t(lang, "pay.unavailable")
+    # The message with the link may have been lost or deleted, and the gift is paid for.
+    gifts = await services.growth.unopened_gifts(user.id)
+    if gifts:
+        text += "\n\n" + t(lang, "gift.unopened")
+    rows += [[_send_gift(lang, link, months, t(lang, "gift.btn_unopened", months=months))] for link, months in gifts]
     rows.append([back_button(lang, "pro")])
-    return Screen("pro", t(lang, "gift.body"), InlineKeyboardMarkup(inline_keyboard=rows))
+    return Screen("pro", text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 async def ref_screen(services: Services, user: User, lang: str) -> Screen:
@@ -112,8 +123,8 @@ async def ref_screen(services: Services, user: User, lang: str) -> Screen:
 
 
 @router.callback_query(NavCb.filter(F.to == "gift"))
-async def on_gift(callback: CallbackQuery, bot: Bot, services: Services, lang: str) -> None:
-    await services.ui.show(callback.from_user.id, lang, await gift_screen(services, bot, lang), edit=menu_message(callback))
+async def on_gift(callback: CallbackQuery, bot: Bot, services: Services, user: User, lang: str) -> None:
+    await services.ui.show(callback.from_user.id, lang, await gift_screen(services, bot, user, lang), edit=menu_message(callback))
     await answer(callback)
 
 
@@ -138,10 +149,12 @@ async def on_pro(callback: CallbackQuery, bot: Bot, services: Services, user: Us
 async def on_pre_checkout(query: PreCheckoutQuery, services: Services) -> None:
     plan = plan_for(services.config, query.invoice_payload)
     price = plan.price if plan else donation_for(query.invoice_payload)
+    refusal = None
     if price is None or query.currency != "XTR" or query.total_amount != price:
-        await query.answer(ok=False, error_message="Unknown purchase")
-        return
-    await query.answer(ok=True)
+        lang = telegram_language(query.from_user.language_code, services.config.default_language)
+        refusal = t(lang, "pay.outdated")
+    # Without an answer in time Telegram cancels the payment, so one lost request must not decide.
+    await call_with_retry(lambda: query.answer(ok=refusal is None, error_message=refusal), max_flood_wait=3)
 
 
 @router.message(F.successful_payment)
@@ -164,17 +177,15 @@ async def on_paid(message: Message, bot: Bot, services: Services, user: User, la
         elif plan.gift:
             code = await services.growth.create_gift(user.id, plan.months, plan.days, payment.total_amount, tx)
         else:
-            until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days)
-            await services.audit.log(
-                user.id, "pro.paid", stars=payment.total_amount, months=plan.months, recurring=bool(payment.is_recurring), tx=tx
-            )
+            details = {"stars": payment.total_amount, "months": plan.months, "recurring": bool(payment.is_recurring), "tx": tx}
+            record = partial(services.audit.log_in, user_id=user.id, action="pro.paid", **details)
+            until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days, record=record)
     if plan is None:
         await thank_donor(bot, user, lang, payment.total_amount)
         return
     if plan.gift:
         link = services.growth.link(GIFT_PREFIX + code)
-        share = share_url(link, t(lang, "gift.share_text", months=plan.months))
-        markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "gift.btn_send"), url=share, style="success")]])
-        await message.answer(t(lang, "gift.ready", months=plan.months, link=link), reply_markup=markup)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[_send_gift(lang, link, plan.months, t(lang, "gift.btn_send"))]])
+        await notify_user(bot, message.chat.id, t(lang, "gift.ready", months=plan.months, link=link), reply_markup=markup)
         return
-    await message.answer(t(lang, "pro.thanks", until=_date(until)))
+    await notify_user(bot, message.chat.id, t(lang, "pro.thanks", until=_date(until)))

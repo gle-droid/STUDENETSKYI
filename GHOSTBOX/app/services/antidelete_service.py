@@ -7,26 +7,26 @@ never their content — so only messages GHOSTBOX stored before deletion can be 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import FSInputFile, InputFile, Message
 
 from app.database.models import MediaFile, StoredMessage
+from app.database.repositories import StoredRef
 from app.i18n import t
-from app.integrations.telegram import FloodWaitTooLong, call_with_retry, notify_user
+from app.integrations.telegram import FloodWaitTooLong, call_with_retry, notify_user, send_file
+from app.services.archive_service import ArchiveError, ArchiveRequest, ArchiveService, part_caption
+from app.services.audit import AuditLog
 from app.services.message_store import EditResult, MessageStore
 from app.services.settings_service import Prefs
 from app.utils.formatting import TELEGRAM_CAPTION_LIMIT, fmt_datetime, h, truncate
-
-if TYPE_CHECKING:
-    from app.services.archive_service import ArchiveService
-    from app.services.audit import AuditLog
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,9 @@ def author_label(row: StoredMessage) -> str:
 
 
 BULK_THRESHOLD = 20  # more deleted at once than this: one summary and a file instead of a message each
+SHUTDOWN_TIMEOUT = 8.0  # seconds to send what is still being collected when the bot stops
 BULK_WINDOW = 2.0  # seconds to collect a deletion Telegram sends in several parts
+COLLECT_LIMIT = 30.0  # but the first message waits no longer than this for the end of a long row of deletions
 
 
 @dataclass
@@ -53,9 +55,9 @@ class _Batch:
     tz: str
     prefs: Prefs
     chat_title: str
-    rows: dict[int, StoredMessage] = field(default_factory=dict)
+    rows: dict[int, StoredRef] = field(default_factory=dict)
+    started: float = field(default_factory=time.monotonic)
     deadline: float = 0.0
-    task: asyncio.Task | None = None
 
 
 class AntideleteService:
@@ -66,7 +68,10 @@ class AntideleteService:
         self.audit = audit
         self.bulk_threshold = BULK_THRESHOLD
         self.bulk_window = BULK_WINDOW
+        self.collect_limit = COLLECT_LIMIT
         self._batches: dict[tuple[int, int], _Batch] = {}
+        self._tasks: set[asyncio.Task[None]] = set()
+        self._closing = asyncio.Event()
 
     async def deleted(
         self,
@@ -78,24 +83,23 @@ class AntideleteService:
         tz: str,
         prefs: Prefs,
         chat_title: str,
-        rows: list[StoredMessage],
+        rows: list[StoredRef],
     ) -> None:
         """Collect deletions of one chat for a moment, then report them (one by one, or as a file)."""
         key = (user_id, chat_id)
         batch = self._batches.get(key)
         if batch is None:
             batch = self._batches[key] = _Batch(owner_telegram_id, user_id, chat_id, lang, tz, prefs, chat_title)
+            task = asyncio.create_task(self._flush_later(key))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
         batch.rows.update({row.id: row for row in rows})
-        batch.deadline = time.monotonic() + self.bulk_window
-        if batch.task is None:
-            batch.task = asyncio.create_task(self._flush_later(key))
+        batch.deadline = min(time.monotonic() + self.bulk_window, batch.started + self.collect_limit)
 
     async def _flush_later(self, key: tuple[int, int]) -> None:
-        while True:
-            delay = self._batches[key].deadline - time.monotonic()
-            if delay <= 0:
-                break
-            await asyncio.sleep(delay)
+        while (delay := self._batches[key].deadline - time.monotonic()) > 0 and not self._closing.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._closing.wait(), delay)
         batch = self._batches.pop(key)
         try:
             await self._report(batch)
@@ -109,13 +113,14 @@ class AntideleteService:
         if not reportable:
             return
         if len(reportable) <= self.bulk_threshold or self.archive is None:
+            full = await self.store.load(batch.user_id, [r.id for r in reportable])
             sent = await self.notify_deleted(
                 owner_telegram_id=batch.owner_telegram_id,
                 lang=batch.lang,
                 tz=batch.tz,
                 prefs=batch.prefs,
                 chat_title=batch.chat_title,
-                rows=reportable,
+                rows=full,
             )
             mode = "single"
         else:
@@ -124,13 +129,11 @@ class AntideleteService:
         if self.audit is not None:
             await self.audit.log(batch.user_id, "antidelete.notified", chat_id=batch.chat_id, found=len(rows), sent=sent, mode=mode)
 
-    async def _send_bulk(self, batch: _Batch, rows: list[StoredMessage]) -> int:
+    async def _send_bulk(self, batch: _Batch, rows: list[StoredRef]) -> int:
         """Many messages deleted at once (e.g. the whole chat): one summary with a file of them."""
-        from app.services.archive_service import ArchiveError, ArchiveRequest
-
         assert self.archive is not None
-        lang = batch.lang
-        summary = t(lang, "antidelete.bulk", chat=h(batch.chat_title), count=len(rows))
+        lang, sent = batch.lang, 0
+        summary = {"chat": h(batch.chat_title), "count": len(rows)}
         request = ArchiveRequest(
             user_id=batch.user_id,
             owner_telegram_id=batch.owner_telegram_id,
@@ -140,36 +143,31 @@ class AntideleteService:
             include_media=True,
             lang=lang,
             tz=batch.tz,
-            only_ids=frozenset(r.id for r in rows),
+            only_ids=tuple(r.id for r in rows),
             title_suffix=t(lang, "antidelete.bulk_title_suffix"),
         )
         try:
-            result = await self.archive.build(request)
-        except ArchiveError as exc:
-            await notify_user(self.bot, batch.owner_telegram_id, summary + "\n\n" + t(lang, exc.key))
-            return 1
-        try:
-            await call_with_retry(
-                lambda: self.bot.send_document(
-                    batch.owner_telegram_id,
-                    FSInputFile(result.path, filename=f"deleted_{batch.chat_id}.html"),
-                    caption=summary,
-                ),
-                max_flood_wait=60,
-            )
-            return 1
-        except (TelegramBadRequest, TelegramForbiddenError, FloodWaitTooLong) as exc:
-            logger.info("antidelete bulk file to %s failed: %s", batch.owner_telegram_id, exc)
-            await notify_user(self.bot, batch.owner_telegram_id, summary)
-            return 1
-        finally:
-            await self.archive.cleanup(result)
+            if self._closing.is_set():
+                raise ArchiveError("antidelete.bulk_failed")  # the bot is stopping: there is no time for a file
+            async with contextlib.aclosing(self.archive.parts(request, wait=True)) as parts:
+                async for part in parts:
+                    caption = part_caption(lang, part) if sent else t(lang, "antidelete.bulk", **summary)
+                    await send_file(self.bot, batch.owner_telegram_id, part.path, f"deleted_{part.filename}", caption)
+                    sent += 1
+        except (ArchiveError, TelegramAPIError, FloodWaitTooLong) as exc:
+            logger.warning("antidelete bulk file to %s failed: %s", batch.owner_telegram_id, exc)
+            await notify_user(self.bot, batch.owner_telegram_id, t(lang, "antidelete.bulk_failed", **summary))
+        return sent
 
     async def shutdown(self) -> None:
-        for batch in list(self._batches.values()):
-            if batch.task is not None:
-                batch.task.cancel()
-        self._batches.clear()
+        """Send what is still being collected: after a restart nobody would remember it."""
+        self._closing.set()
+        if self._tasks:
+            _, late = await asyncio.wait(self._tasks, timeout=SHUTDOWN_TIMEOUT)
+            for task in late:
+                task.cancel()
+            if late:
+                logger.warning("anti-delete reports not finished before the stop: %s", len(late))
 
     async def notify_deleted(
         self,
@@ -188,7 +186,7 @@ class AntideleteService:
             try:
                 await self._send_one(owner_telegram_id, lang, tz, chat_title, row)
                 sent += 1
-            except (TelegramBadRequest, TelegramForbiddenError, FloodWaitTooLong) as exc:
+            except (TelegramAPIError, FloodWaitTooLong) as exc:
                 logger.info("antidelete notice to %s failed: %s", owner_telegram_id, exc)
         return sent
 
@@ -223,7 +221,7 @@ class AntideleteService:
             source = media.file_id  # Telegram may still have the file
         try:
             await self._send_media(owner, media.media_type, source, caption)
-        except (TelegramBadRequest, TelegramForbiddenError, FloodWaitTooLong) as exc:
+        except (TelegramAPIError, FloodWaitTooLong) as exc:
             reason = {
                 "too_large": t(lang, "media.too_large"),
                 "pending": t(lang, "media.pending"),

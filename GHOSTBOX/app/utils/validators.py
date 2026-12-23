@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 _DURATION_RE = re.compile(r"^(\d{1,4})\s*([a-zа-яё]+)$", re.IGNORECASE)
 _UNITS: dict[str, int] = {}
@@ -32,9 +32,6 @@ class Duration:
     @property
     def forever(self) -> bool:
         return self.seconds is None
-
-    def as_timedelta(self) -> timedelta | None:
-        return None if self.seconds is None else timedelta(seconds=self.seconds)
 
 
 class DurationError(ValueError):
@@ -97,9 +94,27 @@ def is_valid_model_name(name: str) -> bool:
 def is_valid_timezone(name: str) -> bool:
     try:
         ZoneInfo(name.strip())
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: a folder like "Europe", or a name longer than a file name may be
         return False
     return True
+
+
+@lru_cache(maxsize=1)
+def _timezone_names() -> dict[str, str]:
+    """Lower-case full names ("europe/kyiv") and city names ("kyiv") of all known time zones."""
+    names = sorted(available_timezones())
+    found = {name.lower(): name for name in names}
+    for name in names:
+        found.setdefault(name.rsplit("/", 1)[-1].lower(), name)
+    return found
+
+
+def find_timezone(text: str) -> str | None:
+    """The official name of a time zone written as "Europe/Kyiv", "europe/kyiv", "Kyiv" or "New York"."""
+    value = text.strip()
+    if is_valid_timezone(value):
+        return value
+    return _timezone_names().get(value.lower().replace(" ", "_"))
 
 
 def parse_int(raw: str, minimum: int, maximum: int) -> int | None:

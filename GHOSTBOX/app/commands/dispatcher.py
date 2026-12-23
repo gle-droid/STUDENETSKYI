@@ -12,7 +12,6 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import Message
 
 from app.commands.context import CommandContext
@@ -22,9 +21,10 @@ from app.commands.registry import ChatKind, CommandRegistry, CommandSpec, Requir
 from app.database.models import User
 from app.i18n import t
 from app.integrations.ai_provider import AIError
-from app.integrations.telegram import ChatSender, FloodWaitTooLong
+from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
 from app.utils.formatting import h
 from app.utils.permissions import caller_is_admin, get_member_rights
+from app.utils.recent import RecentDict
 
 if TYPE_CHECKING:
     from app.container import Services
@@ -44,7 +44,7 @@ class CommandDispatcher:
     def __init__(self, registry: CommandRegistry, services: Services) -> None:
         self.registry = registry
         self.services = services
-        self._last_use: dict[tuple[int, int, str], float] = {}
+        self._last_use: RecentDict[tuple[int, int, str], float] = RecentDict(20_000)
 
     async def dispatch(
         self,
@@ -98,14 +98,14 @@ class CommandDispatcher:
             where = ", ".join(ctx.t(f"ctx.{k.value}") for k in ChatKind if k in spec.contexts)
             await ctx.reply(ctx.t("dispatch.wrong_context", name=name, where=where))
             return
-        if spec.name != "help" and not await self.services.channel.allows(ctx.user.telegram_id):
+        free = spec.name == "help" or spec.turns_off  # what is running can be stopped even without Pro
+        if not free and not await self.services.channel.allows(ctx.user.telegram_id):
             await ctx.reply(ctx.t("sub.required", url=self.services.channel.url))
             return
-        if spec.name != "help" and not await self.services.pro.has_access(ctx.user.id, ctx.user.telegram_id):
+        if not free and not await self.services.pro.has_access(ctx.user.id, ctx.user.telegram_id):
             await ctx.reply(ctx.t("pro.required", price=self.services.config.pro_price_stars))
             return
-        disabled = set(ctx.prefs.get("commands.disabled") or [])
-        if spec.toggleable and spec.feature in disabled:
+        if spec.toggleable and not ctx.prefs.feature_on(spec.feature):
             if ctx.kind is not ChatKind.GROUP:
                 await ctx.reply(ctx.t("dispatch.disabled", name=name))
             return
@@ -121,6 +121,10 @@ class CommandDispatcher:
         except UsageError as exc:
             await self._usage(ctx, spec, exc)
             return
+        except Exception:
+            logger.exception("cannot parse the arguments of .%s", spec.name)
+            await self._usage(ctx, spec, UsageError())
+            return
 
         key = (ctx.user.id, ctx.chat_id, spec.name)
         if spec.cooldown:
@@ -130,8 +134,6 @@ class CommandDispatcher:
                 await ctx.reply(ctx.t("dispatch.cooldown", name=name, seconds=int(remaining) + 1))
                 return
             self._last_use[key] = time.monotonic()
-            if len(self._last_use) > 20000:
-                self._prune_cooldowns()
 
         await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "started", kind=ctx.kind.value, chat_id=ctx.chat_id)
         try:
@@ -144,16 +146,9 @@ class CommandDispatcher:
             logger.warning("AI error in .%s: %s", spec.name, exc)
             await ctx.reply("⚠️ " + ctx.t(exc.key))
             await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "ai_error", error=exc.key)
-        except (FloodWaitTooLong, TelegramRetryAfter) as exc:
-            seconds = getattr(exc, "retry_after", 0)
-            await ctx.reply(ctx.t("err.flood", seconds=seconds))
-            await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "flood", seconds=seconds)
-        except TelegramForbiddenError:
-            await ctx.reply(ctx.t("err.forbidden"))
-            await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "forbidden")
-        except TelegramBadRequest as exc:
-            logger.warning("Telegram rejected .%s: %s", spec.name, exc)
-            await ctx.reply(ctx.t("err.generic"))
+        except SEND_ERRORS as exc:
+            logger.warning("Telegram did not do .%s: %s", spec.name, exc)
+            await ctx.reply(explain(ctx.lang, exc))
             await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "telegram_error", error=str(exc)[:200])
         except Exception:
             logger.exception("command .%s failed", spec.name)
@@ -194,18 +189,4 @@ class CommandDispatcher:
                 syntax=h(ctx.t(f"cmd.{spec.name}.syntax")),
                 example=h(ctx.t(f"cmd.{spec.name}.example")),
             )
-        )
-
-    def _prune_cooldowns(self) -> None:
-        now = time.monotonic()
-        for key in [k for k, v in self._last_use.items() if now - v > 3600]:
-            del self._last_use[key]
-
-    def usage_text(self, lang: str, name: str, reason_key: str = "usage.invalid", **params: Any) -> str:
-        return t(
-            lang,
-            "dispatch.usage",
-            reason=t(lang, reason_key, **params),
-            syntax=h(t(lang, f"cmd.{name}.syntax")),
-            example=h(t(lang, f"cmd.{name}.example")),
         )

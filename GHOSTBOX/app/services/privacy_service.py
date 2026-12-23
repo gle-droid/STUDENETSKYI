@@ -10,17 +10,28 @@ from sqlalchemy import delete
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import ActionLog, User
-from app.database.repositories import PAYMENT_ACTIONS, LogRepo, MessageRepo, SettingsRepo, TaskRepo, UserRepo
+from app.database.models import ActionLog, AIUsage, User
+from app.database.repositories import (
+    PAYMENT_ACTIONS,
+    AIUsageRepo,
+    GroupMemberRepo,
+    LogRepo,
+    MessageRepo,
+    ModerationRepo,
+    SettingsRepo,
+    TaskRepo,
+    UserRepo,
+)
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
 from app.services.business_service import BusinessService
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
+from app.services.feature_switch import FeatureSwitch
 from app.services.message_store import MessageStore
 from app.services.settings_service import SettingsService
-from app.services.sokrat_service import SokratService
 from app.services.task_manager import TaskManager
+from app.services.user_service import UserService
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +44,13 @@ KEPT_AFTER_WIPE = ("pro.until", "pro.trial_used", "ref.rewarded", "ref.count", "
 class PrivacyService:
     db: Database
     config: Settings
+    users: UserService
     store: MessageStore
     tasks: TaskManager
     settings: SettingsService
     modes: ChatModes
+    switch: FeatureSwitch
     business: BusinessService
-    sokrat: SokratService
     cache: ContextCache
     audit: AuditLog
 
@@ -54,31 +66,33 @@ class PrivacyService:
     async def wipe_user(self, user_id: int) -> None:
         """Delete everything about a user (cascades through foreign keys) except the Telegram id with the Pro and trial state."""
         await self.tasks.cancel_where(user_id, status="cancelled")
-        for chat_id, feature in await self.modes.enabled_chats(user_id):
-            if feature == "sokrat":
-                await self.sokrat.disable(user_id, chat_id)
+        await self.switch.modes_off(user_id)
         await self.store.clear_user(user_id)
         prefs = await self.settings.prefs(user_id)
         kept = {key: prefs.get(key) for key in KEPT_AFTER_WIPE if not prefs.is_default(key)}
+        today = datetime.now(UTC).date()
         async with self.db.session() as s:
             # Payment records stay for the income total, without a name: the foreign key sets their user to NULL.
             await s.execute(delete(ActionLog).where(ActionLog.user_id == user_id, ActionLog.action.not_in(PAYMENT_ACTIONS)))
             user = await UserRepo(s).get(user_id)
+            usage = await AIUsageRepo(s).get(user_id, today)  # or a wipe would give another day's worth of AI requests
             telegram_id = user.telegram_id if user else None
             await UserRepo(s).delete(user_id)
             s.expunge_all()
-            if telegram_id is not None and kept:
+            if telegram_id is not None and (kept or usage):
                 fresh = User(telegram_id=telegram_id)
                 s.add(fresh)
                 await s.flush()
                 for key, value in kept.items():
                     await SettingsRepo(s).set(fresh.id, key, value)
+                if usage:
+                    counted = {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}
+                    s.add(AIUsage(user_id=fresh.id, day=today, **counted))
+        self.users.forget(user_id)
         self.settings.forget(user_id)
         self.modes.forget_user(user_id)
-        self.business.forget()
-        self.business.owner_ok_until.pop(user_id, None)
+        self.business.forget_user(user_id)
         self.cache.clear_owner(user_id)
-        self.sokrat.reset_context(user_id)
         logger.info("user %s wiped their data", user_id)
 
 
@@ -91,22 +105,30 @@ class RetentionService:
     archive: ArchiveService
 
     async def run(self) -> dict[str, int]:
-        """Hourly job: expire stored messages, old logs, finished tasks and temp files."""
+        """Hourly job: remove what is too old or belongs to nobody, and ask again for the files Telegram did not give."""
         now = datetime.now(UTC)
-        stats = {"messages": 0, "logs": 0, "tasks": 0, "tmp": 0}
+        stats = {"messages": 0, "logs": 0, "tasks": 0, "mutes": 0, "members": 0, "ai_days": 0, "tmp": 0, "orphans": 0}
+        chosen = await self.settings.of_everyone("storage.retention_days")
         async with self.db.session() as s:
-            user_ids = await MessageRepo(s).user_ids_with_messages()
-        for user_id in user_ids:
-            prefs = await self.settings.prefs(user_id)
-            days = int(prefs.get("storage.retention_days"))
+            oldest = await MessageRepo(s).oldest_by_user()
+        for user_id, first in oldest.items():
+            before = now - timedelta(days=chosen.get(user_id, self.config.message_retention_days))
+            if first >= before:
+                continue
             try:
-                stats["messages"] += await self.store.purge_expired(user_id, now - timedelta(days=days))
+                stats["messages"] += await self.store.purge_expired(user_id, before)
             except Exception:
                 logger.exception("retention failed for user %s", user_id)
+        long_ago = now - timedelta(days=self.config.log_retention_days)
         async with self.db.session() as s:
-            stats["logs"] = await LogRepo(s).purge_older_than(now - timedelta(days=self.config.log_retention_days))
+            stats["logs"] = await LogRepo(s).purge_older_than(long_ago)
             stats["tasks"] = await TaskRepo(s).purge_finished(now - FINISHED_TASK_RETENTION)
+            stats["mutes"] = await ModerationRepo(s).purge_finished(long_ago)
+            stats["members"] = await GroupMemberRepo(s).purge_silent(long_ago)
+            stats["ai_days"] = await AIUsageRepo(s).purge_older_than(long_ago.date())
         stats["tmp"] = await self.archive.purge_tmp()
+        stats["orphans"] = await self.store.delete_orphans()
         if any(stats.values()):
             logger.info("retention clean-up: %s", stats)
+        await self.store.requeue_pending()
         return stats

@@ -16,11 +16,12 @@ from app.commands.dispatcher import DispatchResult
 from app.commands.registry import ChatKind
 from app.container import Services
 from app.database.models import User
+from app.handlers.common import answer, replace_text, start_refusal
 from app.handlers.states import GhostInput
 from app.i18n import t
 from app.integrations.telegram import ChatSender
 from app.keyboards.callbacks import GhostCb, SoundCb
-from app.services.chat_modes import ECHO, SOKRAT
+from app.services.chat_modes import ECHO, GHOST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
 from app.services.notify import TaskTarget
@@ -52,7 +53,9 @@ async def on_private_message(
             # A reply to a .ghost copy: send it into the original chat on the owner's behalf.
             if await state.get_state() == GhostInput.reply.state:
                 await state.clear()
-            await message.answer(t(lang, await services.ghost.reply_from_dm(user.id, origin, message)))
+            problem = await start_refusal(services, user, lang, GHOST)
+            _, text = (False, problem) if problem else await services.ghost.reply_from_dm(user.id, origin, message, lang)
+            await message.answer(text)
             return
     if await state.get_state() == GhostInput.reply.state:
         # «✍️ Ответить» was pressed: this message is the answer.
@@ -62,18 +65,18 @@ async def on_private_message(
             await message.answer(t(lang, "ghost.reply_expired"))
             return
         origin = GhostCb(action="reply", chat_id=data["chat_id"], message_id=data["message_id"])
-        key = await services.ghost.reply_from_dm(user.id, origin, message)
-        if key == "ghost.reply_sent":
+        sent, text = await services.ghost.reply_from_dm(user.id, origin, message, lang)
+        if sent:
             await state.clear()
-        await message.answer(t(lang, key))
+        await message.answer(text)
         return
 
     handled = False
-    if await services.modes.is_enabled(user.id, message.chat.id, ECHO):
+    if await services.modes.is_active(user.id, message.chat.id, ECHO):
         await services.echo.handle_incoming(user.id, ChatSender(bot, message.chat.id), message)
         handled = True
     text = message_text(message)
-    if text and await services.modes.is_enabled(user.id, message.chat.id, SOKRAT):
+    if text and await services.modes.is_active(user.id, message.chat.id, SOKRAT):
         sender = message.from_user
         cached = CachedMessage(
             message_id=message.message_id,
@@ -107,6 +110,11 @@ async def on_sound_button(callback: CallbackQuery, callback_data: SoundCb, servi
         text = t(lang, "sound.cleared", count=count)
     else:
         text = t(lang, "sound.clear_cancelled")
-    if isinstance(callback.message, Message):
-        await callback.message.edit_text(text, reply_markup=None)
-    await callback.answer()
+    await replace_text(callback, text)
+    await answer(callback)
+
+
+@router.callback_query()
+async def on_unknown_button(callback: CallbackQuery, lang: str) -> None:
+    """No handler wanted this press: a button of a removed feature or made-up data. Without an answer it would keep spinning."""
+    await answer(callback, t(lang, "err.callback_expired"))

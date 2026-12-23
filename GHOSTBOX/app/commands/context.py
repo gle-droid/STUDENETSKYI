@@ -64,7 +64,9 @@ class CommandContext:
             prefix = self.t("dispatch.from_chat", chat=h(self.chat_title))
             return await notify_user(self.bot, self.user.telegram_id, prefix + text, reply_markup=reply_markup)
         if self.kind is ChatKind.GROUP:
-            return await self.message.reply(text, reply_markup=reply_markup)
+            # The command may be deleted by the time its result is ready.
+            origin = self.message.as_reply_parameters(allow_sending_without_reply=True)
+            return await self.message.answer(text, reply_parameters=origin, reply_markup=reply_markup)
         return await self.message.answer(text, reply_markup=reply_markup)
 
     async def reply_dm(self, text: str, reply_markup: InlineKeyboardMarkup | None = None) -> Message | None:

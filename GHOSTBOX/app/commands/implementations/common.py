@@ -7,6 +7,8 @@ from app.commands.errors import UsageError
 from app.commands.parser import ParsedCommand
 from app.services.notify import TaskTarget
 
+ALL_WORDS = {"all", "все", "всё"}  # `.unspam all`, `.antimat all`, `.unban all`
+
 
 def no_args(parsed: ParsedCommand) -> None:
     if parsed.tokens:

@@ -113,23 +113,29 @@ async def test_ai_burst_of_one_user_neither_blocks_others_nor_beats_the_limit(ap
     assert await asyncio.wait_for(ai.generate(partner.id, system="other", messages=message), 3) == "ок"
     release.set()
     results = await asyncio.gather(*burst, return_exceptions=True)
-    assert sum(isinstance(r, AIQuotaExceeded) for r in results) >= 16  # 3 allowed, at most one more was already in flight
-    assert (await ai.usage_today(owner.id))[0] <= 4
+    assert sum(isinstance(r, AIQuotaExceeded) for r in results) == 17
+    assert (await ai.usage_today(owner.id))[0] == 3, "exactly the daily limit went out, however many came at once"
 
 
 async def test_ai_usage_counts_simultaneous_requests(app: App) -> None:
     await app.owner.send("/start")
     user = await _owner(app)
-    today = date(2030, 1, 1)
+    day = date(2030, 1, 1)
 
-    async def add() -> None:
+    async def request() -> bool:
         async with app.services.db.session() as s:
-            await AIUsageRepo(s).add(user.id, today, 1, 2)
+            allowed = await AIUsageRepo(s).reserve(user.id, day, max_requests=6, max_tokens=1000)
+        if allowed:
+            async with app.services.db.session() as s:
+                await AIUsageRepo(s).add(user.id, day, input_tokens=1, output_tokens=2)
+        return allowed
 
-    await asyncio.gather(*(add() for _ in range(6)))
+    assert sorted(await asyncio.gather(*(request() for _ in range(9)))) == [False] * 3 + [True] * 6
     async with app.services.db.session() as s:
-        row = await s.scalar(select(AIUsage).where(AIUsage.day == today))
-    assert (row.requests, row.input_tokens, row.output_tokens) == (6, 6, 12)
+        row = await s.scalar(select(AIUsage).where(AIUsage.day == day))
+        assert (row.requests, row.input_tokens, row.output_tokens) == (6, 6, 12)
+        assert not await AIUsageRepo(s).reserve(user.id, day, max_tokens=18), "the token limit works on its own"
+        assert await AIUsageRepo(s).reserve(user.id, day), "no limits"
 
 
 async def test_ghost_copies_a_long_message_full_of_html(app: App) -> None:
@@ -210,7 +216,7 @@ async def test_ffmpeg_refuses_playlists() -> None:
 async def test_messages_are_not_stored_on_a_full_disk(app: App) -> None:
     await connect(app)
     await app.owner_in_business_chat().send(".antidelete on")
-    app.services.store.disk_percent = lambda: 96.0
+    app.services.store.disk.percent = lambda: 96.0
     await app.partner_in_business_chat().send("не влезет")
     async with app.services.db.session() as s:
         assert await s.scalar(select(func.count(StoredMessage.id)).where(StoredMessage.text == "не влезет")) == 0
@@ -242,7 +248,7 @@ async def test_group_commands_are_throttled_and_ordinary_messages_are_not() -> N
         message = Message(
             message_id=1, date=0, chat=Chat(id=-1, type="supergroup"), from_user=User(id=1, is_bot=False, first_name="x"), text=text
         )
-        await throttle(handler, message, {})
+        await throttle(handler, message, {"services": SimpleNamespace(config=SimpleNamespace(default_language="ru"))})
     assert passed == [".help"] * 2 + ["привет"] * 5
 
 

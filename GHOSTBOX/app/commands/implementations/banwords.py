@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
+from app.commands.implementations.common import ALL_WORDS
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
 from app.services.banwords import MAX_LENGTH, MAX_WORDS, is_valid, normalize
-from app.services.chat_modes import BAN
+from app.services.chat_modes import BAN, Mode
 from app.utils.formatting import h
 
 BUSINESS = frozenset({ChatKind.BUSINESS})
-ALL_WORDS = {"all", "все"}
 
 
 def parse_word(parsed: ParsedCommand) -> str:
@@ -22,13 +24,13 @@ def parse_word(parsed: ParsedCommand) -> str:
     return word
 
 
-async def _words(ctx: CommandContext) -> tuple[list[str], int]:
-    enabled, config = await ctx.services.modes.get(ctx.user.id, ctx.chat_id, BAN)
-    return (list(config.get("words", [])), int(config.get("count", 0))) if enabled else ([], 0)
+def _words(enabled: bool, config: dict[str, Any]) -> tuple[list[str], int]:
+    """The forbidden words of the chat and how many messages they have deleted."""
+    return (config.get("words", []), int(config.get("count", 0))) if enabled else ([], 0)
 
 
 async def _show(ctx: CommandContext) -> None:
-    words, count = await _words(ctx)
+    words, count = _words(*await ctx.services.modes.get(ctx.user.id, ctx.chat_id, BAN))
     if not words:
         await ctx.reply_dm(ctx.t("ban.empty", chat=h(ctx.chat_title)))
         return
@@ -42,33 +44,42 @@ async def ban(ctx: CommandContext, word: str) -> None:
         return
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
         raise CommandError("ban.no_rights")
-    words, count = await _words(ctx)
-    if word in words:
-        raise CommandError("ban.exists", word=h(word))
-    if len(words) >= MAX_WORDS:
-        raise CommandError("ban.full", max=MAX_WORDS)
-    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BAN, True, {"words": [*words, word], "count": count})
-    await ctx.reply_dm(ctx.t("ban.added", chat=h(ctx.chat_title), word=h(word), total=len(words) + 1))
+
+    def with_word(enabled: bool, config: dict[str, Any]) -> Mode:
+        words, count = _words(enabled, config)
+        if word in words:
+            raise CommandError("ban.exists", word=h(word))
+        if len(words) >= MAX_WORDS:
+            raise CommandError("ban.full", max=MAX_WORDS)
+        return True, {"words": [*words, word], "count": count}
+
+    before, _ = _words(*await ctx.services.modes.change(ctx.user.id, ctx.chat_id, BAN, with_word))
+    await ctx.reply_dm(ctx.t("ban.added", chat=h(ctx.chat_title), word=h(word), total=len(before) + 1))
 
 
 async def unban(ctx: CommandContext, word: str) -> None:
-    words, count = await _words(ctx)
-    if not word or not words:
+    def without_word(enabled: bool, config: dict[str, Any]) -> Mode | None:
+        words, count = _words(enabled, config)
+        if word in words:
+            left = [other for other in words if other != word]
+            return bool(left), {"words": left, "count": count} if left else {}
+        if words and word in ALL_WORDS:
+            return False, {}
+        if words and word:
+            raise CommandError("ban.not_found", word=h(word))
+        return None
+
+    before, count = _words(*await ctx.services.modes.change(ctx.user.id, ctx.chat_id, BAN, without_word))
+    if not word or not before:
         await _show(ctx)
-        return
-    if word in words:
-        words.remove(word)
-        await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BAN, bool(words), {"words": words, "count": count} if words else {})
-        await ctx.reply_dm(ctx.t("ban.removed", chat=h(ctx.chat_title), word=h(word), total=len(words)))
-    elif word in ALL_WORDS:
-        await ctx.services.modes.set(ctx.user.id, ctx.chat_id, BAN, False, {})
-        await ctx.reply_dm(ctx.t("ban.cleared", chat=h(ctx.chat_title), count=count))
+    elif word in before:
+        await ctx.reply_dm(ctx.t("ban.removed", chat=h(ctx.chat_title), word=h(word), total=len(before) - 1))
     else:
-        raise CommandError("ban.not_found", word=h(word))
+        await ctx.reply_dm(ctx.t("ban.cleared", chat=h(ctx.chat_title), count=count))
 
 
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("ban", Category.TOOLS, "🚫", ("ban", "unban"), order=7))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
     registry.add(CommandSpec("ban", "ban", ban, BUSINESS, parse=parse_word, requirements=needs))
-    registry.add(CommandSpec("unban", "ban", unban, BUSINESS, parse=parse_word, requirements=needs))
+    registry.add(CommandSpec("unban", "ban", unban, BUSINESS, parse=parse_word, requirements=needs, toggleable=False, turns_off=True))

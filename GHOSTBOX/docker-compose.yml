@@ -12,6 +12,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    stop_grace_period: 30s # time to finish the messages being handled, Docker's default is 10 s
 
   postgres:
     image: postgres:17-alpine

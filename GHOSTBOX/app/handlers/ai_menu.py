@@ -65,7 +65,7 @@ async def ai_screen(services: Services, user: User, lang: str, notice: str | Non
             length=t(lang, f"ai.length.{view.length}"),
             requests=view.requests_today,
             tokens=view.tokens_today,
-            limit_req=services.config.ai_daily_requests_per_user or "∞",
+            limit_req="∞" if view.requests_a_day is None else view.requests_a_day,
         )
     )
     if notice:
@@ -204,8 +204,6 @@ async def _finish_input(message: Message, services: Services, user: User, lang: 
 @router.message(AiInput.model, F.text)
 async def on_model(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
     value = (message.text or "").strip()
-    if value.startswith("/"):
-        return
     try:
         await services.ai.set_model(user.id, value)
     except ValueError:
@@ -223,8 +221,6 @@ async def on_api_key(message: Message, services: Services, user: User, lang: str
         await message.delete()
     except TelegramBadRequest:
         logger.info("could not delete the message with an API key")
-    if not value or value.startswith("/"):
-        return
     try:
         masked = await services.ai.set_api_key(user.id, value)
     except SecretBoxError:

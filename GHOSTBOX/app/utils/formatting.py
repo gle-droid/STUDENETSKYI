@@ -87,10 +87,6 @@ def to_local(dt: datetime, tz_name: str) -> datetime:
         return dt
 
 
-def fmt_time(dt: datetime, tz_name: str) -> str:
-    return to_local(dt, tz_name).strftime("%H:%M")
-
-
 def fmt_datetime(dt: datetime, tz_name: str) -> str:
     return to_local(dt, tz_name).strftime("%d.%m.%Y %H:%M")
 

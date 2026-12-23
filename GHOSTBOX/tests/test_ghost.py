@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from aiogram.methods import DeleteBusinessMessages, ReadBusinessMessage, SendMessage
+from aiogram.exceptions import TelegramBadRequest, TelegramServerError
+from aiogram.methods import AnswerCallbackQuery, DeleteBusinessMessages, ReadBusinessMessage, SendMessage
 from aiogram.types import Sticker
 
 from app.services.chat_modes import VANISH
@@ -60,6 +61,61 @@ async def test_reply_button_sends_exactly_one_message(app: App) -> None:
     await app.owner.click(prompt.reply_markup.inline_keyboard[0][0], message=prompt)
     await app.owner.send("передумал")
     assert sent_to_partner(app) == ["скоро буду"]
+
+
+async def test_old_copies_do_not_work_without_pro_or_with_the_function_off(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".ghost")
+    await app.partner_in_business_chat().send("ты где?")
+    copy = app.owner_dm().messages[-1]
+    reply, read = copy.reply_markup.inline_keyboard[0]
+    user_id = await owner_user_id(app)
+
+    async def refused(reason: str) -> None:
+        for button in (reply, read):
+            app.env.calls.clear()
+            await app.owner.click(button, message=copy)
+            shown = app.env.calls.last(AnswerCallbackQuery)
+            assert reason in shown.text and shown.show_alert
+        await app.owner.reply(copy, "тут я")
+        assert reason in dm_texts(app)[-1]
+        await app.owner.send("а так?")
+        assert sent_to_partner(app) == [] and app.env.calls.count(ReadBusinessMessage) == 0
+
+    await app.services.switch.set(user_id, "ghost", False)
+    await refused("Функции")
+    await app.services.switch.set(user_id, "ghost", True)
+    until = await app.services.pro.until(user_id)
+    await app.services.settings.set(user_id, "pro.until", 1)
+    await refused("Pro")
+    await app.services.settings.set(user_id, "pro.until", until)
+    await app.owner.reply(copy, "теперь тут")
+    assert sent_to_partner(app) == ["теперь тут"]
+
+
+async def test_an_outage_is_not_blamed_on_the_chat(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".ghost")
+    await app.partner_in_business_chat().send("ты где?")
+    copy = app.owner_dm().messages[-1]
+    reply, read = copy.reply_markup.inline_keyboard[0]
+    await app.owner.click(reply, message=copy)
+    outage = app.env.on(SendMessage, chat_id=PARTNER_ID).raises(TelegramServerError, "Bad Gateway")
+    with outage:
+        await app.owner.send("скоро буду")
+    assert "не отвечает" in dm_texts(app)[-1]
+    await app.owner.send("скоро буду")
+    assert "Отправлено" in dm_texts(app)[-1], "the question stays open: the text can be sent again"
+
+    with app.env.on(ReadBusinessMessage).raises(TelegramBadRequest, "Bad Request: message not found"):
+        await app.owner.click(read, message=copy)
+    assert "удалено" in app.env.calls.last(AnswerCallbackQuery).text
+    with app.env.on(ReadBusinessMessage).raises(TelegramServerError, "Bad Gateway"):
+        await app.owner.click(read, message=copy)
+    assert "не отвечает" in app.env.calls.last(AnswerCallbackQuery).text
+    with app.env.on(ReadBusinessMessage).raises(TelegramServerError, "Bad Gateway", times=1):
+        await app.owner.click(read, message=copy)
+    assert "Отмечено" in app.env.calls.last(AnswerCallbackQuery).text, "one failure is not the end"
 
 
 async def test_reply_button_expires(app: App, monkeypatch) -> None:

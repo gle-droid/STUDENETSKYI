@@ -6,18 +6,25 @@ migration. Values are validated before they are written.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import i18n
 from app.config import Settings
 from app.database.database import Database
 from app.database.repositories import SettingsRepo
+from app.utils.cached_reads import CachedReads
+from app.utils.locks import KeyedLock
 from app.utils.validators import is_valid_timezone
+
+AlsoSave = Callable[[AsyncSession], Awaitable[None]]  # writes something more in the same transaction
 
 SUPPORTED_LANGUAGES = ("ru", "en")
 CHAT_MODES = ("all", "whitelist")
-SOKRAT_STYLES_RANDOM = "random"
 
 
 def _bool(value: Any) -> bool:
@@ -79,12 +86,6 @@ def _start_payload(value: Any) -> str:
     return value
 
 
-def _style(value: Any) -> str:
-    if not isinstance(value, str) or not (value == SOKRAT_STYLES_RANDOM or value.isidentifier()):
-        raise ValueError("invalid style")
-    return value
-
-
 @dataclass(frozen=True)
 class SettingDef:
     default: Any
@@ -108,7 +109,6 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "business.delete_commands": SettingDef(True, _bool),
         # Features
         "ai.profanity": SettingDef(True, _bool),
-        "sokrat.style": SettingDef(SOKRAT_STYLES_RANDOM, _style),
         "bull.min": SettingDef(2, _int_range(1, 6)),
         "bull.max": SettingDef(4, _int_range(1, 6)),
         "bull.custom": SettingDef([], _str_list(100, 300)),
@@ -146,8 +146,18 @@ class Prefs:
     def is_default(self, key: str) -> bool:
         return key not in self._values
 
-    def as_dict(self) -> dict[str, Any]:
-        return {key: self.get(key) for key in self._schema}
+    def feature_on(self, feature: str) -> bool:
+        """False: the user switched the whole feature off in Settings → Functions."""
+        return feature not in (self.get("commands.disabled") or [])
+
+    @property
+    def antidelete_on(self) -> bool:
+        return bool(self.get("antidelete.enabled")) and self.feature_on("antidelete")
+
+    @property
+    def keeps_messages(self) -> bool:
+        """Messages are only saved for an archive or for the notices about deleted ones."""
+        return bool(self.get("storage.enabled")) or self.antidelete_on
 
 
 class SettingsService:
@@ -155,43 +165,57 @@ class SettingsService:
         self.db = db
         self.config = config
         self.schema = build_schema(config)
-        self._cache: dict[int, dict[str, Any]] = {}
-        self._writes = 0  # a read that overlapped a write must not put the old value into the cache
+        self._values: CachedReads[int, dict[str, Any]] = CachedReads(self._read, limit=20_000)
+        self._changes = KeyedLock()
+
+    async def _read(self, user_id: int) -> dict[str, Any]:
+        async with self.db.session() as s:
+            stored = await SettingsRepo(s).all(user_id)
+        values: dict[str, Any] = {}
+        for key, value in stored.items():
+            definition = self.schema.get(key)
+            if definition is None:
+                continue  # setting removed from the schema
+            try:
+                values[key] = definition.validate(value)
+            except ValueError:
+                continue  # corrupted value: fall back to default
+        return values
 
     async def prefs(self, user_id: int) -> Prefs:
-        values = self._cache.get(user_id)
-        if values is None:
-            writes = self._writes
-            async with self.db.session() as s:
-                stored = await SettingsRepo(s).all(user_id)
-            values = {}
-            for key, value in stored.items():
-                definition = self.schema.get(key)
-                if definition is None:
-                    continue  # setting removed from the schema
-                try:
-                    values[key] = definition.validate(value)
-                except ValueError:
-                    continue  # corrupted value: fall back to default
-            if writes == self._writes:
-                self._cache[user_id] = values
-        return Prefs(dict(values), self.schema)
+        return Prefs(dict(await self._values.get(user_id) or {}), self.schema)
+
+    async def of_everyone(self, key: str) -> dict[int, Any]:
+        """One setting of all the people who changed it: for the periodic jobs, in one query."""
+        async with self.db.session() as s:
+            stored = await SettingsRepo(s).of_everyone(key)
+        values: dict[int, Any] = {}
+        for user_id, value in stored.items():
+            with suppress(ValueError):  # a damaged value counts as not set
+                values[user_id] = self.schema[key].validate(value)
+        return values
 
     async def set(self, user_id: int, key: str, value: Any) -> Any:
-        definition = self.schema.get(key)
-        if definition is None:
-            raise KeyError(key)
-        clean = definition.validate(value)
+        return (await self.set_many(user_id, {key: value}))[key]
+
+    async def set_many(self, user_id: int, values: Mapping[str, Any], also: AlsoSave | None = None) -> dict[str, Any]:
+        """Save settings that belong together (and what `also` writes): all of it or, if the database fails half way, nothing."""
+        clean = {key: self.schema[key].validate(value) for key, value in values.items()}
         async with self.db.session() as s:
-            await SettingsRepo(s).set(user_id, key, clean)
+            for key, value in clean.items():
+                await SettingsRepo(s).set(user_id, key, value)
+            if also is not None:
+                await also(s)
         self.forget(user_id)
         return clean
 
+    async def change(self, user_id: int, key: str, change: Callable[[Any], Any]) -> Any:
+        """Save `change(current value)`. Changes made at the same moment run one after another, so none is lost."""
+        async with self._changes.of(user_id):
+            return await self.set(user_id, key, change((await self.prefs(user_id)).get(key)))
+
     async def toggle(self, user_id: int, key: str) -> bool:
-        prefs = await self.prefs(user_id)
-        new_value = not bool(prefs.get(key))
-        await self.set(user_id, key, new_value)
-        return new_value
+        return await self.change(user_id, key, lambda value: not bool(value))
 
     async def reset(
         self,
@@ -207,25 +231,19 @@ class SettingsService:
             "ref.rewarded",
             "ref.count",
             "ref.days",
+            "bull.custom",
+            "sound.custom",
         ),
     ) -> None:
-        prefs = await self.prefs(user_id)
-        kept = {k: prefs.get(k) for k in keep if not prefs.is_default(k)}
         async with self.db.session() as s:
-            repo = SettingsRepo(s)
-            await repo.delete_all(user_id)
-            for key, value in kept.items():
-                await repo.set(user_id, key, value)
+            await SettingsRepo(s).delete_except(user_id, keep)
         self.forget(user_id)
 
     def forget(self, user_id: int) -> None:
-        self._writes += 1
-        self._cache.pop(user_id, None)
+        self._values.forget(user_id)
 
     def resolve_language(self, prefs: Prefs, telegram_language: str | None) -> str:
         lang = prefs.get("lang")
         if lang in SUPPORTED_LANGUAGES:
             return str(lang)
-        if telegram_language and telegram_language.split("-")[0] == "en" and self.config.default_language != "en":
-            return "en"
-        return self.config.default_language
+        return i18n.telegram_language(telegram_language, self.config.default_language)

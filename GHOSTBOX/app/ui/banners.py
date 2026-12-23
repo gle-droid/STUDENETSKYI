@@ -6,14 +6,16 @@ first use; after that the Telegram `file_id` is reused, so switching screens is 
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from app.ui.fonts import BOLD_CANDIDATES, EMOJI_BITMAP_SIZE, EMOJI_CANDIDATES, FONT_CANDIDATES
+from app.ui.fonts import BOLD_CANDIDATES, EMOJI_BITMAP_SIZE, EMOJI_CANDIDATES, FONT_CANDIDATES, first_font
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +55,6 @@ BANNERS: dict[str, BannerSpec] = {
         BannerSpec("subscribe", "Подпишись\nна канал", "Join\nthe channel", "📢", (40, 170, 255)),
     )
 }
-
-
-def _first(candidates: list[str]) -> str | None:
-    for candidate in candidates:
-        if Path(candidate).is_file():
-            return candidate
-    return None
 
 
 @lru_cache(maxsize=16)
@@ -147,7 +142,7 @@ def _background(accent: tuple[int, int, int]) -> Image.Image:
 
 
 def render_banner(spec: BannerSpec, lang: str, bot_username: str | None) -> Image.Image:
-    font_path, bold_path, emoji_path = _first(FONT_CANDIDATES), _first(BOLD_CANDIDATES), _first(EMOJI_CANDIDATES)
+    font_path, bold_path, emoji_path = first_font(FONT_CANDIDATES), first_font(BOLD_CANDIDATES), first_font(EMOJI_CANDIDATES)
     image = _background(spec.accent)
 
     # sparkles
@@ -189,18 +184,28 @@ class BannerStore:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
         self._file_ids: dict[tuple[str, str], str] = {}
+        self._drawing = asyncio.Lock()
         self.bot_username: str | None = None
 
-    def path(self, key: str, lang: str) -> Path:
+    async def path(self, key: str, lang: str) -> Path:
+        """The picture's file. A missing one is drawn first: 0.1 s of work, so it is done in a thread."""
         spec = BANNERS.get(key) or BANNERS["main"]
         lang = "en" if lang == "en" else "ru"
         path = self.directory / f"v2_{spec.key}_{lang}_{self.bot_username or 'bot'}.jpg"
         if not path.is_file():
-            self.directory.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
+            async with self._drawing:
+                if not path.is_file():
+                    await asyncio.to_thread(self._draw, spec, lang, path)
+        return path
+
+    def _draw(self, spec: BannerSpec, lang: str, path: Path) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        try:
             render_banner(spec, lang, self.bot_username).save(tmp, format="JPEG", quality=90)
             tmp.replace(path)
-        return path
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def file_id(self, key: str, lang: str) -> str | None:
         return self._file_ids.get((key, "en" if lang == "en" else "ru"))

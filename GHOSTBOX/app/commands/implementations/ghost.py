@@ -48,10 +48,7 @@ async def ghost(ctx: CommandContext, args: GhostArgs) -> None:
         return
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
         raise CommandError("ghost.need_delete_right")
-    _, config = await ctx.services.modes.get(ctx.user.id, ctx.chat_id, VANISH)
-    await ctx.services.modes.set(
-        ctx.user.id, ctx.chat_id, VANISH, True, {"delay": args.vanish_seconds, "pending": config.get("pending") or []}
-    )
+    await ctx.services.modes.change(ctx.user.id, ctx.chat_id, VANISH, lambda _, config: (True, {**config, "delay": args.vanish_seconds}))
     await ctx.services.audit.log(ctx.user.id, "ghost.vanish_on", chat_id=ctx.chat_id, seconds=args.vanish_seconds)
     await ctx.reply_dm(ctx.t("ghost.vanish_on", chat=chat, time=format_duration(Duration(args.vanish_seconds), ctx.lang)))
 
@@ -68,4 +65,4 @@ async def unghost(ctx: CommandContext, _: None) -> None:
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("ghost", Category.MESSAGES, "👻", ("ghost", "unghost"), order=28))
     registry.add(CommandSpec("ghost", "ghost", ghost, BUSINESS, parse=parse_ghost, requirements=NEEDS))
-    registry.add(CommandSpec("unghost", "ghost", unghost, BUSINESS, parse=no_args, requirements=NEEDS))
+    registry.add(CommandSpec("unghost", "ghost", unghost, BUSINESS, parse=no_args, requirements=NEEDS, toggleable=False, turns_off=True))

@@ -2,21 +2,23 @@
 
 Loop safety: only messages from the other party are echoed — never the owner's own
 messages and never messages sent by a bot on the owner's behalf (`sender_business_bot`),
-so the bot cannot trigger itself. Echo copies are remembered so edits can be mirrored.
+so the bot cannot trigger itself. What GHOSTBOX wrote for the other party is left out as well
+(see `auto_answers`). Echo copies are remembered so edits can be mirrored.
 """
 
 from __future__ import annotations
 
 import logging
 import time
-from collections import OrderedDict, deque
+from collections import deque
 
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import Message
 
-from app.integrations.telegram import ChatSender, FloodWaitTooLong
+from app.integrations.telegram import SEND_ERRORS, ChatSender
+from app.services.auto_answers import AutoAnswers
 from app.services.chat_modes import ECHO, ChatModes
 from app.utils.media import extract_media
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +27,11 @@ ECHOABLE_MEDIA = {"photo", "video", "animation", "document", "audio", "voice", "
 
 
 class EchoService:
-    def __init__(self, modes: ChatModes) -> None:
+    def __init__(self, modes: ChatModes, answers: AutoAnswers) -> None:
         self.modes = modes
-        self._copies: OrderedDict[tuple[str, int, int], tuple[int, str]] = OrderedDict()
-        self._rate: dict[tuple[int, int], deque[float]] = {}
+        self.answers = answers
+        self._copies: RecentDict[tuple[str, int, int], tuple[int, str]] = RecentDict(20_000)
+        self._rate: RecentDict[tuple[int, int], deque[float]] = RecentDict(20_000)
 
     async def enable(self, user_id: int, chat_id: int) -> None:
         await self.modes.set(user_id, chat_id, ECHO, True)
@@ -54,8 +57,6 @@ class EchoService:
 
     def _remember(self, scope: str, chat_id: int, source_id: int, copy_id: int, kind: str) -> None:
         self._copies[(scope, chat_id, source_id)] = (copy_id, kind)
-        while len(self._copies) > 20_000:
-            self._copies.popitem(last=False)
 
     async def handle_incoming(self, user_id: int, sender: ChatSender, message: Message) -> bool:
         """Echo one incoming message. Returns True if something was sent."""
@@ -63,6 +64,8 @@ class EchoService:
             logger.info("echo rate limit hit for user=%s chat=%s", user_id, message.chat.id)
             return False
         scope = sender.business_connection_id or "bot"
+        if sender.is_business:
+            self.answers.note_copy(message.chat.id, message)
         try:
             if message.text:
                 copy = await sender.send_text(message.text, entities=message.entities)
@@ -75,8 +78,8 @@ class EchoService:
                 )
                 self._remember(scope, message.chat.id, message.message_id, copy.message_id, "caption")
                 return True
-        except (FloodWaitTooLong, TelegramForbiddenError, TelegramBadRequest) as exc:
-            logger.info("echo failed in chat %s: %s", message.chat.id, exc)
+        except SEND_ERRORS as exc:
+            logger.warning("echo failed in chat %s: %s", message.chat.id, exc)
         return False
 
     async def handle_edit(self, sender: ChatSender, message: Message) -> bool:
@@ -92,6 +95,6 @@ class EchoService:
             if kind == "caption":
                 await sender.edit_caption(copy_id, message.caption, entities=message.caption_entities)
                 return True
-        except (FloodWaitTooLong, TelegramForbiddenError, TelegramBadRequest) as exc:
-            logger.info("echo edit failed in chat %s: %s", message.chat.id, exc)
+        except SEND_ERRORS as exc:
+            logger.warning("echo edit failed in chat %s: %s", message.chat.id, exc)
         return False

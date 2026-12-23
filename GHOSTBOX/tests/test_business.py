@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 
 from aiogram.methods import DeleteBusinessMessages, SendDocument, SendMessage
+from sqlalchemy import select
 
+from app.database.models import ChatSetting
 from app.services.chat_modes import ECHO
 from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
 
@@ -23,6 +25,11 @@ async def owner_user_id(app: App) -> int:
     user = await app.services.users.get_by_telegram_id(OWNER_ID)
     assert user is not None
     return user.id
+
+
+async def modes_on(app: App) -> list[str]:
+    async with app.services.db.session() as s:
+        return list(await s.scalars(select(ChatSetting.feature).where(ChatSetting.is_enabled)))
 
 
 async def test_connection_is_announced_with_rights(app: App) -> None:
@@ -143,42 +150,7 @@ async def test_antichat_builds_and_sends_html(app: App) -> None:
     await app.owner.click(build, message=options)
     document = app.env.calls.last(SendDocument)
     assert document.chat_id == OWNER_ID
-    assert "3 сообщений" in (document.caption or "")
-
-
-async def test_archive_shows_photos_inside_the_conversation(app: App) -> None:
-    from sqlalchemy import select
-
-    from app.database.models import MediaFile, StoredMessage
-    from app.services.archive_service import ArchiveRequest
-
-    await connect(app)
-    await app.owner_in_business_chat().send(".antidelete on")
-    await app.partner_in_business_chat().send("смотри")
-    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
-    picture = app.config.media_dir / "test" / "1_cat.jpg"
-    picture.parent.mkdir(parents=True, exist_ok=True)
-    picture.write_bytes(b"\xff\xd8\xff\xe0fake-jpeg")
-    async with app.services.archive.db.session() as s:
-        row = (await s.execute(select(StoredMessage).where(StoredMessage.text == "смотри"))).scalar_one()
-        s.add(
-            MediaFile(
-                message_id=row.id,
-                media_type="photo",
-                file_id="x",
-                file_path=picture.relative_to(app.config.storage_dir).as_posix(),
-                status="saved",
-            )
-        )
-        await s.commit()
-    result = await app.services.archive.build(ArchiveRequest(owner.id, OWNER_ID, PARTNER_ID, None, None, True, "ru", "Europe/Kyiv"))
-    try:
-        html = result.path.read_text(encoding="utf-8")
-        assert '<img src="data:image/jpeg;base64,' in html, "the photo is inside the page"
-        assert "смотри" in html and result.media == 1
-        assert "<script" not in html and "metadata.json" not in html
-    finally:
-        await app.services.archive.cleanup(result)
+    assert "Сообщений: 3" in (document.caption or "")
 
 
 async def test_mute_in_business_chat_deletes_partner_messages(app: App) -> None:

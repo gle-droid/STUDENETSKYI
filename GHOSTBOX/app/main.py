@@ -7,18 +7,32 @@ import logging
 import os
 import shutil
 import signal
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from datetime import timedelta
+from typing import TypeVar
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
-from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramNetworkError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+    TelegramServerError,
+    TelegramUnauthorizedError,
+)
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import SetMyCommands
 from aiogram.types import BotCommand, BotCommandScopeAllPrivateChats, BotFullInfo
+from alembic import command
+from alembic.config import Config as AlembicConfig
+from alembic.util import CommandError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
 from app.commands.implementations import build_registry
@@ -26,34 +40,75 @@ from app.config import BASE_DIR, Settings, get_settings
 from app.container import Services, build_services
 from app.database.database import Database
 from app.i18n import t
-from app.middlewares.context import AccessMiddleware, ChannelMiddleware, ThrottleMiddleware, UserContextMiddleware
-from app.services.sokrat_service import load_styles
+from app.integrations.telegram import FloodWaitTooLong, call_with_retry
+from app.integrations.telegram_session import TelegramSession
+from app.middlewares.context import (
+    AccessMiddleware,
+    ChannelMiddleware,
+    LastUpdateMiddleware,
+    LeaveInputMiddleware,
+    ThrottleMiddleware,
+    UserContextMiddleware,
+)
 from app.utils.logging import setup_logging
 
 logger = logging.getLogger("ghostbox")
 
+T = TypeVar("T")
+
 BOT_COMMANDS = ("start", "menu", "pro", "help", "settings", "stop", "cancel")
+# A hosting stops the bot with SIGTERM and kills it some time later (Railway: RAILWAY_DEPLOYMENT_DRAINING_SECONDS, 30 is enough).
+# These seconds are for the updates being handled, the rest of the time is for closing the services and the database.
+HANDLERS_TIMEOUT = 12
+# Updates handled at the same time, the rest waits at Telegram. After an outage thousands come at once: without a limit
+# each takes its share of the memory, the server kills the bot, and the next start gets the same thousands again.
+HANDLERS_LIMIT = 300
+JOB_DEFAULTS = {"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600}  # a late job runs late instead of being skipped
+
+
+DAMAGED = (
+    "The database file is damaged. GHOSTBOX does not touch it: put a new file name into DATABASE_URL"
+    " and fill the new database from the last backup: python -m app.restore_backup <file>."
+)
+NO_FILE = (
+    "The database file cannot be opened or written: check the path in DATABASE_URL and the rights to the folder"
+    " (Railway: a volume at /app/storage and the variable RAILWAY_RUN_UID=0)."
+)
+DATABASE_PROBLEMS = {  # what the error says -> what to do about it
+    "can't locate revision": "The database was made by a newer version of GHOSTBOX: run that version or a newer one.",
+    "not a database": DAMAGED,
+    "malformed": DAMAGED,
+    "unable to open database file": NO_FILE,
+    "readonly database": NO_FILE,
+}
 
 
 # ---------------------------------------------------------------------- migrations
-def run_migrations(config: Settings) -> None:
-    """`alembic upgrade head` (runs before the event loop starts: env.py uses asyncio.run)."""
-    from alembic import command
-    from alembic.config import Config
-
-    cfg = Config(str(BASE_DIR / "alembic.ini"))
+def alembic_config(config: Settings) -> AlembicConfig:
+    cfg = AlembicConfig(str(BASE_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BASE_DIR / "migrations"))
     cfg.set_main_option("sqlalchemy.url", config.database_url.replace("%", "%%"))
     cfg.attributes["skip_logging"] = True  # keep the app's own logging handlers
-    command.upgrade(cfg, "head")
+    return cfg
+
+
+def run_migrations(config: Settings) -> None:
+    """`alembic upgrade head` (runs before the event loop starts: env.py uses asyncio.run)."""
+    try:
+        command.upgrade(alembic_config(config), "head")
+    except (CommandError, SQLAlchemyError) as exc:
+        problem = next((text for sign, text in DATABASE_PROBLEMS.items() if sign in str(exc).lower()), None)
+        if problem is None:
+            raise
+        raise SystemExit(f"{problem} ({str(exc).splitlines()[0]})") from None
 
 
 # ---------------------------------------------------------------------- wiring
 def build_storage(config: Settings) -> BaseStorage:
     if config.redis_url:
-        from aiogram.fsm.storage.redis import RedisStorage
+        from app.integrations.redis_storage import DialogStorage
 
-        return RedisStorage.from_url(config.redis_url)
+        return DialogStorage.connect(config.redis_url)
     return MemoryStorage()
 
 
@@ -91,6 +146,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
     channel = ChannelMiddleware(services)
     for observer in (dp.message, dp.callback_query):
         observer.outer_middleware(access)
+        observer.outer_middleware(LeaveInputMiddleware())
         observer.middleware(throttle)
         observer.middleware(context)
         observer.middleware(channel)
@@ -116,29 +172,58 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
     )
 
 
+async def persistently(request: Callable[[], Awaitable[T]]) -> T:
+    """Repeat a request the bot cannot start without until Telegram answers: during an outage the bot waits instead of dying."""
+    delay = 1.0
+    while True:
+        try:
+            return await request()
+        except TelegramRetryAfter as exc:
+            pause = float(exc.retry_after)
+        except (TelegramNetworkError, TelegramServerError) as exc:
+            logger.warning("Telegram is not available: %s", exc)
+            pause, delay = delay, min(delay * 2, 60.0)
+        logger.warning("next attempt in %.0f s", pause)
+        await asyncio.sleep(pause)
+
+
+async def sign_in(bot: Bot) -> BotFullInfo:
+    try:
+        return await persistently(bot.get_me)
+    except (TelegramUnauthorizedError, TelegramNotFound):
+        raise SystemExit(
+            "Telegram does not accept BOT_TOKEN: it is mistyped or was revoked. Take the current one from @BotFather."
+        ) from None
+
+
 async def set_commands(bot: Bot) -> None:
+    """The "Menu" button. The bot works without it, so a failure is not fatal."""
     for lang in ("ru", "en"):
         commands = [BotCommand(command=name, description=t(lang, f"botcmd.{name}")) for name in BOT_COMMANDS]
-        await bot.set_my_commands(commands, scope=BotCommandScopeAllPrivateChats(), language_code=None if lang == "ru" else lang)
+        language_code = None if lang == "ru" else lang
+        request = SetMyCommands(commands=commands, scope=BotCommandScopeAllPrivateChats(), language_code=language_code)
+        try:
+            await call_with_retry(lambda request=request: bot(request), max_flood_wait=10)
+        except (TelegramAPIError, FloodWaitTooLong) as exc:
+            logger.warning("the command menu is not updated: %s", exc)
 
 
 async def restore_state(services: Services) -> None:
     resumed = await services.tasks.restore({"spam": services.spam.resume, "print": services.typing.resume})
     services.store.start_workers()
     requeued = await services.store.requeue_pending()
-    removed = await services.archive.purge_tmp()
+    removed = await services.archive.purge_tmp(timedelta(0))
     logger.info("restored tasks=%s media_requeued=%s tmp_removed=%s", resumed, requeued, removed)
 
 
 def build_scheduler(services: Services) -> AsyncIOScheduler:
-    scheduler = AsyncIOScheduler(timezone="UTC")
-    lang = services.config.default_language
-    scheduler.add_job(services.moderation.process_expired, "interval", seconds=30, args=[lang], id="unmute", max_instances=1, coalesce=True)
-    scheduler.add_job(services.retention.run, "interval", hours=1, id="retention", max_instances=1, coalesce=True)
-    scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish", max_instances=1, coalesce=True)
-    scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk", max_instances=1, coalesce=True)
-    scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup", max_instances=1, coalesce=True)
-    scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind", max_instances=1, coalesce=True)
+    scheduler = AsyncIOScheduler(timezone="UTC", job_defaults=JOB_DEFAULTS)
+    scheduler.add_job(services.moderation.process_expired, "interval", seconds=30, args=[services.config.default_language], id="unmute")
+    scheduler.add_job(services.retention.run, "interval", hours=1, id="retention")
+    scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish")
+    scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk")
+    scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup")
+    scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind")
     return scheduler
 
 
@@ -147,10 +232,9 @@ def build_bot(config: Settings) -> Bot:
     kwargs: dict[str, object] = {"proxy": proxy} if proxy else {}
     if config.telegram_api_server:
         kwargs["api"] = TelegramAPIServer.from_base(config.telegram_api_server, is_local=True)
-    session = AiohttpSession(**kwargs) if kwargs else None  # type: ignore[arg-type]
     return Bot(
         token=config.bot_token.get_secret_value(),
-        session=session,
+        session=TelegramSession(**kwargs),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
     )
 
@@ -181,32 +265,30 @@ async def check_bot_settings(config: Settings, bot: Bot, me: BotFullInfo) -> Non
 async def run(config: Settings) -> None:
     db = Database(config.database_url)
     bot = build_bot(config)
-    registry = build_registry(config, len(load_styles()))
+    registry = build_registry(config)
     services = build_services(config, db, bot, registry)
     storage = build_storage(config)
     dp = build_dispatcher(services, storage)
-
-    me = await bot.get_me()
-    services.banners.bot_username = me.username or ""
-    services.growth.bot_username = me.username or ""
-    logger.info("GHOSTBOX %s started as @%s (id %s)", __version__, me.username, me.id)
-    await check_bot_settings(config, bot, me)
-    await set_commands(bot)
-    await restore_state(services)
     scheduler = build_scheduler(services)
-    scheduler.start()
-    disk = shutil.disk_usage(config.storage_dir)
-    logger.info("disk used: %.0f%% (%d of %d MB)", services.maintenance.disk_percent(), disk.used >> 20, disk.total >> 20)
-
-    allowed_updates = dp.resolve_used_update_types()
     try:
+        me = await sign_in(bot)
+        services.banners.bot_username = me.username or ""
+        services.growth.bot_username = me.username or ""
+        logger.info("GHOSTBOX %s started as @%s (id %s)", __version__, me.username, me.id)
+        await check_bot_settings(config, bot, me)
+        await set_commands(bot)
+        await restore_state(services)
+        scheduler.start()
+        await services.maintenance.disk.refresh()
+        disk = shutil.disk_usage(config.storage_dir)
+        logger.info("disk used: %.0f%% (%d of %d MB)", services.maintenance.disk.percent(), disk.used >> 20, disk.total >> 20)
         if config.webhook_url:
-            await run_webhook(config, bot, dp, allowed_updates)
+            await run_webhook(config, bot, dp)
         else:
-            await bot.delete_webhook(drop_pending_updates=False)
-            await dp.start_polling(bot, allowed_updates=allowed_updates, handle_signals=True)
+            await run_polling(bot, dp)
     finally:
-        scheduler.shutdown(wait=False)
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
         await services.close()
         await storage.close()
         await bot.session.close()
@@ -214,15 +296,50 @@ async def run(config: Settings) -> None:
         logger.info("GHOSTBOX stopped")
 
 
-async def run_webhook(config: Settings, bot: Bot, dp: Dispatcher, allowed_updates: list[str]) -> None:
+async def run_polling(bot: Bot, dp: Dispatcher) -> None:
+    """Until SIGTERM or SIGINT. Then nothing new is taken, and what is being handled gets time to finish."""
+    last_update = LastUpdateMiddleware()
+    dp.update.outer_middleware(last_update)
+    await persistently(lambda: bot.delete_webhook(drop_pending_updates=False))
+    await dp.start_polling(
+        bot,
+        allowed_updates=dp.resolve_used_update_types(),
+        tasks_shutdown_timeout=HANDLERS_TIMEOUT,
+        tasks_concurrency_limit=HANDLERS_LIMIT,
+        close_bot_session=False,  # the services still have something to say, `run` closes it
+    )
+    if last_update.id is not None:
+        # A batch is confirmed only by the request for the next one: without this, Telegram would repeat handled updates after a restart.
+        with suppress(TelegramAPIError):
+            await bot.get_updates(offset=last_update.id + 1, limit=1, timeout=0, request_timeout=5)
+
+
+async def run_webhook(config: Settings, bot: Bot, dp: Dispatcher) -> None:
     from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
     from aiohttp import web
 
+    class RequestHandler(SimpleRequestHandler):
+        async def handle(self, request: web.Request) -> web.Response:
+            while len(self._background_feed_update_tasks) >= HANDLERS_LIMIT:
+                await asyncio.wait(self._background_feed_update_tasks, return_when=asyncio.FIRST_COMPLETED)
+            if request.transport is None:  # Telegram did not wait for the answer and will send this update again
+                return web.Response(status=503)
+            return await super().handle(request)
+
+        async def close(self) -> None:
+            """The server is stopping: what is being handled gets time to finish. `run` closes the bot's session later."""
+            if self._background_feed_update_tasks:
+                _, late = await asyncio.wait(self._background_feed_update_tasks, timeout=HANDLERS_TIMEOUT)
+                for task in late:
+                    task.cancel()
+                await asyncio.gather(*late, return_exceptions=True)
+
     secret = config.webhook_secret.get_secret_value() if config.webhook_secret else None
     url = config.webhook_url.rstrip("/") + config.webhook_path  # type: ignore[union-attr]
-    await bot.set_webhook(url, secret_token=secret, allowed_updates=allowed_updates, drop_pending_updates=False)
+    allowed_updates = dp.resolve_used_update_types()
+    await persistently(lambda: bot.set_webhook(url, secret_token=secret, allowed_updates=allowed_updates, drop_pending_updates=False))
     app = web.Application()
-    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=secret).register(app, path=config.webhook_path)
+    RequestHandler(dispatcher=dp, bot=bot, secret_token=secret).register(app, path=config.webhook_path)
     setup_application(app, dp, bot=bot)
     runner = web.AppRunner(app)
     await runner.setup()

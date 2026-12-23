@@ -7,11 +7,12 @@ by SQLAlchemy (no string-built SQL).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import json
+from collections.abc import Collection, Sequence
 from datetime import date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Text, and_, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import (
@@ -32,15 +33,41 @@ from app.database.models import (
     utcnow,
 )
 
+ID_CHUNK = 500  # ids in one query: databases limit the number of parameters
 
-async def insert_new(session: AsyncSession, model: type[Base], unique: list[str], **values: Any) -> bool:
-    """Insert unless the row exists. Updates handled at once may both see "no row", so the database decides."""
+
+class StoredRef(NamedTuple):
+    """A stored message without its text: enough to count, sort and find it."""
+
+    id: int
+    message_id: int
+    timestamp: datetime
+    is_outgoing: bool
+
+
+class DossierRow(NamedTuple):
+    """What `.stalk` needs of a stored message."""
+
+    message_id: int
+    timestamp: datetime
+    is_outgoing: bool
+    text: str | None
+    deleted_at: datetime | None
+    edited_at: datetime | None
+    media_type: str | None
+
+
+async def insert_new(session: AsyncSession, model: type[Base], unique: list[str], **values: Any) -> int | None:
+    """Insert unless the row exists. Updates handled at once may both see "no row", so the database decides.
+
+    Returns the id of the new row, or None if there was one already.
+    """
     if session.bind.dialect.name == "postgresql":
         from sqlalchemy.dialects.postgresql import insert
     else:
         from sqlalchemy.dialects.sqlite import insert
-    result = await session.execute(insert(model).values(**values).on_conflict_do_nothing(index_elements=unique))
-    return result.rowcount == 1
+    query = insert(model).values(**values).on_conflict_do_nothing(index_elements=unique)
+    return await session.scalar(query.returning(model.id))  # type: ignore[attr-defined]
 
 
 class UserRepo:
@@ -64,7 +91,7 @@ class UserRepo:
         user = await self.get_by_telegram_id(telegram_id)
         created = False
         if user is None:
-            created = await insert_new(
+            new_id = await insert_new(
                 self.s,
                 User,
                 ["telegram_id"],
@@ -74,6 +101,7 @@ class UserRepo:
                 last_name=last_name,
                 language_code=language_code,
             )
+            created = new_id is not None
             user = await self.get_by_telegram_id(telegram_id)
             assert user is not None
         if not created:
@@ -117,7 +145,7 @@ class ConnectionRepo:
         previous: BusinessConnection | None = None
         created = False
         if conn is None:
-            created = await insert_new(
+            new_id = await insert_new(
                 self.s,
                 BusinessConnection,
                 ["connection_id"],
@@ -128,6 +156,7 @@ class ConnectionRepo:
                 permissions=permissions,
                 connected_at=connected_at,
             )
+            created = new_id is not None
             conn = await self.get(connection_id)
             assert conn is not None
         if not created:
@@ -136,7 +165,7 @@ class ConnectionRepo:
                 user_id=conn.user_id,
                 user_chat_id=conn.user_chat_id,
                 is_enabled=conn.is_enabled,
-                permissions=dict(conn.permissions or {}),
+                permissions=dict(conn.permissions),
                 connected_at=conn.connected_at,
             )
             conn.user_id = user_id
@@ -186,7 +215,7 @@ class ChatRepo:
         chat = await self.get(user_id, chat_id)
         created = False
         if chat is None:
-            created = await insert_new(
+            new_id = await insert_new(
                 self.s,
                 Chat,
                 ["user_id", "chat_id"],
@@ -199,6 +228,7 @@ class ChatRepo:
                 is_allowed=default_allowed,
                 last_message_at=seen_at,
             )
+            created = new_id is not None
             chat = await self.get(user_id, chat_id)
             assert chat is not None
         if not created:
@@ -232,6 +262,10 @@ class ChatRepo:
             or 0
         )
 
+    async def titles(self, user_id: int, chat_ids: Collection[int]) -> dict[int, str]:
+        query = select(Chat.chat_id, Chat.chat_title).where(Chat.user_id == user_id, Chat.chat_id.in_(chat_ids))
+        return {int(row[0]): row[1] or str(row[0]) for row in await self.s.execute(query)}
+
     async def set_allowed(self, user_id: int, chat_id: int, allowed: bool) -> bool:
         result = await self.s.execute(update(Chat).where(Chat.user_id == user_id, Chat.chat_id == chat_id).values(is_allowed=allowed))
         return bool(result.rowcount)
@@ -248,6 +282,10 @@ class SettingsRepo:
         rows = await self.s.scalars(select(UserSetting).where(UserSetting.user_id == user_id))
         return {row.setting_key: row.setting_value for row in rows}
 
+    async def of_everyone(self, key: str) -> dict[int, Any]:
+        rows = await self.s.execute(select(UserSetting.user_id, UserSetting.setting_value).where(UserSetting.setting_key == key))
+        return {user_id: value for user_id, value in rows}
+
     async def set(self, user_id: int, key: str, value: Any) -> None:
         """Insert or update in one statement: updates of a new user handled at once must not collide."""
         if self.s.bind.dialect.name == "postgresql":
@@ -262,8 +300,8 @@ class SettingsRepo:
             if isinstance(obj, UserSetting) and obj.user_id == user_id and obj.setting_key == key:
                 self.s.expire(obj)
 
-    async def delete_all(self, user_id: int) -> None:
-        await self.s.execute(delete(UserSetting).where(UserSetting.user_id == user_id))
+    async def delete_except(self, user_id: int, keep: Sequence[str]) -> None:
+        await self.s.execute(delete(UserSetting).where(UserSetting.user_id == user_id, UserSetting.setting_key.not_in(keep)))
 
 
 class ChatSettingsRepo:
@@ -281,7 +319,7 @@ class ChatSettingsRepo:
         row = await self.get(user_id, chat_id, feature)
         created = False
         if row is None:
-            created = await insert_new(
+            new_id = await insert_new(
                 self.s,
                 ChatSetting,
                 ["user_id", "chat_id", "feature"],
@@ -291,6 +329,7 @@ class ChatSettingsRepo:
                 is_enabled=enabled,
                 configuration=configuration or {},
             )
+            created = new_id is not None
             row = await self.get(user_id, chat_id, feature)
             assert row is not None
         if not created:
@@ -300,12 +339,6 @@ class ChatSettingsRepo:
         await self.s.flush()
         return row
 
-    async def enabled_for_user(self, user_id: int, feature: str | None = None) -> Sequence[ChatSetting]:
-        query = select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.is_enabled.is_(True))
-        if feature:
-            query = query.where(ChatSetting.feature == feature)
-        return (await self.s.scalars(query)).all()
-
     async def enabled_with_feature(self, feature: str) -> Sequence[ChatSetting]:
         query = select(ChatSetting).where(ChatSetting.feature == feature, ChatSetting.is_enabled.is_(True))
         return (await self.s.scalars(query)).all()
@@ -313,8 +346,11 @@ class ChatSettingsRepo:
     async def for_chat(self, user_id: int, chat_id: int) -> Sequence[ChatSetting]:
         return (await self.s.scalars(select(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.chat_id == chat_id))).all()
 
-    async def disable_all(self, user_id: int) -> int:
-        result = await self.s.execute(update(ChatSetting).where(ChatSetting.user_id == user_id).values(is_enabled=False))
+    async def disable_all(self, user_id: int, chat_id: int | None = None) -> int:
+        query = update(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.is_enabled.is_(True))
+        if chat_id is not None:
+            query = query.where(ChatSetting.chat_id == chat_id)
+        result = await self.s.execute(query.values(is_enabled=False))
         return int(result.rowcount or 0)
 
     async def delete_all(self, user_id: int) -> None:
@@ -334,14 +370,9 @@ class MessageRepo:
             )
         )
 
-    async def add(self, message: StoredMessage) -> StoredMessage | None:
-        """Insert unless the same message was already stored (duplicate update)."""
-        existing = await self.get(message.user_id, message.chat_id, message.message_id)
-        if existing is not None:
-            return None
-        self.s.add(message)
-        await self.s.flush()
-        return message
+    async def add(self, **values: Any) -> int | None:
+        """The id of the new row. None: the same message is already stored (Telegram repeats updates)."""
+        return await insert_new(self.s, StoredMessage, ["user_id", "chat_id", "message_id"], **values)
 
     async def list_for_chat(
         self,
@@ -362,6 +393,64 @@ class MessageRepo:
         if limit is not None:
             query = query.limit(limit)
         return (await self.s.scalars(query)).all()
+
+    async def for_dossier(self, user_id: int, chat_id: int, limit: int) -> list[DossierRow]:
+        """The newest messages of a chat, newest first."""
+        m = StoredMessage
+        media_type = select(MediaFile.media_type).where(MediaFile.message_id == m.id).limit(1).scalar_subquery()
+        query = select(m.message_id, m.timestamp, m.is_outgoing, m.text, m.deleted_at, m.edited_at, media_type)
+        query = query.where(m.user_id == user_id, m.chat_id == chat_id).order_by(m.timestamp.desc(), m.message_id.desc()).limit(limit)
+        return [DossierRow(*row) for row in await self.s.execute(query)]
+
+    async def page(
+        self, user_id: int, chat_id: int, *, since: datetime | None, until: datetime | None, after: StoredMessage | None, limit: int
+    ) -> list[StoredMessage]:
+        """The next `limit` messages of a chat, oldest first, beginning after the message `after`."""
+        query = select(StoredMessage).where(StoredMessage.user_id == user_id, StoredMessage.chat_id == chat_id)
+        if since is not None:
+            query = query.where(StoredMessage.timestamp >= since)
+        if until is not None:
+            query = query.where(StoredMessage.timestamp <= until)
+        if after is not None:
+            same_moment = and_(StoredMessage.timestamp == after.timestamp, StoredMessage.message_id > after.message_id)
+            query = query.where(StoredMessage.timestamp >= after.timestamp, or_(StoredMessage.timestamp > after.timestamp, same_moment))
+        query = query.order_by(StoredMessage.timestamp, StoredMessage.message_id).limit(limit)
+        return list((await self.s.scalars(query)).all())
+
+    async def by_ids(self, user_id: int, ids: Sequence[int]) -> list[StoredMessage]:
+        """At most ID_CHUNK messages by their database ids, oldest first."""
+        query = select(StoredMessage).where(StoredMessage.user_id == user_id, StoredMessage.id.in_(ids))
+        return list((await self.s.scalars(query.order_by(StoredMessage.timestamp, StoredMessage.message_id))).all())
+
+    async def beginnings(self, user_id: int, chat_id: int, message_ids: Collection[int], length: int) -> dict[int, str]:
+        """The first characters of the given messages (at most ID_CHUNK of them)."""
+        if not message_ids:
+            return {}
+        query = select(StoredMessage.message_id, func.substr(StoredMessage.text, 1, length)).where(
+            StoredMessage.user_id == user_id,
+            StoredMessage.chat_id == chat_id,
+            StoredMessage.message_id.in_(message_ids),
+            StoredMessage.text.is_not(None),
+        )
+        return {int(row[0]): str(row[1]) for row in await self.s.execute(query)}
+
+    async def mark_deleted(self, user_id: int, chat_id: int, message_ids: Sequence[int], now: datetime) -> list[StoredRef]:
+        """Mark (at most ID_CHUNK) messages as deleted. Returns those that were not marked before."""
+        query = select(StoredMessage.id, StoredMessage.message_id, StoredMessage.timestamp, StoredMessage.is_outgoing).where(
+            StoredMessage.user_id == user_id,
+            StoredMessage.chat_id == chat_id,
+            StoredMessage.message_id.in_(message_ids),
+            StoredMessage.deleted_at.is_(None),
+        )
+        found = [StoredRef(*row) for row in await self.s.execute(query)]
+        if found:
+            await self.s.execute(
+                update(StoredMessage)
+                .where(StoredMessage.id.in_([ref.id for ref in found]))
+                .values(deleted_at=now)
+                .execution_options(synchronize_session=False)
+            )
+        return found
 
     async def count(self, user_id: int, chat_id: int | None = None) -> int:
         query = select(func.count(StoredMessage.id)).where(StoredMessage.user_id == user_id)
@@ -413,8 +502,9 @@ class MessageRepo:
         result = await self.s.execute(delete(StoredMessage).where(*cond))
         return int(result.rowcount or 0)
 
-    async def user_ids_with_messages(self) -> list[int]:
-        return [int(v) for v in (await self.s.scalars(select(StoredMessage.user_id).distinct())).all()]
+    async def oldest_by_user(self) -> dict[int, datetime]:
+        rows = await self.s.execute(select(StoredMessage.user_id, func.min(StoredMessage.timestamp)).group_by(StoredMessage.user_id))
+        return {user_id: oldest for user_id, oldest in rows}
 
 
 class MediaRepo:
@@ -424,19 +514,22 @@ class MediaRepo:
     async def get(self, media_id: int) -> MediaFile | None:
         return await self.s.get(MediaFile, media_id)
 
-    async def owner_user_id(self, media_id: int) -> int | None:
-        return await self.s.scalar(
-            select(StoredMessage.user_id).join(MediaFile, MediaFile.message_id == StoredMessage.id).where(MediaFile.id == media_id)
-        )
-
-    async def set_status(self, media_id: int, status: str, file_path: str | None = None) -> None:
+    async def set_status(self, media_id: int, status: str, file_path: str | None = None, file_size: int | None = None) -> bool:
+        """False: there is no such file any more, its message was deleted."""
         values: dict[str, Any] = {"status": status}
         if file_path is not None:
             values["file_path"] = file_path
-        await self.s.execute(update(MediaFile).where(MediaFile.id == media_id).values(**values))
+        if file_size is not None:
+            values["file_size"] = file_size
+        result = await self.s.execute(update(MediaFile).where(MediaFile.id == media_id).values(**values))
+        return result.rowcount == 1
 
     async def pending(self, limit: int = 100) -> Sequence[MediaFile]:
         return (await self.s.scalars(select(MediaFile).where(MediaFile.status == "pending").order_by(MediaFile.id).limit(limit))).all()
+
+    async def give_up(self, before: datetime) -> None:
+        """Files waiting for their download since then will not come any more."""
+        await self.s.execute(update(MediaFile).where(MediaFile.status == "pending", MediaFile.created_at < before).values(status="failed"))
 
     async def stats(self, user_id: int) -> tuple[int, int]:
         row = (
@@ -489,13 +582,6 @@ class TaskRepo:
     async def running(self) -> Sequence[ActiveTask]:
         return (await self.s.scalars(select(ActiveTask).where(ActiveTask.status == "running"))).all()
 
-    async def running_for_user(self, user_id: int) -> Sequence[ActiveTask]:
-        return (
-            await self.s.scalars(
-                select(ActiveTask).where(ActiveTask.user_id == user_id, ActiveTask.status == "running").order_by(ActiveTask.started_at)
-            )
-        ).all()
-
     async def purge_finished(self, before: datetime) -> int:
         result = await self.s.execute(delete(ActiveTask).where(ActiveTask.status != "running", ActiveTask.finished_at < before))
         return int(result.rowcount or 0)
@@ -546,14 +632,9 @@ class ModerationRepo:
             )
         ).all()
 
-    async def active_for(self, chat_id: int, target_user_id: int) -> Moderation | None:
-        return await self.s.scalar(
-            select(Moderation).where(
-                Moderation.chat_id == chat_id,
-                Moderation.target_user_id == target_user_id,
-                Moderation.status == "active",
-            )
-        )
+    async def purge_finished(self, before: datetime) -> int:
+        result = await self.s.execute(delete(Moderation).where(Moderation.status != "active", Moderation.lifted_at < before))
+        return int(result.rowcount or 0)
 
     async def set_status(self, record_id: int, status: str, attempts: int | None = None) -> None:
         values: dict[str, Any] = {"status": status}
@@ -581,15 +662,10 @@ class GroupMemberRepo:
         self.s = session
 
     async def upsert(self, chat_id: int, user_id: int, username: str | None, first_name: str | None) -> None:
-        row = await self.s.scalar(select(GroupMember).where(GroupMember.chat_id == chat_id, GroupMember.user_id == user_id))
-        uname = username.lower() if username else None
-        if row is None:
-            self.s.add(GroupMember(chat_id=chat_id, user_id=user_id, username=uname, first_name=first_name))
-        else:
-            row.username = uname
-            row.first_name = first_name
-            row.updated_at = utcnow()
-        await self.s.flush()
+        names = {"username": username.lower() if username else None, "first_name": first_name}
+        if await insert_new(self.s, GroupMember, ["chat_id", "user_id"], chat_id=chat_id, user_id=user_id, **names) is None:
+            known = update(GroupMember).where(GroupMember.chat_id == chat_id, GroupMember.user_id == user_id)
+            await self.s.execute(known.values(**names, updated_at=utcnow()))
 
     async def find_by_username(self, chat_id: int, username: str) -> GroupMember | None:
         return await self.s.scalar(
@@ -598,6 +674,11 @@ class GroupMemberRepo:
             .order_by(GroupMember.updated_at.desc())
             .limit(1)
         )
+
+    async def purge_silent(self, since: datetime) -> int:
+        """Forget those who have not written since then."""
+        result = await self.s.execute(delete(GroupMember).where(GroupMember.updated_at < since))
+        return int(result.rowcount or 0)
 
 
 class AISettingsRepo:
@@ -608,11 +689,9 @@ class AISettingsRepo:
         return await self.s.scalar(select(AISettings).where(AISettings.user_id == user_id))
 
     async def get_or_create(self, user_id: int) -> AISettings:
+        await insert_new(self.s, AISettings, ["user_id"], user_id=user_id)
         row = await self.get(user_id)
-        if row is None:
-            row = AISettings(user_id=user_id)
-            self.s.add(row)
-            await self.s.flush()
+        assert row is not None
         return row
 
     async def reset(self, user_id: int) -> None:
@@ -626,18 +705,35 @@ class AIUsageRepo:
     async def get(self, user_id: int, day: date) -> AIUsage | None:
         return await self.s.scalar(select(AIUsage).where(AIUsage.user_id == user_id, AIUsage.day == day))
 
-    async def add(self, user_id: int, day: date, input_tokens: int, output_tokens: int) -> None:
-        """Counted by the database itself, so requests finished at the same moment are all counted."""
+    async def reserve(self, user_id: int, day: date, max_requests: int = 0, max_tokens: int = 0) -> bool:
+        """Count one more request unless a limit of the day is reached (0 = no limit).
+
+        The database checks and counts in one step: requests started at the same moment cannot slip past the limit.
+        """
         await insert_new(self.s, AIUsage, ["user_id", "day"], user_id=user_id, day=day, requests=0, input_tokens=0, output_tokens=0)
+        query = update(AIUsage).where(AIUsage.user_id == user_id, AIUsage.day == day)
+        if max_requests:
+            query = query.where(AIUsage.requests < max_requests)
+        if max_tokens:
+            query = query.where(AIUsage.input_tokens + AIUsage.output_tokens < max_tokens)
+        result = await self.s.execute(query.values(requests=AIUsage.requests + 1))
+        return result.rowcount == 1
+
+    async def add(self, user_id: int, day: date, *, requests: int = 0, input_tokens: int = 0, output_tokens: int = 0) -> None:
+        """Correct the numbers of a counted request: its tokens, or -1 to give it back."""
         await self.s.execute(
             update(AIUsage)
             .where(AIUsage.user_id == user_id, AIUsage.day == day)
             .values(
-                requests=AIUsage.requests + 1,
+                requests=AIUsage.requests + requests,
                 input_tokens=AIUsage.input_tokens + input_tokens,
                 output_tokens=AIUsage.output_tokens + output_tokens,
             )
         )
+
+    async def purge_older_than(self, day: date) -> int:
+        result = await self.s.execute(delete(AIUsage).where(AIUsage.day < day))
+        return int(result.rowcount or 0)
 
 
 PAYMENT_ACTIONS = ("pro.paid", "gift.created", "gift.redeemed", "donate.paid")  # the income history: never purged
@@ -652,13 +748,10 @@ class LogRepo:
         await self.s.flush()
 
     async def payment_known(self, tx: str) -> bool:
-        query = select(ActionLog.id).where(ActionLog.action.in_(PAYMENT_ACTIONS), ActionLog.details["tx"].as_string() == tx)
-        return await self.s.scalar(query.limit(1)) is not None
-
-    async def recent(self, user_id: int, limit: int = 10) -> Sequence[ActionLog]:
-        return (
-            await self.s.scalars(select(ActionLog).where(ActionLog.user_id == user_id).order_by(ActionLog.created_at.desc()).limit(limit))
-        ).all()
+        """Looks for the text: the JSON functions of a database fail on a damaged entry, and no payment would be counted any more."""
+        looks_like = cast(ActionLog.details, Text).contains(json.dumps({"tx": tx})[1:-1], autoescape=True)
+        found = await self.s.scalars(select(ActionLog.details).where(ActionLog.action.in_(PAYMENT_ACTIONS), looks_like))
+        return any(details.get("tx") == tx for details in found)
 
     async def purge_older_than(self, before: datetime) -> int:
         result = await self.s.execute(delete(ActionLog).where(ActionLog.created_at < before, ActionLog.action.not_in(PAYMENT_ACTIONS)))

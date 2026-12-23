@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
-from app.commands.implementations.common import no_args, target_of
+from app.commands.implementations.common import ALL_WORDS, no_args, target_of
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
 from app.services.spam_service import MAX_TEXT_LENGTH
@@ -79,10 +79,11 @@ async def start_spam(services, target, text: str, count: int, interval: float) -
 
 
 def parse_unspam(parsed: ParsedCommand) -> bool:
+    """True = in every chat."""
     values = [t.value.lower() for t in parsed.tokens]
     if not values:
         return False
-    if values == ["all"]:
+    if len(values) == 1 and values[0] in ALL_WORDS:
         return True
     raise UsageError("usage.too_many_args")
 
@@ -157,9 +158,9 @@ def register(registry: CommandRegistry, max_count: int, min_interval: float, max
             cooldown=2,
         )
     )
-    registry.add(CommandSpec("unspam", "spam", unspam, ALL, parse=parse_unspam, toggleable=False))
+    registry.add(CommandSpec("unspam", "spam", unspam, ALL, parse=parse_unspam, toggleable=False, turns_off=True))
     registry.add(CommandSpec("echo", "echo", echo, PERSONAL, parse=no_args, sends_to_chat=True))
-    registry.add(CommandSpec("unecho", "echo", unecho, PERSONAL, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("unecho", "echo", unecho, PERSONAL, parse=no_args, toggleable=False, turns_off=True))
     registry.add(
         CommandSpec(
             "print",
@@ -171,4 +172,4 @@ def register(registry: CommandRegistry, max_count: int, min_interval: float, max
             sends_to_chat=True,
         )
     )
-    registry.add(CommandSpec("unprint", "print", unprint, PERSONAL, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("unprint", "print", unprint, PERSONAL, parse=no_args, toggleable=False, turns_off=True))

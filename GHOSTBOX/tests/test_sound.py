@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import subprocess
 
 import httpx
 import pytest
 from aiogram.methods import SendVoice
-from aiogram.types import Voice
+from aiogram.types import Audio, Message, Voice
 
 from app.commands.implementations import sound as sound_command
-from app.services.sound_service import SoundService
+from app.services.sound_service import MAX_DOWNLOAD, MAX_SOUNDS, SoundError, SoundService
 from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
 from tests.test_business import connect, dm_texts
 
@@ -114,3 +115,46 @@ async def test_clear_deletes_every_sound_after_confirmation(app: App) -> None:
     assert "удалены (2)" in (app.owner_dm().require_message(confirm.message_id).text or "")
     await app.owner.send(".sound list")
     assert "нет звуков" in dm_texts(app)[-1]
+
+
+def voice_message(app: App, number: int) -> Message:
+    message = app.owner_dm().messages[-1]
+    return message.model_copy(update={"voice": Voice(file_id=f"v{number}", file_unique_id=f"u{number}", duration=1)})
+
+
+async def test_sounds_added_at_the_same_moment_are_all_kept_up_to_the_limit(app: App) -> None:
+    await app.owner.send("/start")
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    sound = app.services.sound
+
+    async def add(number: int) -> str:
+        try:
+            await sound.add_from_message(owner.id, OWNER_ID, f"звук {number}", voice_message(app, number), "")
+        except SoundError as exc:
+            return exc.key
+        return "ok"
+
+    results = await asyncio.gather(*(add(number) for number in range(MAX_SOUNDS + 5)))
+    saved = sound.sounds(await app.services.settings.prefs(owner.id))
+    assert sorted(results) == ["ok"] * MAX_SOUNDS + ["sound.full"] * 5
+    assert len(saved) == MAX_SOUNDS and all(file_id == f"v{name.split()[1]}" for name, file_id in saved.items())
+
+    known = next(iter(saved))
+    await sound.add_from_message(owner.id, OWNER_ID, known, voice_message(app, 999), "")
+    assert sound.sounds(await app.services.settings.prefs(owner.id))[known] == "v999", "a sound can be replaced in a full set"
+
+    removed = await asyncio.gather(*(sound.delete(owner.id, name) for name in saved))
+    assert all(removed) and not sound.sounds(await app.services.settings.prefs(owner.id))
+
+
+async def test_a_file_that_is_too_big_or_broken_is_explained(app: App) -> None:
+    await connect(app)
+    partner, owner = app.partner_in_business_chat(), app.owner_in_business_chat()
+    app.env.world.files["big"] = b"x" * (MAX_DOWNLOAD + 1)
+    app.env.world.files["text"] = b"this is not a sound"
+    for file_id, expected in (("big", "слишком большой"), ("text", "не получилось превратить")):
+        await partner.send(None, fields={"audio": Audio(file_id=file_id, file_unique_id=file_id, duration=2)})
+        await owner.reply(partner.chat.messages[-1], ".sound add бу")
+        assert expected in dm_texts(app)[-1].lower(), dm_texts(app)[-1]
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert not app.services.sound.sounds(await app.services.settings.prefs(user.id))

@@ -33,7 +33,7 @@
   .day { text-align: center; margin: 14px 0 8px; }
   .day span { display: inline-block; padding: 3px 12px; border-radius: 12px; font-size: 12px;
               background: rgba(139, 92, 246, .14); color: var(--accent); border: 1px solid rgba(139, 92, 246, .22); }
-  .msg { display: flex; margin: 3px 0; }
+  .msg { display: flex; margin: 3px 0; content-visibility: auto; contain-intrinsic-size: auto 46px; }
   .msg.out { justify-content: flex-end; }
   .bubble { max-width: 80%; background: var(--in); border: 1px solid var(--in-line); border-radius: 16px 16px 16px 6px;
             padding: 6px 10px 4px; overflow-wrap: anywhere; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
@@ -77,34 +77,7 @@
   </div>
 </header>
 <main>
-{% for item in items %}
-{% if item.kind == "day" %}
-  <div class="day"><span>{{ item.label }}</span></div>
-{% else %}
-{% set m = item.message %}
-{% set is_picture = m.media and m.media.href and m.media.kind in ("photo", "video", "animation", "video_note") %}
-  <div class="msg{% if m.outgoing %} out{% endif %}{% if m.deleted %} deleted{% endif %}">
-    <div class="bubble{% if is_picture %} photo{% endif %}">
-      {% if m.reply %}<div class="reply">{{ m.reply }}</div>{% endif %}
-      {% if m.media %}
-      <div class="media">
-        {% if m.media.href %}
-          {% if m.media.kind == "photo" %}<img src="{{ m.media.href }}" alt="{{ labels.photo }}">
-          {% elif m.media.kind == "sticker" and m.media.ext == ".webp" %}<img class="sticker" src="{{ m.media.href }}" alt="sticker">
-          {% elif m.media.kind in ("video", "animation", "video_note", "sticker") %}<video src="{{ m.media.href }}" controls playsinline preload="metadata"></video>
-          {% elif m.media.kind in ("voice", "audio") %}<audio src="{{ m.media.href }}" controls preload="none"></audio>
-          {% else %}<a class="file" href="{{ m.media.href }}" download="{{ m.media.name }}">📎 {{ m.media.name }}</a>{% endif %}
-        {% else %}
-          <div class="missing">📎 {{ m.media.kind }} — {{ m.media.reason }}</div>
-        {% endif %}
-      </div>
-      {% endif %}
-      {% if m.text %}<div class="text">{{ m.text }}</div>{% endif %}
-      <div class="meta">{% if m.deleted %}<span class="del">👻 {{ labels.deleted }}</span> · {% endif %}{% if m.edited %}{{ labels.edited }} · {% endif %}{{ m.time }}</div>
-    </div>
-  </div>
-{% endif %}
-{% endfor %}
+{{ messages }}
 </main>
 <footer>{{ labels.saved_by }} <b>GHOSTBOX</b></footer>
 </body>

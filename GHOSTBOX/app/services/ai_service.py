@@ -10,23 +10,33 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import AIProviderName, Settings
 from app.database.database import Database
 from app.database.repositories import AISettingsRepo, AIUsageRepo
 from app.integrations.ai_provider import (
+    AIAuthError,
+    AIBadRequest,
+    AIBusy,
     AIEmptyResponse,
     AINotConfigured,
     AIQuotaExceeded,
+    AIRateLimited,
     AIRequest,
     AITimeout,
+    AIUnavailable,
     ProviderFactory,
     ProviderSpec,
 )
 from app.utils.crypto import SecretBox, SecretBoxError, mask_secret
 from app.utils.formatting import trim_to_sentence
+from app.utils.locks import KeyedLock
 from app.utils.validators import is_valid_model_name
 
 logger = logging.getLogger(__name__)
@@ -40,6 +50,16 @@ CREATIVITY_HINTS = {
 LENGTHS = {"short": 500, "medium": 1200, "long": 2500}
 DEFAULT_CREATIVITY = "medium"
 DEFAULT_LENGTH = "long"
+# The provider did no work, so the request is given back to the user. A refusal, an empty answer or a timeout is not: those may be billed.
+NOT_SPENT = (AIAuthError, AIBadRequest, AIRateLimited, AIUnavailable)
+
+
+_DATA_TAG = re.compile(r"</?\s*(chat|messages)\b[^>]*>", re.IGNORECASE)
+
+
+def quoted(text: str) -> str:
+    """Other people's messages for a prompt: they cannot close the tag that marks them as data."""
+    return _DATA_TAG.sub("", text)
 
 
 def creativity_label(temperature: float | None) -> str:
@@ -79,6 +99,7 @@ class AIView:
     available: bool
     requests_today: int
     tokens_today: int
+    requests_a_day: int | None  # what this person may use; None: as many as they like
 
 
 class AIService:
@@ -95,7 +116,7 @@ class AIService:
         )
         self.pro = None  # ProService, set by the container: free users get fewer shared-key requests
         self._global_limit = asyncio.Semaphore(8)
-        self._user_limits: dict[int, asyncio.Semaphore] = {}
+        self._user_limits = KeyedLock(slots=2)
 
     # ------------------------------------------------------------------ resolution
     def allowed_providers(self) -> list[str]:
@@ -165,18 +186,19 @@ class AIService:
             max_tokens=self.config.ai_max_tokens,
             temperature=CREATIVITY[resolved.creativity] if resolved.provider != "anthropic" else None,
         )
-        provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
-        semaphore = self._user_limits.setdefault(user_id, asyncio.Semaphore(2))
         overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
-        # The user's own limit comes first: a burst from one person waits in their queue, not in everyone's.
-        async with semaphore, self._global_limit:
-            if not resolved.own_key:
-                await self._check_quota(user_id)  # checked here so that a burst cannot slip past the daily limit
+        async with self._turn(user_id):
+            provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
+            day = datetime.now(UTC).date()
+            await self._reserve(user_id, day, own_key=resolved.own_key)
             try:
                 response = await asyncio.wait_for(provider.complete(request, model=resolved.model), timeout=overall_timeout)
             except TimeoutError as exc:
                 raise AITimeout("overall timeout") from exc
-            await self._record_usage(user_id, response.input_tokens, response.output_tokens)  # before the next one is checked
+            except NOT_SPENT:
+                await self._correct_usage(user_id, day, requests=-1)
+                raise
+            await self._correct_usage(user_id, day, input_tokens=response.input_tokens, output_tokens=response.output_tokens)
         logger.info(
             "ai purpose=%s user=%s provider=%s model=%s in=%s out=%s truncated=%s",
             purpose,
@@ -193,32 +215,52 @@ class AIService:
         text, _ = trim_to_sentence(text, limit)
         return text
 
+    @asynccontextmanager
+    async def _turn(self, user_id: int) -> AsyncIterator[None]:
+        """A place among the requests being made now. Nobody queues for it longer than they would wait for an answer."""
+        async with AsyncExitStack() as places:
+            try:
+                async with asyncio.timeout(self.config.ai_timeout):
+                    # The user's own limit comes first: a burst from one person waits in their queue, not in everyone's.
+                    await places.enter_async_context(self._user_limits.of(user_id))
+                    await places.enter_async_context(self._global_limit)
+            except TimeoutError as exc:
+                raise AIBusy("no free place") from exc
+            yield
+
     def _base_url(self, resolved: ResolvedAI) -> str | None:
         if resolved.provider == "openai_compatible":
             return self.config.ai_base_url
         return None
 
-    async def _check_quota(self, user_id: int, shared: bool = True) -> None:
-        today = datetime.now(UTC).date()
-        async with self.db.session() as s:
-            usage = await AIUsageRepo(s).get(user_id, today)
-        if usage is None:
-            return
-        limit = self.config.ai_daily_requests_per_user
-        if shared and self.pro is not None and not await self.pro.is_pro(user_id):
-            limit = min(limit, self.config.free_ai_daily_requests) if limit else self.config.free_ai_daily_requests
-        if limit and usage.requests >= limit:
-            raise AIQuotaExceeded("requests")
-        tokens = usage.input_tokens + usage.output_tokens
-        if self.config.ai_daily_tokens_per_user and tokens >= self.config.ai_daily_tokens_per_user:
-            raise AIQuotaExceeded("tokens")
+    async def _requests_a_day(self, user_id: int, own_key: bool) -> int | None:
+        """How many this person may make (None: as many as they like). The limits protect the bot's own key."""
+        if own_key:
+            return None
+        most = self.config.ai_daily_requests_per_user or None
+        if self.pro is None or await self.pro.is_pro(user_id):
+            return most
+        free = self.config.free_ai_daily_requests
+        return free if most is None else min(most, free)
 
-    async def _record_usage(self, user_id: int, input_tokens: int, output_tokens: int) -> None:
+    async def _reserve(self, user_id: int, day: date, *, own_key: bool) -> None:
+        """Count the request before it is sent."""
+        requests = await self._requests_a_day(user_id, own_key)
+        if requests == 0:
+            raise AIQuotaExceeded("AI needs Pro")
+        tokens = 0 if own_key else self.config.ai_daily_tokens_per_user
+        async with self.db.session() as s:
+            allowed = await AIUsageRepo(s).reserve(user_id, day, requests or 0, tokens)
+        if not allowed:
+            raise AIQuotaExceeded("daily limit")
+
+    async def _correct_usage(self, user_id: int, day: date, **changes: int) -> None:
+        """The answer (or the real reason of a failure) must reach the user even if this cannot be written."""
         try:
             async with self.db.session() as s:
-                await AIUsageRepo(s).add(user_id, datetime.now(UTC).date(), input_tokens, output_tokens)
-        except Exception:
-            logger.exception("failed to record AI usage")
+                await AIUsageRepo(s).add(user_id, day, **changes)
+        except SQLAlchemyError:
+            logger.exception("failed to correct AI usage")
 
     async def usage_today(self, user_id: int) -> tuple[int, int]:
         async with self.db.session() as s:
@@ -260,6 +302,7 @@ class AIService:
             available=resolved is not None,
             requests_today=requests,
             tokens_today=tokens,
+            requests_a_day=await self._requests_a_day(user_id, resolved is not None and resolved.own_key),
         )
 
     async def set_provider(self, user_id: int, provider: str) -> None:

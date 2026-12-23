@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import httpx
 
 from app.integrations.ai_provider import AIError
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ class MemeSource:
     def __init__(self, subreddits: list[str], timeout: float = 15.0, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.subreddits = subreddits
         self._client = httpx.AsyncClient(timeout=timeout, transport=transport, headers={"User-Agent": "GHOSTBOX-bot"})
-        self._recent: dict[tuple[int, int], deque[str]] = {}
+        self._recent: RecentDict[tuple[int, int], deque[str]] = RecentDict(2_000)
 
     async def pick(self, key: tuple[int, int]) -> Meme:
         recent = self._recent.setdefault(key, deque(maxlen=RECENT_PER_CHAT))
@@ -52,8 +53,8 @@ class MemeSource:
         try:
             response = await self._client.get(API_URL.format(subreddit=subreddit, count=BATCH))
             response.raise_for_status()
-            posts = response.json().get("memes", [])
-        except (httpx.HTTPError, ValueError) as exc:
+            posts = list(response.json()["memes"])
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:  # the last three: not the answer we know
             logger.info("meme source %s failed: %s", subreddit, exc)
             return []
         memes = [

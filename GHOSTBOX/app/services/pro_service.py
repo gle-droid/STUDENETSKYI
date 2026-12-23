@@ -10,19 +10,24 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
+from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramServerError
+from aiogram.methods import SendMessage
 from sqlalchemy import select
 
 from app.config import Settings
 from app.database.models import User, UserSetting
 from app.i18n import t
+from app.integrations.telegram import FloodWaitTooLong, call_with_retry
+from app.keyboards.common import renew_markup
 from app.services.channel_gate import ChannelGate
-from app.services.settings_service import SettingsService
+from app.services.settings_service import AlsoSave, SettingsService
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +78,7 @@ class ProService:
         self.config = config
         self.channel = channel
         self.on_trial: Callable[[int], Awaitable[int]] | None = None  # referral reward, set by the container
-        self._lock = asyncio.Lock()  # days are added one change at a time, or one of two payments would be lost
+        self.lock = asyncio.Lock()  # days are added one change at a time, or one of two payments would be lost
         self.payments = asyncio.Lock()  # "is it recorded?" and "record it" of one payment go together
 
     async def until(self, user_id: int) -> int:
@@ -101,11 +106,10 @@ class ProService:
             return False
         if (await self.settings.prefs(user_id)).get("pro.trial_used"):
             return False
-        async with self._lock:
+        async with self.lock:
             if (await self.settings.prefs(user_id)).get("pro.trial_used"):
                 return False  # another update of the same user was faster
-            await self.settings.set(user_id, "pro.trial_used", True)
-            await self._extend(user_id, int(time.time()) + self.config.pro_trial_days * 86400)
+            await self._extend(user_id, int(time.time()) + self.config.pro_trial_days * 86400, {"pro.trial_used": True})
         if self.on_trial is not None:
             try:
                 await self.on_trial(user_id)
@@ -113,39 +117,39 @@ class ProService:
                 logger.exception("referral reward failed for user %s", user_id)
         return True
 
-    async def add_days(self, user_id: int, days: int) -> int:
-        """Add days to the time left (or from now). Returns the new expiry."""
-        async with self._lock:
-            return await self._extend(user_id, max(await self.until(user_id), int(time.time())) + days * 86400)
+    async def add_days(self, user_id: int, days: int, reason: Mapping[str, Any] | None = None) -> int:
+        """Add days to the time left (or from now). `reason`: the settings that tell what they were given for. Returns the new expiry."""
+        async with self.lock:
+            return await self._extend(user_id, max(await self.until(user_id), int(time.time())) + days * 86400, reason)
 
-    async def paid(self, user_id: int, expires_at: datetime | int | None = None, days: int = 30) -> int:
+    async def paid(self, user_id: int, expires_at: datetime | int | None = None, days: int = 30, record: AlsoSave | None = None) -> int:
         """Record a payment (first one, a renewal or a 3/6/12-month plan). Returns the new expiry.
+
+        `record` writes the payment down together with the days, so it is never counted twice.
 
         The paid days are added to the time left, so buying a plan while Pro is active never
         loses days. A renewal of an old Stars subscription also respects Telegram's expiry date.
         """
-        async with self._lock:
+        async with self.lock:
             target = max(await self.until(user_id), int(time.time())) + days * 86400
             if isinstance(expires_at, datetime):
                 target = max(target, int(expires_at.replace(tzinfo=expires_at.tzinfo or UTC).timestamp()))
             elif isinstance(expires_at, int) and expires_at > 0:
                 target = max(target, expires_at)
-            return await self._extend(user_id, target)
+            return await self._extend(user_id, target, also=record)
 
     async def extend_to(self, user_id: int, target: int) -> int:
-        async with self._lock:
+        async with self.lock:
             return await self._extend(user_id, target)
 
-    async def _extend(self, user_id: int, target: int) -> int:
-        current = await self.until(user_id)
-        new = max(current, target)
-        await self.settings.set(user_id, "pro.until", new)
+    async def _extend(self, user_id: int, target: int, reason: Mapping[str, Any] | None = None, also: AlsoSave | None = None) -> int:
+        """Saved together with the reason: nobody uses up the trial or a bonus without getting its days."""
+        new = max(await self.until(user_id), target)
+        await self.settings.set_many(user_id, {**(reason or {}), "pro.until": new}, also)
         return new
 
     async def remind(self, bot: Bot) -> int:
         """Tell users a day before Pro (or the trial) ends, and once when it has ended. Returns messages sent."""
-        from app.handlers.pro import renew_markup
-
         now = int(time.time())
         sent = 0
         async with self.settings.db.session() as s:
@@ -172,12 +176,16 @@ class ProService:
             prefs = await self.settings.prefs(user_id)
             if int(prefs.get(key) or 0) == until:
                 continue  # already told about this expiry
-            await self.settings.set(user_id, key, until)
             lang = self.settings.resolve_language(prefs, language_code)
             date = datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y %H:%M UTC")
+            message = SendMessage(chat_id=telegram_id, text=t(lang, stage, until=date), reply_markup=renew_markup(lang))
             try:
-                await bot.send_message(telegram_id, t(lang, stage, until=date), reply_markup=renew_markup(lang))
+                await call_with_retry(partial(bot, message))
                 sent += 1
-            except TelegramAPIError as exc:
+            except (TelegramNetworkError, TelegramServerError, FloodWaitTooLong) as exc:
+                logger.warning("Pro reminders are put off, Telegram is not available: %s", exc)
+                break  # the next run goes on from this user
+            except TelegramAPIError as exc:  # e.g. the user blocked the bot: there is no point in trying again
                 logger.info("cannot send Pro reminder to user %s: %s", user_id, exc)
+            await self.settings.set(user_id, key, until)
         return sent

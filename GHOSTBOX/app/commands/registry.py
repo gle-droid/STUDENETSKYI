@@ -73,6 +73,7 @@ class CommandSpec:
     sends_to_chat: bool = False  # in business chats needs the can_reply right
     cooldown: float = 0.0  # seconds between uses per (user, chat)
     toggleable: bool = True  # can be switched off in settings
+    turns_off: bool = False  # only stops something: always allowed (without Pro, in a forbidden chat, with the feature off)
     hidden: bool = False
 
     def requirements_for(self, kind: ChatKind) -> frozenset[Requirement]:

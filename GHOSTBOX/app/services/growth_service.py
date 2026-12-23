@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import time
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -14,6 +15,7 @@ from sqlalchemy import select, update
 from app.config import Settings
 from app.database.database import Database
 from app.database.models import GiftCode, User, utcnow
+from app.database.repositories import SettingsRepo
 from app.i18n import t
 from app.integrations.telegram import notify_user
 from app.services.audit import AuditLog
@@ -25,10 +27,15 @@ logger = logging.getLogger(__name__)
 
 REF_PREFIX = "ref_"
 GIFT_PREFIX = "gift_"
+MAX_ID = 2**31 - 1  # what an id column can hold: anybody can type any number into a /start link
 
 
 def share_url(link: str, text: str) -> str:
     return f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(text, safe='')}"
+
+
+def new_gift(buyer_id: int, months: int, days: int, stars: int) -> GiftCode:
+    return GiftCode(code=secrets.token_urlsafe(9), buyer_id=buyer_id, months=months, days=days, stars=stars)
 
 
 @dataclass(frozen=True)
@@ -64,7 +71,7 @@ class GrowthService:
             referrer_id = int(payload.removeprefix(REF_PREFIX))
         except ValueError:
             return
-        if referrer_id == user.id:
+        if referrer_id == user.id or not 0 < referrer_id <= MAX_ID:
             return
         async with self.db.session() as s:
             exists = await s.get(User, referrer_id)
@@ -78,9 +85,8 @@ class GrowthService:
         referrer_id = int(prefs.get("ref.by") or 0)
         if not referrer_id or prefs.get("ref.rewarded"):
             return 0
-        await self.settings.set(user_id, "ref.rewarded", True)
         days = self.config.ref_bonus_days
-        await self.pro.add_days(user_id, days)
+        await self.pro.add_days(user_id, days, {"ref.rewarded": True})
 
         referrer = await self._user(referrer_id)
         if referrer is None:
@@ -88,14 +94,16 @@ class GrowthService:
         async with self._lock:
             ref_prefs = await self.settings.prefs(referrer_id)
             count = int(ref_prefs.get("ref.count") or 0) + 1
-            await self.settings.set(referrer_id, "ref.count", count)
+            until = None  # invited enough people already: counted, but without days
             if count <= self.config.ref_max_rewards:
-                await self.settings.set(referrer_id, "ref.days", int(ref_prefs.get("ref.days") or 0) + days)
+                earned = {"ref.count": count, "ref.days": int(ref_prefs.get("ref.days") or 0) + days}
+                until = await self.pro.add_days(referrer_id, days, earned)
+            else:
+                await self.settings.set(referrer_id, "ref.count", count)
         lang = self.settings.resolve_language(ref_prefs, referrer.language_code)
         invited = await self._user(user_id)
         name = h((invited.first_name or invited.username or "?") if invited else "?")
-        if count <= self.config.ref_max_rewards:
-            until = await self.pro.add_days(referrer_id, days)
+        if until is not None:
             text = t(lang, "ref.rewarded", name=name, days=days, until=_date(until))
         else:
             text = t(lang, "ref.joined_no_bonus", name=name, max=self.config.ref_max_rewards)
@@ -105,28 +113,41 @@ class GrowthService:
 
     # ------------------------------------------------------------------ gifts
     async def create_gift(self, buyer_id: int, months: int, days: int, stars: int, tx: str) -> str:
-        code = secrets.token_urlsafe(9)
+        gift = new_gift(buyer_id, months, days, stars)
+        code = gift.code
         async with self.db.session() as s:
-            s.add(GiftCode(code=code, buyer_id=buyer_id, months=months, days=days, stars=stars))
-        await self.audit.log(buyer_id, "gift.created", months=months, stars=stars, tx=tx)
+            s.add(gift)
+            await self.audit.log_in(s, buyer_id, "gift.created", months=months, stars=stars, tx=tx)
         return code
 
-    async def redeem(self, user: User, code: str) -> GiftResult:
+    async def unopened_gifts(self, buyer_id: int, limit: int = 5) -> list[tuple[str, int]]:
+        """(link, months) of the paid gifts nobody has received yet, the newest first."""
+        query = select(GiftCode.code, GiftCode.months).where(GiftCode.buyer_id == buyer_id, GiftCode.redeemed_at.is_(None))
         async with self.db.session() as s:
-            gift = (await s.execute(select(GiftCode).where(GiftCode.code == code))).scalar_one_or_none()
-            if gift is None:
-                return GiftResult("not_found")
-            if gift.buyer_id == user.id:
-                return GiftResult("own")
-            claimed = await s.execute(
-                update(GiftCode)
-                .where(GiftCode.id == gift.id, GiftCode.redeemed_by.is_(None))
-                .values(redeemed_by=user.id, redeemed_at=utcnow())
-            )
-            if claimed.rowcount != 1:
-                return GiftResult("used")
-            buyer_id, days, months = gift.buyer_id, gift.days, gift.months
-        until = await self.pro.add_days(user.id, days)
+            rows = (await s.execute(query.order_by(GiftCode.id.desc()).limit(limit))).all()
+        return [(self.link(GIFT_PREFIX + code), months) for code, months in rows]
+
+    async def redeem(self, user: User, code: str) -> GiftResult:
+        async with self.pro.lock:
+            left = max(await self.pro.until(user.id), int(time.time()))
+            async with self.db.session() as s:  # the code and the days in one piece: a gift is never used up for nothing
+                gift = (await s.execute(select(GiftCode).where(GiftCode.code == code))).scalar_one_or_none()
+                if gift is None:
+                    return GiftResult("not_found")
+                if gift.buyer_id == user.id:
+                    return GiftResult("own")
+                # By the date: `redeemed_by` becomes empty again when that person deletes their data.
+                claimed = await s.execute(
+                    update(GiftCode)
+                    .where(GiftCode.id == gift.id, GiftCode.redeemed_at.is_(None))
+                    .values(redeemed_by=user.id, redeemed_at=utcnow())
+                )
+                if claimed.rowcount != 1:
+                    return GiftResult("used")
+                buyer_id, days, months = gift.buyer_id, gift.days, gift.months
+                until = left + days * 86400
+                await SettingsRepo(s).set(user.id, "pro.until", until)
+            self.settings.forget(user.id)
         await self.audit.log(user.id, "gift.redeemed", months=months)
         buyer = await self._user(buyer_id) if buyer_id else None
         if buyer is not None:

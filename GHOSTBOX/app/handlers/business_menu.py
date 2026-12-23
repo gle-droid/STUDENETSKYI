@@ -4,24 +4,27 @@ from __future__ import annotations
 
 import math
 import time
+from datetime import UTC, datetime
+from typing import Any
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, menu_message, replace_text, start_refusal
 from app.handlers.states import GhostInput
 from app.i18n import t
 from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb
 from app.services.business_service import USED_RIGHTS
-from app.services.chat_modes import ECHO, SOKRAT
+from app.services.chat_modes import ECHO, FEATURE_OF_MODE, GHOST, SOKRAT, VANISH
 from app.services.ghost_service import REPLY_TTL, ghost_markup, ghost_prompt_markup
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
+from app.ui.texts import feature_title
 from app.utils.formatting import fmt_datetime, h, truncate
 
 router = Router(name="business_menu")
@@ -116,11 +119,33 @@ async def chats_screen(services: Services, user: User, lang: str, prefs: Prefs, 
     return Screen("business", "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
+def active_modes(services: Services, lang: str, prefs: Prefs, modes: dict[str, dict[str, Any]]) -> list[str]:
+    """What is on in a chat, as readable lines: "🔇 Мут — до 12:30"."""
+    lines = []
+    for mode, config in modes.items():
+        until = config.get("until")
+        if isinstance(until, (int, float)) and until <= time.time():
+            continue  # over: the row is cleaned up with the next message
+        feature = services.registry.feature(FEATURE_OF_MODE.get(mode, mode))
+        if feature is None:
+            continue  # a mode of a feature that no longer exists
+        title = h(t(lang, "chats.mode_vanish") if mode == VANISH else feature_title(lang, feature))
+        if not prefs.feature_on(feature.key):
+            title = t(lang, "chats.mode_paused", title=title)
+        elif isinstance(until, (int, float)):
+            when = fmt_datetime(datetime.fromtimestamp(until, UTC), str(prefs.get("timezone")))
+            title = t(lang, "chats.mode_until", title=title, time=when)
+        lines.append(title)
+    return lines
+
+
 async def chat_screen(services: Services, user: User, lang: str, chat_id: int, page: int) -> Screen | None:
     chat, count, modes = await services.business.chat_overview(user.id, chat_id)
     if chat is None:
         return None
+    prefs = await services.settings.prefs(user.id)
     title = chat.chat_title or str(chat.chat_id)
+    active = active_modes(services, lang, prefs, modes)
     text = t(
         lang,
         "chats.detail",
@@ -128,8 +153,7 @@ async def chat_screen(services: Services, user: User, lang: str, chat_id: int, p
         chat_id=chat.chat_id,
         status=t(lang, "chats.allowed" if chat.is_allowed else "chats.blocked"),
         count=count,
-        echo=t(lang, "on" if modes.get(ECHO) else "off"),
-        sokrat=t(lang, "on" if modes.get(SOKRAT) else "off"),
+        modes="\n".join(active) or t(lang, "chats.no_modes"),
     )
     buttons = [
         [
@@ -139,14 +163,15 @@ async def chat_screen(services: Services, user: User, lang: str, chat_id: int, p
         ],
         [
             btn(
-                t(lang, "chats.btn_echo", state=t(lang, "on" if modes.get(ECHO) else "off")),
+                t(lang, "chats.btn_echo", state=t(lang, "on" if ECHO in modes else "off")),
                 ChatCb(action="echo", chat_id=chat_id, page=page).pack(),
             ),
             btn(
-                t(lang, "chats.btn_sokrat", state=t(lang, "on" if modes.get(SOKRAT) else "off")),
+                t(lang, "chats.btn_sokrat", state=t(lang, "on" if SOKRAT in modes else "off")),
                 ChatCb(action="sokrat", chat_id=chat_id, page=page).pack(),
             ),
         ],
+        *([[btn(t(lang, "chats.btn_modes_off"), ChatCb(action="modes_off", chat_id=chat_id, page=page).pack(), DANGER)]] if active else []),
         [btn(t(lang, "chats.btn_archive"), ArcCb(action="opt", chat_id=chat_id).pack(), PRIMARY)],
         [btn(t(lang, "chats.btn_clear"), ChatCb(action="clear", chat_id=chat_id, page=page).pack(), DANGER)],
         [btn(t(lang, "btn.back"), ChatCb(action="list", page=page).pack(), DANGER)],
@@ -182,6 +207,10 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
     notice = None
     if action in {"mode_all", "mode_wl"}:
         await business.set_chat_mode(user.id, "all" if action == "mode_all" else "whitelist")
+        if action == "mode_wl":  # every chat is forbidden until it is ticked again: nothing may keep running there
+            for handle in services.tasks.find(user.id):
+                if handle.business_connection_id is not None:
+                    await services.tasks.cancel(handle.task_id)
         prefs = await services.settings.prefs(user.id)
         action = "list"
     if action == "list":
@@ -197,30 +226,34 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
     if action == "allow_now":  # button under "chat not allowed" notice
         await business.set_chat_allowed(user.id, chat_id, True)
         await services.audit.log(user.id, "chat.allowed", chat_id=chat_id, allowed=True)
-        if callback.message is not None and isinstance(callback.message, Message):
-            try:
-                await callback.message.edit_text(t(lang, "dispatch.chat_allowed_now", chat=h(chat.chat_title or str(chat_id))))
-            except TelegramBadRequest:
-                pass
+        await replace_text(callback, t(lang, "dispatch.chat_allowed_now", chat=h(chat.chat_title or str(chat_id))))
         await answer(callback, t(lang, "chats.allowed_ok"))
         return
     if action in {"allow", "block"}:
         await business.set_chat_allowed(user.id, chat_id, action == "allow")
         await services.audit.log(user.id, "chat.allowed", chat_id=chat_id, allowed=action == "allow")
-        notice = t(lang, "chats.allowed_ok") if action == "allow" else None
-    elif action == "echo":
-        if await services.echo.is_enabled(user.id, chat_id):
-            await services.echo.disable(user.id, chat_id)
+        if action == "block":
+            await services.tasks.cancel_where(user.id, chat_id)
+        notice = t(lang, "chats.allowed_ok" if action == "allow" else "chats.blocked_ok")
+    elif action in {ECHO, SOKRAT}:
+        service = services.echo if action == ECHO else services.sokrat
+        title = h(chat.chat_title or str(chat_id))
+        if await service.is_enabled(user.id, chat_id):
+            await service.disable(user.id, chat_id)
+            notice = t(lang, f"{action}.disabled", chat=title)
         else:
-            await services.echo.enable(user.id, chat_id)
-    elif action == "sokrat":
-        if await services.sokrat.is_enabled(user.id, chat_id):
-            await services.sokrat.disable(user.id, chat_id)
-        elif not await services.ai.is_available(user.id):
-            await answer(callback, t(lang, "dispatch.need_ai"), show_alert=True)
-            return
-        else:
-            await services.sokrat.enable(user.id, chat_id)
+            problem = await start_refusal(services, user, lang, action)
+            if problem is None and not chat.is_allowed:
+                problem = t(lang, "chats.allow_first")
+            if problem is None and action == SOKRAT and not await services.ai.is_available(user.id):
+                problem = t(lang, "dispatch.need_ai")
+            if problem is not None:
+                await answer(callback, problem, show_alert=True)
+                return
+            await service.enable(user.id, chat_id)
+            notice = t(lang, f"{action}.enabled", chat=title)
+    elif action == "modes_off":
+        notice = t(lang, "features.modes_off_done", count=await services.switch.modes_off(user.id, chat_id))
     elif action == "clear":
         screen = Screen(
             "business",
@@ -250,6 +283,11 @@ async def on_ghost_button(
     callback: CallbackQuery, callback_data: GhostCb, services: Services, user: User, lang: str, state: FSMContext
 ) -> None:
     """Buttons of a .ghost copy: «✍️ Ответить» (and its cancel) and «👁 Прочитать»."""
+    if callback_data.action in {"reply", "read"}:
+        problem = await start_refusal(services, user, lang, GHOST)
+        if problem is not None:
+            await answer(callback, problem, show_alert=True)
+            return
     if callback_data.action == "reply":
         await state.clear()
         await state.set_state(GhostInput.reply)
@@ -262,19 +300,18 @@ async def on_ghost_button(
     if callback_data.action == "cancel":
         if await state.get_state() == GhostInput.reply.state:
             await state.clear()
-        if isinstance(callback.message, Message):
-            await callback.message.edit_text(t(lang, "ghost.reply_cancelled"))
-        await callback.answer()
+        await replace_text(callback, t(lang, "ghost.reply_cancelled"))
+        await answer(callback)
         return
     if callback_data.action != "read":
         await callback.answer(t(lang, "ghost.read_done"))
         return
-    key = await services.ghost.mark_read(user.id, callback_data.chat_id, callback_data.message_id)
-    if key == "ghost.read_done" and isinstance(callback.message, Message):
+    done, text = await services.ghost.mark_read(user.id, callback_data.chat_id, callback_data.message_id, lang)
+    if done and isinstance(callback.message, Message):
         try:
             await callback.message.edit_reply_markup(
                 reply_markup=ghost_markup(lang, callback_data.chat_id, callback_data.message_id, read=True)
             )
         except TelegramAPIError:
             pass
-    await callback.answer(t(lang, key), show_alert=key != "ghost.read_done")
+    await answer(callback, text, show_alert=not done)

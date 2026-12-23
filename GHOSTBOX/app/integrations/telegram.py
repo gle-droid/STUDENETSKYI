@@ -12,17 +12,36 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from typing import Any, TypeVar
+from contextvars import ContextVar
+from pathlib import Path
+from typing import Any, BinaryIO, TypeVar, cast
 
+import aiohttp
 from aiogram import Bot
+from aiogram.client.session.middlewares.base import NextRequestMiddlewareType
 from aiogram.exceptions import (
-    TelegramBadRequest,
+    TelegramAPIError,
+    TelegramEntityTooLarge,
     TelegramForbiddenError,
     TelegramNetworkError,
     TelegramRetryAfter,
     TelegramServerError,
 )
-from aiogram.types import InlineKeyboardMarkup, Message, MessageEntity
+from aiogram.methods import (
+    AnswerCallbackQuery,
+    EditMessageCaption,
+    EditMessageMedia,
+    EditMessageText,
+    GetFile,
+    Response,
+    SendMessage,
+    SendPhoto,
+    TelegramMethod,
+)
+from aiogram.methods.base import TelegramType
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, Message, MessageEntity
+
+from app.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +54,38 @@ class FloodWaitTooLong(Exception):
     def __init__(self, retry_after: int) -> None:
         super().__init__(f"flood wait {retry_after}s")
         self.retry_after = retry_after
+
+
+# How a request made through `call_with_retry` ends when it does not succeed.
+SEND_ERRORS = (TelegramAPIError, FloodWaitTooLong)
+# The same request may work in a minute. (A file that is too big is a network error for aiogram, but waiting does not make it smaller.)
+TEMPORARY_ERRORS = (FloodWaitTooLong, TelegramRetryAfter, TelegramNetworkError, TelegramServerError)
+
+# Refusals of Telegram that have an explanation of their own: a part of its message -> text key.
+REFUSALS = (
+    ("supergroup", "err.need_supergroup"),
+    ("not enough rights", "err.no_rights"),
+    ("have no rights", "err.no_rights"),
+    ("administrator rights", "err.no_rights"),
+    ("chat_admin_required", "err.no_rights"),
+    ("chat not found", "err.forbidden"),
+    ("peer_invalid", "err.forbidden"),
+    ("peer_id_invalid", "err.forbidden"),
+    ("business_connection", "err.forbidden"),
+    ("business connection", "err.forbidden"),
+)
+
+
+def explain(lang: str, exc: Exception) -> str:
+    """Why Telegram did not do it, in the user's language: its own messages are technical and always in English."""
+    if isinstance(exc, FloodWaitTooLong | TelegramRetryAfter):
+        return t(lang, "err.flood", seconds=exc.retry_after)
+    if isinstance(exc, TelegramNetworkError | TelegramServerError):
+        return t(lang, "err.telegram_down")
+    if isinstance(exc, TelegramForbiddenError):
+        return t(lang, "err.forbidden")
+    message = str(exc).lower()
+    return t(lang, next((key for part, key in REFUSALS if part in message), "err.generic"))
 
 
 class RateLimiter:
@@ -60,6 +111,23 @@ class RateLimiter:
 
 
 GLOBAL_LIMITER = RateLimiter(rate=25.0, burst=25)
+UPLOAD_TIMEOUT = 600  # seconds: 50 MB need far more than the usual minute on a slow line
+DOWNLOAD_TIMEOUT = 120
+RETRY_DELAY = 1.0  # seconds before the second attempt after a network error, twice as long before each next one
+ANSWER_FLOOD_WAIT = 5  # seconds: somebody is looking at the screen
+# What people are answered with: menus, replies to commands, notices on buttons.
+ANSWERS = (SendMessage, SendPhoto, EditMessageText, EditMessageCaption, EditMessageMedia, AnswerCallbackQuery)
+
+
+_being_retried: ContextVar[bool] = ContextVar("being_retried", default=False)
+
+
+async def _attempt(factory: Callable[[], Awaitable[T]]) -> T:
+    token = _being_retried.set(True)
+    try:
+        return await factory()
+    finally:
+        _being_retried.reset(token)
 
 
 async def call_with_retry(
@@ -70,19 +138,22 @@ async def call_with_retry(
     limiter: RateLimiter | None = GLOBAL_LIMITER,
 ) -> T:
     """Run a Bot API call, retrying on FloodWait (within limits) and transient network errors."""
-    delay = 1.0
+    delay = RETRY_DELAY
     last_exc: Exception | None = None
     for attempt in range(1, attempts + 1):
         if limiter is not None:
             await limiter.acquire()
         try:
-            return await factory()
+            return await _attempt(factory)
         except TelegramRetryAfter as exc:
             if exc.retry_after > max_flood_wait:
                 raise FloodWaitTooLong(exc.retry_after) from exc
             logger.warning("FloodWait %ss (attempt %s/%s)", exc.retry_after, attempt, attempts)
             last_exc = exc
-            await asyncio.sleep(exc.retry_after + 0.5)
+            if attempt < attempts:
+                await asyncio.sleep(exc.retry_after + 0.5)
+        except TelegramEntityTooLarge:
+            raise  # a kind of network error for aiogram, but the same file will never fit
         except (TelegramNetworkError, TelegramServerError) as exc:
             last_exc = exc
             if attempt == attempts:
@@ -94,6 +165,22 @@ async def call_with_retry(
     if isinstance(last_exc, TelegramRetryAfter):
         raise FloodWaitTooLong(last_exc.retry_after) from last_exc
     raise last_exc
+
+
+async def patient_answers(
+    make_request: NextRequestMiddlewareType[TelegramType], bot: Bot, method: TelegramMethod[TelegramType]
+) -> Response[TelegramType]:
+    """Middleware for the answers that handlers send directly.
+
+    People do not notice a short failure, and a crowd does not push the bot over the limit: then Telegram would refuse everybody.
+    """
+    if _being_retried.get() or not isinstance(method, ANSWERS):
+        return await make_request(bot, method)
+    limiter = None if isinstance(method, AnswerCallbackQuery) else GLOBAL_LIMITER
+    try:
+        return await call_with_retry(lambda: make_request(bot, method), max_flood_wait=ANSWER_FLOOD_WAIT, limiter=limiter)
+    except FloodWaitTooLong as exc:
+        raise cast(TelegramRetryAfter, exc.__cause__) from None  # the handlers expect aiogram's own errors
 
 
 class ChatSender:
@@ -203,6 +290,7 @@ class ChatSender:
         return await call_with_retry(senders[media_type], max_flood_wait=self.max_flood_wait)
 
     async def delete(self, message_ids: Sequence[int]) -> bool:
+        """False = Telegram did not delete them. Never raises: whatever comes after the deletion must still happen."""
         ids = list(message_ids)
         if not ids:
             return True
@@ -223,9 +311,35 @@ class ChatSender:
                     max_flood_wait=self.max_flood_wait,
                 )
             )
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+        except SEND_ERRORS as exc:
             logger.info("delete failed in chat %s: %s", self.chat_id, exc)
             return False
+
+
+async def send_file(bot: Bot, telegram_id: int, path: Path, filename: str, caption: str) -> Message:
+    """Upload a file from the disk. Errors are the caller's business: the user is waiting for this file."""
+    return await call_with_retry(
+        lambda: bot.send_document(telegram_id, FSInputFile(path, filename=filename), caption=caption, request_timeout=UPLOAD_TIMEOUT)
+    )
+
+
+async def download_file(bot: Bot, file_id: str, destination: Path | None = None, *, max_size: int) -> BinaryIO | None:
+    """Save a file from Telegram (or return it if no destination is given), starting over when the transfer breaks.
+
+    Problems with Telegram end as one of SEND_ERRORS, a file over `max_size` as TelegramEntityTooLarge.
+    """
+
+    async def attempt() -> BinaryIO | None:
+        file = await bot.get_file(file_id)
+        if not file.file_path or (file.file_size or 0) > max_size:
+            raise TelegramEntityTooLarge(GetFile(file_id=file_id), "file is too big")
+        try:
+            return await bot.download_file(file.file_path, destination=destination, timeout=DOWNLOAD_TIMEOUT)
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            # Its own text may hold the address of the file, and the token is a part of that address.
+            raise TelegramNetworkError(GetFile(file_id=file_id), f"download interrupted: {type(exc).__name__}") from None
+
+    return await call_with_retry(attempt)
 
 
 async def notify_user(
@@ -244,6 +358,6 @@ async def notify_user(
         )
     except TelegramForbiddenError:
         logger.info("user %s blocked the bot or never started it", telegram_id)
-    except (TelegramBadRequest, FloodWaitTooLong, TelegramNetworkError, TelegramServerError) as exc:
+    except SEND_ERRORS as exc:
         logger.warning("notify_user(%s) failed: %s", telegram_id, exc)
     return None

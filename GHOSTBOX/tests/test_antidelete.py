@@ -1,0 +1,175 @@
+"""Anti-delete: every deleted message reaches the owner once, whatever happens with the network, a file or the bot itself."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import AsyncIterator
+
+import pytest
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import SendDocument, SendMessage, SendPhoto
+from sqlalchemy import event, select
+
+from app.database.models import MediaFile, StoredMessage
+from app.i18n import t
+from app.services.archive_service import ArchiveRequest
+from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.test_archive import fill
+from tests.test_business import connect, dm_texts, owner_user_id
+
+
+async def partner_writes(app: App, *texts: str) -> list[int]:
+    partner = app.partner_in_business_chat()
+    for text in texts:
+        await partner.send(text)
+    return [m.message_id for m in partner.chat.messages[-len(texts) :]]
+
+
+async def delete(app: App, ids: list[int]) -> None:
+    await app.owner_in_business_chat().delete_business_messages(ids)
+
+
+async def reported(app: App) -> None:
+    """Wait until everything collected is sent."""
+    async with asyncio.timeout(5):
+        while app.services.antidelete._tasks:
+            await asyncio.sleep(0.01)
+
+
+@pytest.fixture
+async def antidelete(app: App) -> AsyncIterator[App]:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete on")
+    yield app
+
+
+async def test_a_repeated_event_is_reported_once(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, "секрет")
+    for _ in range(2):
+        await delete(antidelete, ids)
+        await reported(antidelete)
+    assert sum("секрет" in text for text in dm_texts(antidelete)) == 1
+
+
+async def test_one_lost_notice_does_not_stop_the_others(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, "первое", "второе", "третье")
+    broken = antidelete.env.on(SendMessage).where(lambda call: "второе" in call.text).raises(TelegramNetworkError, "Bad Gateway")
+    with broken:
+        await delete(antidelete, ids)
+        await reported(antidelete)
+    texts = "\n".join(dm_texts(antidelete))
+    assert "первое" in texts and "третье" in texts
+
+
+async def test_short_trouble_loses_nothing(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, "важное")
+    antidelete.env.on(SendMessage).where(lambda call: "важное" in call.text).raises(TelegramNetworkError, "Bad Gateway", times=2)
+    await delete(antidelete, ids)
+    await reported(antidelete)
+    assert sum("важное" in text for text in dm_texts(antidelete)) == 1
+
+
+async def test_media_that_cannot_be_sent_is_explained(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, "подпись к фото")
+    await attach_photo(antidelete, ids[0], status="failed", file_path=None)
+    with antidelete.env.on(SendPhoto).raises(TelegramNetworkError, "Bad Gateway"):
+        await delete(antidelete, ids)
+        await reported(antidelete)
+    texts = dm_texts(antidelete)
+    assert t("ru", "media.failed") in texts[-2] and "подпись к фото" in texts[-1]
+
+
+async def attach_photo(app: App, message_id: int, **values: object) -> int:
+    async with app.services.db.session() as s:
+        row = await s.scalar(select(StoredMessage).where(StoredMessage.message_id == message_id, StoredMessage.chat_id == PARTNER_ID))
+        assert row is not None
+        media = MediaFile(message_id=row.id, media_type="photo", file_id="photo-id", **{"status": "pending", **values})
+        s.add(media)
+        await s.flush()
+        return media.id
+
+
+async def test_a_file_downloaded_a_moment_later_is_sent(antidelete: App) -> None:
+    """The partner sends a photo and deletes it at once: it is still being downloaded when the deletion arrives."""
+    antidelete.services.antidelete.bulk_window = 0.3
+    ids = await partner_writes(antidelete, "фото")
+    media_id = await attach_photo(antidelete, ids[0])
+    await delete(antidelete, ids)
+    path = antidelete.config.media_dir / "1" / "x.jpg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"jpeg")
+    async with antidelete.services.db.session() as s:
+        media = await s.get(MediaFile, media_id)
+        assert media is not None
+        media.status, media.file_path = "saved", path.relative_to(antidelete.config.storage_dir).as_posix()
+    await reported(antidelete)
+    assert antidelete.env.calls.last(SendPhoto).photo.path == path
+
+
+async def test_deleting_one_after_another_does_not_put_the_report_off(antidelete: App) -> None:
+    service = antidelete.services.antidelete
+    service.bulk_window, service.collect_limit = 0.3, 0.4
+    ids = await partner_writes(antidelete, *(f"сообщение {number}" for number in range(8)))
+    for message_id in ids:
+        await delete(antidelete, [message_id])
+        await asyncio.sleep(0.1)
+    assert any("сообщение 0" in text for text in dm_texts(antidelete)), "the first ones do not wait for the last one"
+    await reported(antidelete)
+    texts = dm_texts(antidelete)
+    assert [sum(f"сообщение {number}" in text for text in texts) for number in range(8)] == [1] * 8
+
+
+async def test_stopping_the_bot_sends_what_is_being_collected(antidelete: App) -> None:
+    antidelete.services.antidelete.bulk_window = 60
+    ids = await partner_writes(antidelete, "успел удалить")
+    await delete(antidelete, ids)
+    started = time.monotonic()
+    await antidelete.services.antidelete.shutdown()
+    assert time.monotonic() - started < 3
+    assert "успел удалить" in dm_texts(antidelete)[-1]
+
+
+async def test_stopping_during_a_mass_deletion_names_the_place_of_the_messages(antidelete: App) -> None:
+    antidelete.services.antidelete.bulk_window = 60
+    ids = await partner_writes(antidelete, *(f"сообщение {number}" for number in range(25)))
+    await delete(antidelete, ids)
+    await antidelete.services.antidelete.shutdown()
+    assert ".antichat" in dm_texts(antidelete)[-1] and "25" in dm_texts(antidelete)[-1]
+    assert not antidelete.env.calls.count(SendDocument)
+
+
+async def test_mass_deletion_waits_for_another_archive(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, *(f"сообщение {number}" for number in range(25)))
+    user_id = await owner_user_id(antidelete)
+    other = antidelete.services.archive.parts(ArchiveRequest(user_id, OWNER_ID, PARTNER_ID, None, None, True, "ru", "Europe/Kyiv"))
+    await anext(other)
+    await delete(antidelete, ids)
+    await asyncio.sleep(0.2)
+    assert not antidelete.env.calls.count(SendDocument)
+    await other.aclose()
+    await reported(antidelete)
+    assert "Массовое удаление" in antidelete.env.calls.last(SendDocument).caption
+
+
+async def test_file_of_a_mass_deletion_not_accepted(antidelete: App) -> None:
+    ids = await partner_writes(antidelete, *(f"сообщение {number}" for number in range(25)))
+    with antidelete.env.on(SendDocument).raises(TelegramNetworkError, "Request timeout error"):
+        await delete(antidelete, ids)
+        await reported(antidelete)
+    last = dm_texts(antidelete)[-1]
+    assert "Файл отправить не получилось" in last and "25" in last and "Марина" in last
+    assert [p for p in antidelete.config.tmp_dir.rglob("*")] == []
+
+
+async def test_a_whole_big_chat_deleted_at_once(app: App) -> None:
+    """Thousands of ids in one event: a few queries, not one per message, and everything is in the file."""
+    user_id = await fill(app, 1500, is_outgoing=False)
+    await app.services.settings.set(user_id, "antidelete.enabled", True)
+    queries: list[str] = []
+    event.listen(app.services.db.engine.sync_engine, "before_cursor_execute", lambda *args: queries.append(args[2]))
+    found = await app.services.store.mark_deleted(user_id, PARTNER_ID, list(range(1, 3001)))
+    assert len(found) == 1500 and len(queries) < 20, queries
+    assert await app.services.store.mark_deleted(user_id, PARTNER_ID, list(range(1, 3001))) == [], "already known"
+    async with app.services.db.session() as s:
+        assert len((await s.scalars(select(StoredMessage.id).where(StoredMessage.deleted_at.is_not(None)))).all()) == 1500

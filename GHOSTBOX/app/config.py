@@ -12,6 +12,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import unquote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
@@ -20,6 +21,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 TOKEN_RE = re.compile(r"^\d{5,}:[A-Za-z0-9_-]{30,}$")
+WEBHOOK_SECRET_RE = re.compile(r"[A-Za-z0-9_-]{16,256}")  # Telegram accepts these characters; shorter ones are easy to guess
 
 # Telegram cloud Bot API limits (https://core.telegram.org/bots/api#senddocument, #getfile).
 TELEGRAM_UPLOAD_LIMIT_MB = 50
@@ -126,7 +128,7 @@ class Settings(BaseSettings):
     ref_bonus_days: int = Field(default=2, ge=0, le=365)  # referral: days of Pro for both people
     ref_max_rewards: int = Field(default=50, ge=0, le=100000)  # bonus for at most this many invited people
     pro_trial_days: int = Field(default=5, ge=0, le=60)
-    free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key
+    free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key; 0 = no AI without Pro
     spam_min_interval: float = Field(default=0.1, ge=0.05, le=60)
     spam_default_interval: float = Field(default=0.1, ge=0.05, le=60)
     spam_max_flood_wait: int = Field(default=60, ge=1, le=3600)
@@ -228,8 +230,13 @@ class Settings(BaseSettings):
                 raise ValueError("AI_MODEL is required when AI_PROVIDER is set")
             if self.ai_provider is AIProviderName.OPENAI_COMPATIBLE and not self.ai_base_url:
                 raise ValueError("AI_BASE_URL is required for AI_PROVIDER=openai_compatible")
-        if self.webhook_url and not self.webhook_secret:
-            raise ValueError("WEBHOOK_SECRET is required when WEBHOOK_URL is set")
+        if self.webhook_url:
+            # Without the secret anybody who finds the address could send the bot updates in other people's names.
+            secret = self.webhook_secret.get_secret_value() if self.webhook_secret else ""
+            if not WEBHOOK_SECRET_RE.fullmatch(secret):
+                raise ValueError("WEBHOOK_SECRET is required when WEBHOOK_URL is set: 16-256 letters, digits, '_' or '-'")
+            if not self.webhook_url.startswith("https://") or not self.webhook_path.startswith("/"):
+                raise ValueError("WEBHOOK_URL must start with https:// and WEBHOOK_PATH with /")
         if self.spam_default_interval < self.spam_min_interval:
             raise ValueError("SPAM_DEFAULT_INTERVAL must be >= SPAM_MIN_INTERVAL")
         if self.encryption_key is not None:
@@ -279,6 +286,9 @@ class Settings(BaseSettings):
         for secret in (self.ai_api_key, self.encryption_key, self.webhook_secret):
             if secret is not None:
                 values.append(secret.get_secret_value())
+        for address in (self.database_url, self.redis_url):
+            password = urlsplit(address or "").password or ""
+            values += [password, unquote(password)]
         return [v for v in values if v]
 
 

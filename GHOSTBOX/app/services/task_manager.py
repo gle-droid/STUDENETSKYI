@@ -22,6 +22,8 @@ from app.database.repositories import TaskRepo
 
 logger = logging.getLogger(__name__)
 
+SAVING_TIMEOUT = 10.0  # seconds to write down the results when the bot stops
+
 
 class TaskConflict(Exception):
     def __init__(self, existing: TaskHandle) -> None:
@@ -64,6 +66,7 @@ class TaskManager:
         self.db = db
         self.max_per_user = max_per_user
         self._handles: dict[int, TaskHandle] = {}
+        self._saving: set[asyncio.Task[None]] = set()
         self._lock = asyncio.Lock()
         self._closing = False
 
@@ -138,9 +141,12 @@ class TaskManager:
             status, error = "failed", str(exc)
         finally:
             self._handles.pop(handle.task_id, None)
+            # When the bot stops, the row stays 'running' and only remembers how far the task got.
+            saving = asyncio.create_task(self.save_progress(handle) if persist else self._finish(handle, status, error))
+            self._saving.add(saving)
+            saving.add_done_callback(self._saving.discard)
             try:
-                if not persist:
-                    await asyncio.shield(self._finish(handle, status, error))
+                await asyncio.shield(saving)
             except asyncio.CancelledError:
                 pass
             except Exception:
@@ -214,3 +220,5 @@ class TaskManager:
                 handle.task.cancel()
         for handle in handles:
             await handle.done.wait()
+        if self._saving:  # the results of tasks that ended a moment before the stop
+            await asyncio.wait(self._saving, timeout=SAVING_TIMEOUT)

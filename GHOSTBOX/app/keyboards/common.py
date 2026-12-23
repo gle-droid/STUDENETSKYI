@@ -5,7 +5,7 @@ from __future__ import annotations
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n import t
-from app.keyboards.callbacks import NavCb, TaskCb
+from app.keyboards.callbacks import NavCb
 
 SUCCESS = "success"  # green
 PRIMARY = "primary"  # blue
@@ -17,20 +17,13 @@ def btn(text: str, callback_data: str, style: str | None = None) -> InlineKeyboa
     return InlineKeyboardButton(text=text, callback_data=callback_data, style=style)
 
 
-def url_btn(text: str, url: str, style: str | None = None) -> InlineKeyboardButton:
-    return InlineKeyboardButton(text=text, url=url, style=style)
-
-
 def back_button(lang: str, to: str = "main") -> InlineKeyboardButton:
     return btn(t(lang, "btn.back"), NavCb(to=to).pack(), DANGER)
 
 
-def back_kb(lang: str, to: str = "main") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[back_button(lang, to)]])
-
-
-def stop_task_kb(lang: str, task_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "btn.stop"), TaskCb(action="stop", task_id=task_id).pack(), DANGER)]])
+def renew_markup(lang: str) -> InlineKeyboardMarkup:
+    """The button under a reminder: opens the Pro section with the periods."""
+    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "pro.btn_renew"), NavCb(to="pro").pack(), SUCCESS)]])
 
 
 def confirm_kb(lang: str, yes_data: str, no_data: str) -> InlineKeyboardMarkup:

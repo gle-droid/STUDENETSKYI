@@ -1,9 +1,28 @@
 # Progress (handoff between sessions)
 
-Done: whole bot (menus, all dot-commands, Business pipeline, archives, AI, groups),
-Alembic migration 0001, Docker, README, 23 integration tests (aiogram.test fake Telegram).
+All functions from the table in README.md work and are covered by tests (`pytest`, also on PostgreSQL through `TEST_DATABASE_URL`).
 
-Not covered by tests yet: `.print` chat picker, settings toggles screens,
-webhook mode, restore of tasks after restart, PostgreSQL run (only SQLite tested).
+Where things are:
+- `app/handlers/business.py` — the order in which a message of a connected chat is processed; `app/services/update_order.py` keeps a
+  message, its edit and its deletion in order.
+- `app/services/chat_modes.py` — every mode of a chat (echo, sokrat, ghost, mute...), read with one query and kept in memory.
+  A new value that depends on the old one (a counter, a list of words) is saved with `change`, otherwise parallel messages lose it.
+- `app/services/feature_switch.py` — what happens when a function or a chat is switched off.
+- `app/services/auto_answers.py` — when both people in a chat have the bot, their automatic modes must not answer each other.
+- `app/integrations/telegram.py` — retries, limits and the explanation of Telegram errors for people;
+  `app/integrations/telegram_session.py` — answers aiogram gives up on (a web page instead of JSON, an update of an unknown kind).
+- Payments: `app/handlers/pro.py`, `app/services/{pro_service,growth_service,payment_restore}.py`; a failed database — `app/handlers/errors.py`.
+- `tests/crawler.py` presses every button, `tests/test_command_matrix.py` runs every command in every kind of chat.
+- `tests/fake_api.py` runs the whole process against a fake Telegram server (start, stop, crash, backlog).
 
-Next ideas: tests for the items above; run once against a real bot token.
+Rules that must stay:
+- the days of a purchase and its record are saved in one transaction; a gift is used up by `redeemed_at`, never by `redeemed_by`
+  (that one becomes empty when the person deletes their data);
+- one running copy of the bot; `.spam` at most 100 messages, one at a time, and the partner's "стоп" stops it;
+- donations are not reported to the admin; no way around Telegram's limits; view-once media are not saved;
+- messages are stored only when the person has switched it on.
+
+Known limits:
+- filters (`.antimat`, `.ban`) look at new messages, not at edited ones; media replaced by an edit are not recorded;
+- a refund of Stars does not take Pro back;
+- a group that becomes a supergroup gets a new chat id: a `.spam` running there stops.

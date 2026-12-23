@@ -6,6 +6,7 @@ to elsewhere, their online status or read receipts, and GHOSTBOX does not try to
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 
@@ -16,7 +17,7 @@ from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSp
 from app.database.repositories import MessageRepo
 from app.integrations.ai_provider import AIError
 from app.services.chat_modes import STALK
-from app.services.stalk_service import AI_SYSTEM, MIN_PARTNER_MESSAGES, build_dossier
+from app.services.stalk_service import AI_SYSTEM, MAX_MESSAGES, MIN_PARTNER_MESSAGES, build_dossier
 from app.utils.formatting import h, split_text
 
 logger = logging.getLogger(__name__)
@@ -31,12 +32,12 @@ def partner_identity(ctx: CommandContext) -> dict[str, str]:
 
 async def stalk(ctx: CommandContext, _: None) -> None:
     async with ctx.services.db.session() as s:
-        rows = list(await MessageRepo(s).list_for_chat(ctx.user.id, ctx.chat_id))
-    dossier = build_dossier(rows, ctx.chat_title, ctx.tz, ctx.lang, datetime.now(UTC))
+        rows = await MessageRepo(s).for_dossier(ctx.user.id, ctx.chat_id, MAX_MESSAGES)
+    dossier = await asyncio.to_thread(build_dossier, rows, ctx.chat_title, ctx.tz, ctx.lang, datetime.now(UTC))
     if dossier is None:
         raise CommandError("stalk.not_enough", min=MIN_PARTNER_MESSAGES)
     await ctx.services.modes.set(
-        ctx.user.id, ctx.chat_id, STALK, True, {**partner_identity(ctx), "last": int(rows[-1].timestamp.timestamp())}
+        ctx.user.id, ctx.chat_id, STALK, True, {**partner_identity(ctx), "last": int(rows[0].timestamp.timestamp())}
     )
     await ctx.services.audit.log(ctx.user.id, "stalk.report", chat_id=ctx.chat_id)
     for part in split_text(dossier.report):
@@ -68,4 +69,4 @@ def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("stalk", Category.MESSAGES, "🕵️", ("stalk", "unstalk"), order=30))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
     registry.add(CommandSpec("stalk", "stalk", stalk, BUSINESS, parse=no_args, requirements=needs, cooldown=30.0))
-    registry.add(CommandSpec("unstalk", "stalk", unstalk, BUSINESS, parse=no_args, requirements=needs))
+    registry.add(CommandSpec("unstalk", "stalk", unstalk, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))

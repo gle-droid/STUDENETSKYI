@@ -32,5 +32,10 @@ def t(lang: str, key: str, /, **params: Any) -> str:
     return template.format_map(_SafeDict(params))
 
 
+def telegram_language(code: str | None, default: str) -> str:
+    """The language for someone who has not chosen one: English for an English Telegram, otherwise the bot's own."""
+    return "en" if code and code.split("-")[0] == "en" else default
+
+
 def has_key(lang: str, key: str) -> bool:
     return key in LANGUAGES.get(lang, RU)

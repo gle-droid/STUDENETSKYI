@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
@@ -14,13 +14,14 @@ from app.database.repositories import MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.handlers.states import SettingsInput
 from app.i18n import LANGUAGE_NAMES, t
+from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import NavCb, SetCb, TaskCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb, rows
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
 from app.ui.texts import feature_enabled, feature_title
-from app.utils.formatting import fmt_datetime, h, human_size
-from app.utils.validators import is_valid_timezone
+from app.utils.formatting import fmt_datetime, h, human_size, to_local
+from app.utils.validators import find_timezone, parse_int
 
 router = Router(name="settings")
 
@@ -37,6 +38,18 @@ TOGGLES = {
 PRIVACY_TOGGLES = {"storage", "media", "antidelete", "edits", "own"}
 FEATURE_TOGGLES = {"delcmd", "profanity"}
 RETENTION_CHOICES = (7, 14, 30, 90, 180, 365)
+TIMEZONES = (
+    "Europe/Kyiv",
+    "Europe/Warsaw",
+    "Europe/Berlin",
+    "Europe/London",
+    "Europe/Minsk",
+    "Europe/Moscow",
+    "Asia/Tbilisi",
+    "Asia/Almaty",
+    "Asia/Tashkent",
+    "America/New_York",
+)
 PRINT_CHOICES = (5, 10, 15, 30, 60)
 BULL_CHOICES = ((2, 4), (1, 2), (3, 5), (1, 6))
 
@@ -85,7 +98,7 @@ async def privacy_screen(services: Services, user: User, lang: str, prefs: Prefs
     buttons = [
         [btn(t(lang, "privacy.btn_storage", value=onoff(lang, prefs.get("storage.enabled"))), SetCb(key="storage").pack())],
         [btn(t(lang, "privacy.btn_media", value=onoff(lang, prefs.get("storage.media"))), SetCb(key="media").pack())],
-        [btn(t(lang, "privacy.btn_antidelete", value=onoff(lang, prefs.get("antidelete.enabled"))), SetCb(key="antidelete").pack())],
+        [btn(t(lang, "privacy.btn_antidelete", value=onoff(lang, prefs.antidelete_on)), SetCb(key="antidelete").pack())],
         [btn(t(lang, "privacy.btn_edits", value=onoff(lang, prefs.get("antidelete.edits"))), SetCb(key="edits").pack())],
         [btn(t(lang, "privacy.btn_own", value=onoff(lang, prefs.get("antidelete.own"))), SetCb(key="own").pack())],
         [btn(t(lang, "privacy.btn_retention", days=prefs.get("storage.retention_days")), SetCb(key="retention").pack(), PRIMARY)],
@@ -102,11 +115,19 @@ def retention_screen(lang: str) -> Screen:
     return Screen("privacy", t(lang, "privacy.retention_prompt"), InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
+def timezone_screen(lang: str) -> Screen:
+    """Cities with their current time: the right one is the button that shows the time on your clock."""
+    now = datetime.now(UTC)
+    choices = [btn(f"{t(lang, f'tz.{name}')} · {to_local(now, name):%H:%M}", SetCb(key="tz", value=name).pack()) for name in TIMEZONES]
+    buttons = rows(choices, 2) + [[back_button(lang, "settings")]]
+    return Screen("settings", t(lang, "settings.tz_prompt"), InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
 async def features_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
     text = t(lang, "features.title") + "\n\n" + t(lang, "features.toggle_hint") + "\n" + t(lang, "features.cycle_hint")
     toggles = []
     for feature in services.registry.features():
-        if not any(spec.toggleable for spec in services.registry.commands_of(feature.key)):
+        if not services.switch.switchable(feature.key):
             continue
         enabled = feature_enabled(prefs, feature)
         toggles.append(
@@ -180,7 +201,12 @@ async def on_setting(
     edit = menu_message(callback)
 
     if key in TOGGLES:
-        new_value = await settings.toggle(user.id, TOGGLES[key])
+        if key == "antidelete" and not prefs.feature_on("antidelete"):
+            # Shown as "off" because the whole feature is off: turning it on here means both switches.
+            await services.switch.set(user.id, "antidelete", True)
+            new_value = await settings.set(user.id, TOGGLES[key], True)
+        else:
+            new_value = await settings.toggle(user.id, TOGGLES[key])
         await services.audit.log(user.id, "setting", key=TOGGLES[key], value=new_value)
         target = "privacy" if key in PRIVACY_TOGGLES else "features" if key in FEATURE_TOGGLES else "settings"
         await show(callback, services, user, lang, target)
@@ -192,26 +218,36 @@ async def on_setting(
         await answer(callback)
         return
     if key == "tz":
-        await state.set_state(SettingsInput.timezone)
-        await callback.message.answer(t(lang, "settings.tz_prompt"))  # type: ignore[union-attr]
-        await answer(callback)
+        if value in TIMEZONES:
+            await settings.set(user.id, "timezone", value)
+            await show(callback, services, user, lang, "settings")
+            await answer(callback, t(lang, "settings.saved"))
+        elif value:
+            await answer(callback, t(lang, "err.callback_expired"))
+        else:
+            await services.ui.show(callback.from_user.id, lang, timezone_screen(lang), edit=edit)
+            await state.set_state(SettingsInput.timezone)  # or the user types another city
+            await answer(callback)
         return
     if key == "retention":
-        if value:
-            await settings.set(user.id, "storage.retention_days", int(value))
+        days = parse_int(value, 1, 365)
+        if days is not None:
+            await settings.set(user.id, "storage.retention_days", days)
             await show(callback, services, user, lang, "privacy")
             await answer(callback, t(lang, "settings.saved"))
+        elif value:
+            await answer(callback, t(lang, "err.callback_expired"))
         else:
             await services.ui.show(callback.from_user.id, lang, retention_screen(lang), edit=edit)
             await answer(callback)
         return
     if key == "feat":
-        disabled = [k for k in (prefs.get("commands.disabled") or []) if k != value]
-        if value not in (prefs.get("commands.disabled") or []):
-            disabled.append(value)
-        await settings.set(user.id, "commands.disabled", disabled)
+        enabled = await services.switch.set(user.id, value)
+        if enabled is None:
+            await answer(callback, t(lang, "err.callback_expired"))
+            return
         await show(callback, services, user, lang, "features")
-        await answer(callback, t(lang, "settings.saved"))
+        await answer(callback, t(lang, "card.toggled_on" if enabled else "card.toggled_off"))
         return
     if key == "spam_int":
         options = sorted({max(services.config.spam_min_interval, v) for v in (0.1, 0.3, 0.5, 1.0, 2.0, 5.0)})
@@ -232,16 +268,12 @@ async def on_setting(
         current = (int(prefs.get("bull.min")), int(prefs.get("bull.max")))
         index = BULL_CHOICES.index(current) + 1 if current in BULL_CHOICES else 0
         low, high = BULL_CHOICES[index % len(BULL_CHOICES)]
-        await settings.set(user.id, "bull.min", low)
-        await settings.set(user.id, "bull.max", high)
+        await settings.set_many(user.id, {"bull.min": low, "bull.max": high})
         await show(callback, services, user, lang, "features")
         await answer(callback)
         return
     if key == "modes_off":
-        for chat_id, feature in await services.modes.enabled_chats(user.id):
-            if feature == "sokrat":
-                await services.sokrat.disable(user.id, chat_id)
-        count = await services.modes.disable_all(user.id)
+        count = await services.switch.modes_off(user.id)
         await show(callback, services, user, lang, "features")
         await answer(callback, t(lang, "features.modes_off_done", count=count), show_alert=True)
         return
@@ -258,10 +290,7 @@ async def on_setting(
             await answer(callback)
             return
         if key == "reset":
-            for chat_id, feature in await services.modes.enabled_chats(user.id):
-                if feature == "sokrat":
-                    await services.sokrat.disable(user.id, chat_id)
-            await services.modes.disable_all(user.id)
+            await services.switch.modes_off(user.id)
             await settings.reset(user.id)
             await services.ai.reset(user.id)
             await services.audit.log(user.id, "settings.reset")
@@ -280,7 +309,7 @@ async def on_setting(
                 await edit.delete()
             except Exception:
                 pass
-        await services.bot.send_message(chat_id=callback.from_user.id, text=t(lang, "privacy.wiped"))
+        await notify_user(services.bot, callback.from_user.id, t(lang, "privacy.wiped"))
         return
     await answer(callback, t(lang, "err.callback_expired"))
 
@@ -308,8 +337,8 @@ async def on_task(callback: CallbackQuery, callback_data: TaskCb, services: Serv
 
 @router.message(SettingsInput.timezone, F.chat.type == "private", F.text)
 async def on_timezone(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
-    value = (message.text or "").strip()
-    if not is_valid_timezone(value):
+    value = find_timezone(message.text or "")
+    if value is None:
         await message.answer(t(lang, "settings.tz_invalid"))
         return
     await services.settings.set(user.id, "timezone", value)

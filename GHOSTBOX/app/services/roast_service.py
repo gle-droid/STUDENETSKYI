@@ -13,7 +13,7 @@ from aiogram.types import Message
 
 from app.database.database import Database
 from app.database.repositories import MessageRepo
-from app.services.ai_service import AIService
+from app.services.ai_service import AIService, quoted
 from app.services.context_cache import GROUP_OWNER_KEY, ContextCache
 from app.utils.formatting import display_name
 from app.utils.media import message_text
@@ -115,9 +115,7 @@ class RoastService:
 
     async def generate(self, user_id: int, material: RoastMaterial, *, profanity: bool) -> str:
         system = SYSTEM_PROMPT.format(chars=MAX_REPLY_CHARS, profanity=PROFANITY_ON if profanity else PROFANITY_OFF)
-        body = "\n".join(f"- {s}" for s in material.snippets)
-        if len(body) > MAX_INPUT_CHARS:
-            body = body[-MAX_INPUT_CHARS:]
+        body = quoted("\n".join(f"- {s}" for s in material.snippets)[-MAX_INPUT_CHARS:])
         who = f"Имя: {material.target_name}\n" if material.target_name else ""
         note = "\nСообщений мало — прожарь по тому, что есть." if material.scarce else ""
         prompt = f"{who}<messages>\n{body or '(сообщений нет)'}\n</messages>{note}\n\nНапиши прожарку этого человека."

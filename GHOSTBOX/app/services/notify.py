@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass
 from typing import Any
 
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 
-from app.integrations.telegram import call_with_retry, notify_user
+from app.integrations.telegram import SEND_ERRORS, call_with_retry, notify_user
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -41,7 +44,7 @@ async def notify_target(bot: Bot, target: TaskTarget, text: str, reply_markup: I
     if target.kind == "group":
         try:
             await call_with_retry(lambda: bot.send_message(chat_id=target.chat_id, text=text, reply_markup=reply_markup), max_flood_wait=30)
-        except Exception:
-            pass
+        except SEND_ERRORS as exc:
+            logger.info("notice not sent to the group %s: %s", target.chat_id, exc)
         return
     await notify_user(bot, target.owner_telegram_id, text, reply_markup=reply_markup)

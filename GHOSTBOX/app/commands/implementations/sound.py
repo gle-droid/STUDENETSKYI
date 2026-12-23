@@ -18,6 +18,7 @@ from app.keyboards.callbacks import SoundCb
 from app.keyboards.common import DANGER, btn
 from app.services.sound_service import MAX_SOUNDS, SoundError, valid_name
 from app.utils.formatting import h
+from app.utils.recent import RecentDict
 
 ADD_WORDS = {"add", "добавить"}
 DEL_WORDS = {"del", "delete", "удалить"}
@@ -25,7 +26,7 @@ LIST_WORDS = {"list", "список"}
 CLEAR_WORDS = {"clear", "очистить"}
 RANDOM_WORDS = {"random", "рандом", "случайный"}
 PLAY_COOLDOWN = 3.0  # seconds between two sounds in one chat
-_last_play: dict[tuple[int, int], float] = {}
+_last_play: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 
 
 @dataclass(frozen=True)

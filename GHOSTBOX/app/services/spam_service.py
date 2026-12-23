@@ -9,17 +9,15 @@ import asyncio
 import logging
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app.config import Settings
 from app.database.models import ActiveTask
 from app.i18n import t
-from app.integrations.telegram import ChatSender, FloodWaitTooLong
-from app.keyboards.common import stop_task_kb
+from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
 from app.services.audit import AuditLog
 from app.services.notify import TaskTarget, notify_target
 from app.services.task_manager import TaskHandle, TaskManager, TaskStopped
-from app.utils.formatting import h, truncate
+from app.utils.formatting import h
 
 logger = logging.getLogger(__name__)
 
@@ -70,10 +68,9 @@ class SpamService:
             while cfg["sent"] < cfg["count"]:
                 try:
                     await sender.send_text(cfg["text"])
-                except FloodWaitTooLong as exc:
-                    raise TaskStopped("failed", t(target.lang, "spam.flood_stop", seconds=exc.retry_after)) from exc
-                except (TelegramForbiddenError, TelegramBadRequest) as exc:
-                    raise TaskStopped("failed", str(exc)[:200]) from exc
+                except SEND_ERRORS as exc:
+                    logger.warning("spam stopped after %s of %s: %s", cfg["sent"], cfg["count"], exc)
+                    raise TaskStopped("failed", explain(target.lang, exc)) from exc
                 cfg["sent"] += 1
                 if cfg["sent"] % 20 == 0:
                     await self.tasks.save_progress(handle)
@@ -97,19 +94,6 @@ class SpamService:
             await self.audit.log(user_id, "spam.stop", task_id=handle.task_id, sent=handle.config.get("sent", 0))
         return handles
 
-    def started_text(self, lang: str, handle: TaskHandle) -> str:
-        cfg = handle.config
-        return t(
-            lang,
-            "spam.started",
-            count=cfg["count"],
-            text=h(truncate(cfg["text"], 60)),
-            interval=cfg["interval"],
-        )
-
-    def started_markup(self, lang: str, handle: TaskHandle):  # type: ignore[no-untyped-def]
-        return stop_task_kb(lang, handle.task_id)
-
     async def resume(self, row: ActiveTask) -> bool:
         """Spam is never resumed automatically after a restart: the owner is told instead."""
         try:
@@ -117,6 +101,8 @@ class SpamService:
         except (KeyError, ValueError, TypeError):
             return False
         cfg = row.configuration
+        if cfg.get("sent", 0) >= cfg.get("count", 0):
+            return False  # everything was sent, the bot was stopped just before writing that down
         await notify_target(
             self.bot,
             target,

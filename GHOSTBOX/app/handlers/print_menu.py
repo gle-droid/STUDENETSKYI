@@ -9,7 +9,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, menu_message, start_refusal
 from app.i18n import t
 from app.keyboards.callbacks import PrintCb
 from app.keyboards.common import SUCCESS, back_button, btn
@@ -75,6 +75,10 @@ async def on_print(callback: CallbackQuery, callback_data: PrintCb, services: Se
         await print_chooser(services, callback.from_user.id, user, lang, data.minutes or 15, data.page, edit)
         await answer(callback)
         return
+    problem = await start_refusal(services, user, lang, "print")
+    if problem is not None:
+        await answer(callback, problem, show_alert=True)
+        return
     info = await services.business.active_for_user(user.id)
     if info is None:
         await answer(callback, t(lang, "dispatch.need_business"), show_alert=True)
@@ -88,7 +92,7 @@ async def on_print(callback: CallbackQuery, callback_data: PrintCb, services: Se
         return
     title = chat.chat_title or str(chat.chat_id)
     if not chat.is_allowed:
-        await answer(callback, t(lang, "dispatch.chat_not_allowed", chat=title, name="print"), show_alert=True)
+        await answer(callback, t(lang, "dispatch.chat_not_allowed", chat=h(title), name="print"), show_alert=True)
         return
     minutes = max(1, min(data.minutes or 15, services.config.print_max_minutes))
     target = TaskTarget(

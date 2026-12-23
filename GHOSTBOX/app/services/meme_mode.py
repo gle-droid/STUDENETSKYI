@@ -7,20 +7,27 @@ owner's DM). Pictures come from the internet through
 
 from __future__ import annotations
 
-from typing import Any
+import logging
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 
 from app.config import Settings
 from app.integrations.telegram import ChatSender
 from app.services.ai_service import AIService
 from app.services.audit import AuditLog
+from app.services.auto_answers import AutoAnswers
 from app.services.chat_modes import MEME, ChatModes
 from app.services.context_cache import CachedMessage, ContextCache
-from app.services.meme_source import MemeSource
-from app.services.sokrat_service import SokratService, SokratStyle
+from app.services.meme_source import MemeSource, MemeUnavailable
+from app.services.sokrat_service import SokratService
+
+logger = logging.getLogger(__name__)
 
 ANIMATION_PREFIX = "animation:"
+PICTURES_TO_TRY = 3
+# What Telegram answers when it cannot download the picture or does not like it.
+BAD_PICTURE = ("http url", "web page", "webpage_", "wrong file", "wrong type", "image_process_failed", "photo_", "too big")
 
 
 class AutoMemeService(SokratService):
@@ -36,23 +43,29 @@ class AutoMemeService(SokratService):
         cache: ContextCache,
         config: Settings,
         audit: AuditLog,
+        answers: AutoAnswers,
         source: MemeSource,
     ) -> None:
-        super().__init__(bot, ai, modes, cache, config, audit)
+        super().__init__(bot, ai, modes, cache, config, audit, answers)
         self.source = source
 
-    def _pick_style(self, key: tuple[int, int], configured: Any) -> SokratStyle:
-        return SokratStyle(id=0, key="meme", name_ru="мем", name_en="meme", prompt="")
-
-    async def _generate(self, user_id: int, key: tuple[int, int], style: SokratStyle, batch: list[CachedMessage]) -> str:
+    async def _generate(self, user_id: int, key: tuple[int, int], batch: list[CachedMessage]) -> str:
         meme = await self.source.pick(key)
         return f"{ANIMATION_PREFIX}{meme.url}" if meme.is_animation else meme.url
 
-    async def _deliver(self, sender: ChatSender, text: str) -> None:
-        if text.startswith(ANIMATION_PREFIX):
-            await sender.send_media("animation", text.removeprefix(ANIMATION_PREFIX))
-        else:
-            await sender.send_media("photo", text)
+    async def _deliver(self, key: tuple[int, int], sender: ChatSender, text: str) -> None:
+        for attempt in range(1, PICTURES_TO_TRY + 1):
+            kind = "animation" if text.startswith(ANIMATION_PREFIX) else "photo"
+            try:
+                await sender.send_media(kind, text.removeprefix(ANIMATION_PREFIX))
+                return
+            except TelegramBadRequest as exc:
+                if not any(part in str(exc).lower() for part in BAD_PICTURE):
+                    raise
+                logger.info("Telegram cannot take the picture %s: %s", text, exc)
+            if attempt < PICTURES_TO_TRY:
+                text = await self._generate(key[0], key, [])
+        raise MemeUnavailable
 
     async def shutdown(self) -> None:
         await super().shutdown()

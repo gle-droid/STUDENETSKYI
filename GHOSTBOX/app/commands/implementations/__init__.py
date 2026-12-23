@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from app.commands.implementations import ai, antimat, automation, banwords, ghost, groups, humor, messages, sound, stalk, tools
+from app.commands.implementations import ai, antimat, art, automation, banwords, ghost, groups, humor, messages, sound, stalk, tools
 from app.commands.registry import CommandRegistry
 from app.config import Settings
 
 
-def build_registry(config: Settings, sokrat_styles: int) -> CommandRegistry:
+def build_registry(config: Settings) -> CommandRegistry:
     registry = CommandRegistry()
     automation.register(registry, config.spam_max_count, config.spam_min_interval, config.print_max_minutes)
-    ai.register(registry, sokrat_styles)
+    ai.register(registry)
     humor.register(registry)
     sound.register(registry)
+    art.register(registry)
     messages.register(registry)
     stalk.register(registry)
     ghost.register(registry)

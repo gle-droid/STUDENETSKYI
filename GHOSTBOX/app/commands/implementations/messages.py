@@ -22,21 +22,22 @@ def parse_antidelete(parsed: ParsedCommand) -> str:
 
 async def antidelete(ctx: CommandContext, action: str) -> None:
     settings = ctx.services.settings
-    enabled = bool(ctx.prefs.get("antidelete.enabled"))
     if action == "status":
         async with ctx.services.db.session() as s:
             count = await MessageRepo(s).count(ctx.user.id)
         await ctx.reply(
             ctx.t(
                 "antidelete.status",
-                state=ctx.t("on" if enabled else "off"),
+                state=ctx.t("on" if ctx.prefs.get("antidelete.enabled") else "off"),
                 count=count,
                 days=ctx.prefs.get("storage.retention_days"),
             )
         )
         return
-    new_value = (not enabled) if action == "toggle" else action == "on"
-    await settings.set(ctx.user.id, "antidelete.enabled", new_value)
+    if action == "toggle":
+        new_value = await settings.toggle(ctx.user.id, "antidelete.enabled")
+    else:
+        new_value = await settings.set(ctx.user.id, "antidelete.enabled", action == "on")
     await ctx.services.audit.log(ctx.user.id, "antidelete", state=new_value)
     await ctx.reply(ctx.t("antidelete.on" if new_value else "antidelete.off"))
 

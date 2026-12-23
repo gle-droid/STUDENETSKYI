@@ -15,12 +15,15 @@ from app.services.ai_service import AIService
 from app.services.antidelete_service import AntideleteService
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
+from app.services.auto_answers import AutoAnswers
 from app.services.bull_service import BullService
 from app.services.business_service import BusinessService
 from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
+from app.services.disk import Disk
 from app.services.echo_service import EchoService
+from app.services.feature_switch import FeatureSwitch
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
 from app.services.maintenance import MaintenanceService
@@ -39,6 +42,7 @@ from app.services.sound_service import SoundService
 from app.services.spam_service import SpamService
 from app.services.task_manager import TaskManager
 from app.services.typing_service import TypingService
+from app.services.update_order import MessageOrder
 from app.services.user_service import UserService
 from app.ui.banners import BannerStore
 from app.ui.screen import ScreenPresenter
@@ -62,7 +66,9 @@ class Services:
     sound: SoundService
     business: BusinessService
     modes: ChatModes
+    switch: FeatureSwitch
     context_cache: ContextCache
+    auto_answers: AutoAnswers
     ai: AIService
     tasks: TaskManager
     spam: SpamService
@@ -74,6 +80,7 @@ class Services:
     meme_mode: AutoMemeService
     bull: BullService
     store: MessageStore
+    order: MessageOrder
     antidelete: AntideleteService
     archive: ArchiveService
     moderation: ModerationService
@@ -100,8 +107,9 @@ class Services:
 def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRegistry) -> Services:
     secrets = SecretBox(config.encryption_key.get_secret_value() if config.encryption_key else None)
     audit = AuditLog(db)
+    users = UserService(db)
     settings = SettingsService(db, config)
-    modes = ChatModes(db)
+    modes = ChatModes(db, settings)
     cache = ContextCache()
     ai = AIService(db, config, secrets)
     channel = ChannelGate(bot, config)
@@ -110,10 +118,15 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     growth = GrowthService(db, bot, settings, pro, config, audit)
     pro.on_trial = growth.on_trial
     tasks = TaskManager(db, config.max_active_tasks_per_user)
-    store = MessageStore(db, bot, config)
+    disk = Disk(config.storage_dir, db)
+    store = MessageStore(db, bot, config, disk)
     archive = ArchiveService(db, bot, store, config)
     business = BusinessService(db, bot, settings)
-    sokrat = SokratService(bot, ai, modes, cache, config, audit)
+    answers = AutoAnswers()
+    sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
+    roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)
+    meme_mode = AutoMemeService(bot, ai, modes, cache, config, audit, answers, MemeSource(config.meme_subreddits))
+    switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode), audit)
     banners = BannerStore(config.storage_dir / "banners")
     services = Services(
         config=config,
@@ -122,7 +135,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         registry=registry,
         secrets=secrets,
         audit=audit,
-        users=UserService(db),
+        users=users,
         settings=settings,
         pro=pro,
         channel=channel,
@@ -131,24 +144,27 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         sound=SoundService(bot, settings),
         business=business,
         modes=modes,
+        switch=switch,
         context_cache=cache,
         ai=ai,
         tasks=tasks,
         spam=SpamService(bot, tasks, config, audit),
         typing=TypingService(bot, tasks, config, audit),
-        echo=EchoService(modes),
+        auto_answers=answers,
+        echo=EchoService(modes, answers),
         sokrat=sokrat,
         roast=RoastService(ai, db, cache),
-        roast_mode=AutoRoastService(bot, ai, modes, cache, config, audit, settings),
-        meme_mode=AutoMemeService(bot, ai, modes, cache, config, audit, MemeSource(config.meme_subreddits)),
+        roast_mode=roast_mode,
+        meme_mode=meme_mode,
         bull=BullService(settings),
         store=store,
+        order=MessageOrder(),
         antidelete=AntideleteService(bot, store, archive, audit),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
-        privacy=PrivacyService(db, config, store, tasks, settings, modes, business, sokrat, cache, audit),
+        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit),
         retention=RetentionService(db, config, store, settings, archive),
-        maintenance=MaintenanceService(bot, db, config),
+        maintenance=MaintenanceService(bot, db, config, disk),
         payment_restore=PaymentRestore(bot, db, pro, config),
         admin_stats=AdminStats(db, config.default_timezone),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)

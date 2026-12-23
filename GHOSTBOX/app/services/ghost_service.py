@@ -2,8 +2,9 @@
 
 Ghost reading: every message from the other person is copied to the owner's DM with the bot.
 The owner reads it there, so the chat itself stays unopened and Telegram shows no "read"
-ticks. The «✍️ Ответить» button or a reply to the copy goes back into the chat on the owner's behalf. The «👁 Прочитать»
-button marks the original as read (readBusinessMessage, needs the "mark as read" right).
+ticks. The «✍️ Ответить» button or a reply to the copy goes back into the chat on the owner's
+behalf. The «👁 Прочитать» button marks the original as read (readBusinessMessage, needs the
+"mark as read" right).
 
 Vanish: the owner's own messages in the chat are deleted after a delay (1 min – 24 h) with
 deleteBusinessMessages. Pending deletions are kept in the chat's mode settings, so they
@@ -14,22 +15,21 @@ The copy's button carries the chat and message ids, so replies still route after
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup, Message
 
 from app.i18n import t
-from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry
+from app.integrations.telegram import SEND_ERRORS, TEMPORARY_ERRORS, ChatSender, call_with_retry, explain
 from app.keyboards.callbacks import GhostCb
 from app.keyboards.common import DANGER, PRIMARY, btn
 from app.services.business_service import BusinessService, ConnectionInfo
-from app.services.chat_modes import VANISH, ChatModes
+from app.services.chat_modes import VANISH, ChatModes, Mode
 from app.utils.formatting import h, truncate
 from app.utils.media import extract_media
 
@@ -70,12 +70,19 @@ def ghost_origin(message: Message) -> GhostCb | None:
     return None
 
 
+def pending_items(config: dict[str, Any]) -> list[list[Any]]:
+    """Planned deletions [message_id, when, connection_id] from a saved configuration; damaged entries are skipped."""
+    items = config.get("pending")
+    if not isinstance(items, list):
+        return []
+    return [i for i in items if isinstance(i, list) and [type(value) for value in i] == [int, int, str]]
+
+
 class GhostService:
     def __init__(self, bot: Bot, modes: ChatModes, business: BusinessService) -> None:
         self.bot = bot
         self.modes = modes
         self.business = business
-        self._vanish_lock = asyncio.Lock()
 
     # --- ghost reading
 
@@ -122,13 +129,13 @@ class GhostService:
         await call_with_retry(factory, max_flood_wait=30)
         return True
 
-    async def reply_from_dm(self, user_id: int, origin: GhostCb, reply: Message) -> str:
-        """Send the owner's DM reply into the business chat. Returns an i18n key for the result."""
+    async def reply_from_dm(self, user_id: int, origin: GhostCb, reply: Message, lang: str) -> tuple[bool, str]:
+        """Send the owner's DM reply into the business chat: is it sent, and what to tell the owner."""
         info = await self.business.active_for_user(user_id)
         if info is None:
-            return "ghost.no_connection"
+            return False, t(lang, "ghost.no_connection")
         if not info.can("can_reply"):
-            return "dispatch.need_reply_right"
+            return False, t(lang, "dispatch.need_reply_right")
         sender = ChatSender(self.bot, origin.chat_id, business_connection_id=info.connection_id, max_flood_wait=30)
         try:
             if reply.text:
@@ -136,67 +143,77 @@ class GhostService:
             else:
                 media = extract_media(reply)
                 if media is None:
-                    return "ghost.reply_unsupported"
+                    return False, t(lang, "ghost.reply_unsupported")
                 await sender.send_media(media.media_type, media.file_id, caption=reply.caption, caption_entities=reply.caption_entities)
-        except (TelegramAPIError, FloodWaitTooLong) as exc:
+        except SEND_ERRORS as exc:
             logger.info("ghost reply failed: %s", exc)
-            return "ghost.reply_failed"
-        return "ghost.reply_sent"
+            return False, explain(lang, exc) if isinstance(exc, TEMPORARY_ERRORS) else t(lang, "ghost.reply_failed")
+        return True, t(lang, "ghost.reply_sent")
 
-    async def mark_read(self, user_id: int, chat_id: int, message_id: int) -> str:
+    async def mark_read(self, user_id: int, chat_id: int, message_id: int, lang: str) -> tuple[bool, str]:
+        """Is the message marked as read, and what to tell the owner."""
         info = await self.business.active_for_user(user_id)
         if info is None:
-            return "ghost.no_connection"
+            return False, t(lang, "ghost.no_connection")
         if not info.can("can_read_messages"):
-            return "ghost.need_read_right"
+            return False, t(lang, "ghost.need_read_right")
         try:
-            await self.bot.read_business_message(business_connection_id=info.connection_id, chat_id=chat_id, message_id=message_id)
-        except TelegramAPIError as exc:
+            await call_with_retry(lambda: self.bot.read_business_message(info.connection_id, chat_id, message_id), max_flood_wait=5)
+        except SEND_ERRORS as exc:
             logger.info("ghost read failed: %s", exc)
-            return "ghost.read_failed"
-        return "ghost.read_done"
+            return False, explain(lang, exc) if isinstance(exc, TEMPORARY_ERRORS) else t(lang, "ghost.read_failed")
+        return True, t(lang, "ghost.read_done")
 
     # --- vanishing own messages
 
     async def schedule_vanish(self, user_id: int, info: ConnectionInfo, message: Message) -> None:
-        enabled, config = await self.modes.get(user_id, message.chat.id, VANISH)
+        enabled, config = await self.modes.active(user_id, message.chat.id, VANISH)
         if not enabled:
             return
-        delay = int(config.get("delay") or MIN_VANISH)
-        async with self._vanish_lock:
-            _, config = await self.modes.get(user_id, message.chat.id, VANISH)
-            pending = list(config.get("pending") or [])
-            pending.append([message.message_id, int(time.time()) + delay, info.connection_id])
-            await self.modes.update_config(user_id, message.chat.id, VANISH, pending=pending[-MAX_PENDING:])
+        planned = [message.message_id, int(time.time()) + int(config.get("delay") or MIN_VANISH), info.connection_id]
+
+        def with_message(on: bool, config: dict[str, Any]) -> Mode:
+            return on, {**config, "pending": [*pending_items(config), planned][-MAX_PENDING:]}
+
+        await self.modes.change(user_id, message.chat.id, VANISH, with_message)
 
     async def process_vanish(self) -> int:
         """Scheduler job: delete the owner's messages whose time has come. Returns how many were deleted."""
         now = int(time.time())
         deleted = 0
         for user_id, chat_id, config in await self.modes.enabled_everywhere(VANISH):
-            pending = config.get("pending") or []
-            due = [item for item in pending if item[1] <= now]
+            due = [item for item in pending_items(config) if item[1] <= now]
             if not due:
                 continue
-            by_connection: dict[str, list[int]] = {}
+            try:
+                deleted += await self._vanish_in_chat(user_id, chat_id, due)
+            except Exception:
+                logger.exception("vanish failed in chat %s", chat_id)  # the other chats must not wait for this one
+        return deleted
+
+    async def _vanish_in_chat(self, user_id: int, chat_id: int, due: list[list[Any]]) -> int:
+        deleted = 0
+        by_connection: dict[str, list[int]] = {}
+        if await self.modes.is_active(user_id, chat_id, VANISH):  # otherwise the feature is switched off: the messages stay
             for message_id, _, connection_id in due:
                 by_connection.setdefault(connection_id, []).append(message_id)
-            postponed: set[tuple[int, str]] = set()
-            for connection_id, ids in by_connection.items():
-                for start in range(0, len(ids), 100):
-                    chunk = ids[start : start + 100]
-                    try:
-                        await self.bot.delete_business_messages(business_connection_id=connection_id, message_ids=chunk)
-                        deleted += len(chunk)
-                    except (TelegramRetryAfter, TelegramNetworkError, TelegramServerError) as exc:
-                        logger.info("vanish postponed in chat %s: %s", chat_id, exc)  # the next run tries again
-                        postponed |= {(message_id, connection_id) for message_id in chunk}
-                    except TelegramAPIError as exc:
-                        # Too old, already gone or the right was revoked: drop them, never retry forever.
-                        logger.info("vanish delete failed in chat %s: %s", chat_id, exc)
-            async with self._vanish_lock:
-                _, fresh = await self.modes.get(user_id, chat_id, VANISH)
-                done = {(item[0], item[2]) for item in due} - postponed
-                left = [item for item in fresh.get("pending") or [] if (item[0], item[2]) not in done]
-                await self.modes.update_config(user_id, chat_id, VANISH, pending=left)
+        postponed: set[tuple[int, str]] = set()
+        for connection_id, ids in by_connection.items():
+            for start in range(0, len(ids), 100):
+                chunk = ids[start : start + 100]
+                try:
+                    await self.bot.delete_business_messages(business_connection_id=connection_id, message_ids=chunk)
+                    deleted += len(chunk)
+                except TEMPORARY_ERRORS as exc:
+                    logger.info("vanish postponed in chat %s: %s", chat_id, exc)  # the next run tries again
+                    postponed |= {(message_id, connection_id) for message_id in chunk}
+                except TelegramAPIError as exc:
+                    # Too old, already gone or the right was revoked: drop them, never retry forever.
+                    logger.info("vanish delete failed in chat %s: %s", chat_id, exc)
+        done = {(item[0], item[2]) for item in due} - postponed
+
+        def without_done(on: bool, config: dict[str, Any]) -> Mode:
+            return on, {**config, "pending": [item for item in pending_items(config) if (item[0], item[2]) not in done]}
+
+        await self.modes.change(user_id, chat_id, VANISH, without_done)
         return deleted

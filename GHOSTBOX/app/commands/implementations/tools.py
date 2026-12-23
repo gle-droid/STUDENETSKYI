@@ -42,5 +42,5 @@ async def help_(ctx: CommandContext, name: str | None) -> None:
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("stop", Category.TOOLS, "⛔", ("stop",), order=20))
     registry.add_feature(Feature("help", Category.TOOLS, "📖", ("help",), order=30))
-    registry.add(CommandSpec("stop", "stop", stop, ALL, parse=no_args, toggleable=False))
+    registry.add(CommandSpec("stop", "stop", stop, ALL, parse=no_args, toggleable=False, turns_off=True))
     registry.add(CommandSpec("help", "help", help_, ALL, parse=parse_help, toggleable=False))

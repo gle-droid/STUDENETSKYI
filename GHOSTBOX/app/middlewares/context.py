@@ -1,4 +1,4 @@
-"""Middlewares for the bot's own chats (DM and group commands) and button presses."""
+"""Middlewares: for the bot's own chats (DM and group commands) and button presses, and one for every update."""
 
 from __future__ import annotations
 
@@ -11,16 +11,34 @@ from aiogram import BaseMiddleware
 from aiogram.enums import ChatType
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
-from app.i18n import t
+from app.commands.parser import looks_like_command
+from app.handlers.states import GhostInput
+from app.i18n import t, telegram_language
+from app.keyboards.callbacks import GhostCb, NavCb, SetCb
+from app.utils.recent import RecentDict
 
 if TYPE_CHECKING:
     from app.container import Services
 
+# Work without a subscription to the channel: its check, and the right to have one's own data deleted.
+FREE_BUTTONS = {NavCb(to="sub_check").pack(), SetCb(key="wipe").pack(), SetCb(key="wipe", value="yes").pack()}
+
 Handler = Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]]
 
 
+class LastUpdateMiddleware(BaseMiddleware):
+    """Remembers the update taken last: when the bot stops, everything up to it is confirmed to Telegram."""
+
+    def __init__(self) -> None:
+        self.id: int | None = None
+
+    async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
+        self.id = event.update_id  # type: ignore[attr-defined]
+        return await handler(event, data)
+
+
 def _is_group_command(message: Message) -> bool:
-    return message.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP) and bool(message.text and message.text.startswith("."))
+    return message.chat.type in (ChatType.GROUP, ChatType.SUPERGROUP) and looks_like_command(message.text)
 
 
 class AccessMiddleware(BaseMiddleware):
@@ -44,14 +62,36 @@ class AccessMiddleware(BaseMiddleware):
         return None
 
 
+class LeaveInputMiddleware(BaseMiddleware):
+    """A command or a button ends an open question ("send the time zone", "send your answer").
+
+    Otherwise the next message, whatever it is about, would be taken for the answer: a dot-command for a time
+    zone, or a note to the bot for a reply to somebody.
+    """
+
+    async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
+        state = data.get("raw_state")
+        if state is not None and self._leaves(event, state):
+            await data["state"].clear()
+            data["raw_state"] = None
+        return await handler(event, data)
+
+    @staticmethod
+    def _leaves(event: TelegramObject, state: str) -> bool:
+        if isinstance(event, CallbackQuery):
+            # Reading a message with 👁 while writing the answer to it changes nothing.
+            return not (state == GhostInput.reply.state and (event.data or "").startswith(GhostCb.__prefix__ + ":"))
+        return isinstance(event, Message) and bool(event.text) and (event.text.startswith("/") or looks_like_command(event.text))  # type: ignore[union-attr]
+
+
 class ThrottleMiddleware(BaseMiddleware):
     """At most `limit` events per `window` seconds per user (DM messages, buttons and group commands)."""
 
     def __init__(self, limit: int = 8, window: float = 4.0) -> None:
         self.limit = limit
         self.window = window
-        self._events: dict[int, deque[float]] = {}
-        self._warned: dict[int, float] = {}
+        self._events: RecentDict[int, deque[float]] = RecentDict(50_000)
+        self._warned: RecentDict[int, float] = RecentDict(50_000)
 
     async def __call__(self, handler: Handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user = getattr(event, "from_user", None)
@@ -65,16 +105,14 @@ class ThrottleMiddleware(BaseMiddleware):
         while window and now - window[0] > self.window:
             window.popleft()
         if len(window) >= self.limit:
+            text = t(telegram_language(user.language_code, data["services"].config.default_language), "err.throttled")
             if isinstance(event, CallbackQuery):
-                await event.answer(t("ru", "err.throttled"))
+                await event.answer(text)
             elif not in_group and now - self._warned.get(user.id, 0) > self.window:
                 self._warned[user.id] = now
-                await event.answer(t("ru", "err.throttled"))  # type: ignore[union-attr]
+                await event.answer(text)  # type: ignore[union-attr]
             return None
         window.append(now)
-        if len(self._events) > 50_000:
-            self._events.clear()
-            self._warned.clear()
         return await handler(event, data)
 
 
@@ -119,9 +157,9 @@ class ChannelMiddleware(BaseMiddleware):
             return await handler(event, data)
         if isinstance(event, Message) and (event.chat.type != ChatType.PRIVATE or event.successful_payment is not None):
             return await handler(event, data)
-        if isinstance(event, CallbackQuery) and event.data == "n:sub_check":
+        if isinstance(event, CallbackQuery) and event.data in FREE_BUTTONS:
             return await handler(event, data)
-        if await gate.allows(tg_user.id):
+        if await gate.allows(tg_user.id, ask_again=True):
             return await handler(event, data)
         from app.handlers.common import answer, menu_message
         from app.handlers.subscribe import subscribe_screen
@@ -136,7 +174,7 @@ class ChannelMiddleware(BaseMiddleware):
                     await self.services.settings.set(data["user"].id, "start.pending", payload)
                 except ValueError:
                     pass
-        screen = subscribe_screen(self.services, lang)
+        screen = subscribe_screen(self.services, lang, known=not data.get("user_created"))
         if isinstance(event, CallbackQuery):
             await answer(event, t(lang, "sub.required_alert"), show_alert=True)
             await self.services.ui.show(tg_user.id, lang, screen, edit=menu_message(event))

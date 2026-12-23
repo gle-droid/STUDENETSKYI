@@ -103,4 +103,8 @@ def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute"), order=5))
     restrict = frozenset({Requirement.GROUP_RESTRICT})
     registry.add(CommandSpec("mute", "mute", mute, MUTE_CONTEXTS, parse=parse_mute, group_requirements=restrict))
-    registry.add(CommandSpec("unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict))
+    registry.add(
+        CommandSpec(
+            "unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict, toggleable=False, turns_off=True
+        )
+    )

@@ -6,21 +6,19 @@ The pre-checkout and successful-payment handlers live in `pro.py`; they ask `don
 from __future__ import annotations
 
 import asyncio
-import logging
 
 from aiogram import Bot, F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, invoice_link, menu_message
 from app.i18n import t
 from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import back_button
 from app.ui.screen import Screen
 
-logger = logging.getLogger(__name__)
 router = Router(name="donate")
 
 AMOUNTS = (1, 10, 100, 1000)
@@ -33,26 +31,21 @@ def donation_for(payload: str) -> int | None:
 
 
 async def _amount_button(bot: Bot, lang: str, amount: int) -> InlineKeyboardButton | None:
-    try:
-        link = await bot.create_invoice_link(
-            title=t(lang, "donate.invoice_title"),
-            description=t(lang, "donate.invoice_desc"),
-            payload=f"{PAYLOAD_PREFIX}{amount}",
-            currency="XTR",
-            prices=[LabeledPrice(label=t(lang, "donate.invoice_title"), amount=amount)],
-        )
-    except Exception as exc:  # payments may be unavailable; the screen still opens
-        logger.warning("cannot create donation link (%s stars): %s", amount, exc)
-        return None
-    return InlineKeyboardButton(text=f"{amount} ⭐", url=link)
+    title = t(lang, "donate.invoice_title")
+    description = t(lang, "donate.invoice_desc")
+    link = await invoice_link(bot, title=title, description=description, label=title, payload=f"{PAYLOAD_PREFIX}{amount}", stars=amount)
+    return InlineKeyboardButton(text=f"{amount} ⭐", url=link) if link else None
 
 
 async def donate_screen(bot: Bot, lang: str) -> Screen:
     made = await asyncio.gather(*(_amount_button(bot, lang, amount) for amount in AMOUNTS))
     buttons = [button for button in made if button is not None]
+    text = t(lang, "donate.body")
+    if not buttons:
+        text += "\n\n" + t(lang, "pay.unavailable")
     rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
     rows.append([back_button(lang, "main")])
-    return Screen("donate", t(lang, "donate.body"), InlineKeyboardMarkup(inline_keyboard=rows))
+    return Screen("donate", text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 @router.callback_query(NavCb.filter(F.to == "donate"))

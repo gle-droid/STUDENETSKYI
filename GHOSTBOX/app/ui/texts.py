@@ -27,7 +27,7 @@ def feature_title(lang: str, feature: Feature) -> str:
 
 
 def feature_enabled(prefs: Prefs, feature: Feature) -> bool:
-    return feature.key not in set(prefs.get("commands.disabled") or [])
+    return prefs.feature_on(feature.key)
 
 
 def where_text(lang: str, registry: CommandRegistry, feature: Feature) -> str:

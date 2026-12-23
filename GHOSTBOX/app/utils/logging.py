@@ -11,9 +11,11 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 _GENERIC_SECRET_PATTERNS = [
-    re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"),  # Telegram bot token
-    re.compile(r"\bsk-ant-[A-Za-z0-9_-]{10,}\b"),  # Anthropic key
-    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),  # OpenAI-style key
+    re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}"),  # Telegram bot token, also inside an address: api.telegram.org/bot<token>/getMe
+    re.compile(r"sk-ant-[A-Za-z0-9_-]{10,}"),  # Anthropic key
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),  # OpenAI-style key
+    re.compile(r"AIza[A-Za-z0-9_-]{30,}"),  # Google key
+    re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://[^\s:/@]*:)[^\s@/]+(?=@)"),  # password in an address: postgresql://user:password@host
     re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._-]{12,}"),
     re.compile(r"(?i)(x-api-key['\"]?\s*[:=]\s*['\"]?)[A-Za-z0-9._-]{12,}"),
 ]
@@ -47,14 +49,16 @@ class RedactingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             message = record.getMessage()
-        except Exception:
-            return True
+        except Exception:  # a mistake in the logging call; its values would be printed as they are
+            message = f"{record.msg} (the values do not fit this message)"
         redacted = self.redact(message)
         if record.exc_info:
             formatter = logging.Formatter()
             exc_text = formatter.formatException(record.exc_info)
             record.exc_text = self.redact(exc_text)
             record.exc_info = None
+        if record.stack_info:
+            record.stack_info = self.redact(record.stack_info)
         record.msg = redacted
         record.args = None
         return True

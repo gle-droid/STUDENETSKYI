@@ -14,6 +14,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from app.container import Services
 from app.handlers.common import answer, menu_message
 from app.i18n import t
+from app.integrations.telegram import SEND_ERRORS
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import PRIMARY, back_button, btn
 from app.ui.screen import Screen
@@ -58,7 +59,7 @@ async def admin_screen(services: Services, bot: Bot, lang: str) -> Screen:
         don_month=stats.donations.month,
         don_total=stats.donations.total,
         balance=balance,
-        disk=round(services.maintenance.disk_percent()),
+        disk=round(services.maintenance.disk.percent()),
         media=round(stats.media_bytes / 1024 / 1024, 1),
         messages=stats.messages,
         ai=f"{stats.ai_requests} / {total}" if (total := services.config.ai_daily_requests_total) else stats.ai_requests,
@@ -118,9 +119,12 @@ async def on_backup(callback: CallbackQuery, services: Services, lang: str) -> N
 async def on_restore(callback: CallbackQuery, bot: Bot, services: Services, lang: str) -> None:
     try:
         result = await services.payment_restore.run()
-    except TelegramAPIError as exc:
+    except SEND_ERRORS as exc:
         logger.warning("star transactions are unavailable: %s", exc)
         await answer(callback, t(lang, "admin.restore_failed"), show_alert=True)
         return
-    await answer(callback, t(lang, "admin.restore_done", people=result.people, payments=result.payments), show_alert=True)
+    text = t(lang, "admin.restore_done", people=result.people, payments=result.payments)
+    if result.gifts:
+        text += "\n" + t(lang, "admin.restore_gifts", gifts=result.gifts)
+    await answer(callback, text, show_alert=True)
     await services.ui.show(callback.from_user.id, lang, await admin_screen(services, bot, lang), edit=menu_message(callback))

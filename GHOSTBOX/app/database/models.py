@@ -61,8 +61,28 @@ class UTCDateTime(TypeDecorator[datetime]):
         return value.astimezone(UTC)
 
 
+class JSONObject(TypeDecorator[dict[str, Any]]):
+    """A JSON object. Anything else in the column is damaged and reads as an empty object: one row must not stop a chat or a person."""
+
+    impl = JSON
+    cache_ok = True
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> dict[str, Any]:
+        return value if isinstance(value, dict) else {}
+
+
+class JSONArray(TypeDecorator[list[Any]]):
+    """A JSON array, with the same rule as `JSONObject`."""
+
+    impl = JSON
+    cache_ok = True
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> list[Any]:
+        return value if isinstance(value, list) else []
+
+
 class Base(DeclarativeBase):
-    type_annotation_map = {dict[str, Any]: JSON, list[Any]: JSON}
+    pass
 
 
 class User(Base):
@@ -89,7 +109,7 @@ class BusinessConnection(Base):
     connection_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     user_chat_id: Mapped[int] = mapped_column(BigInteger)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    permissions: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    permissions: Mapped[dict[str, Any]] = mapped_column(JSONObject, default=dict)
     connected_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     disconnected_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
@@ -139,7 +159,7 @@ class ChatSetting(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger)
     feature: Mapped[str] = mapped_column(String(32))
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    configuration: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    configuration: Mapped[dict[str, Any]] = mapped_column(JSONObject, default=dict)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
@@ -169,7 +189,7 @@ class StoredMessage(Base):
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime)
     edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    edit_history: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    edit_history: Mapped[list[Any]] = mapped_column(JSONArray, default=list)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     media: Mapped[list[MediaFile]] = relationship(
@@ -205,7 +225,7 @@ class ActiveTask(Base):
     business_connection_id: Mapped[str | None] = mapped_column(String(128))
     task_type: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="running")
-    configuration: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    configuration: Mapped[dict[str, Any]] = mapped_column(JSONObject, default=dict)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     error: Mapped[str | None] = mapped_column(String(512))
@@ -284,7 +304,7 @@ class ActionLog(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     action: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16))
-    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONObject, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
