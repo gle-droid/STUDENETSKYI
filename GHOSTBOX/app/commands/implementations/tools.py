@@ -6,12 +6,11 @@ from app.commands.context import CommandContext
 from app.commands.errors import UsageError
 from app.commands.implementations.automation import ALL
 from app.commands.implementations.common import no_args
-from app.commands.registry import Requirement
-from app.utils.media import extract_media
 from app.commands.parser import ParsedCommand
-from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
+from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
 from app.ui.texts import command_details, command_list
 from app.utils.formatting import split_text
+from app.utils.media import extract_media
 
 
 async def stop(ctx: CommandContext, _: None) -> None:
@@ -59,6 +58,15 @@ def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("onesave", Category.TOOLS, "💾", ("onesave",), order=10))
     registry.add_feature(Feature("stop", Category.TOOLS, "⛔", ("stop",), order=20))
     registry.add_feature(Feature("help", Category.TOOLS, "📖", ("help",), order=30))
-    registry.add(CommandSpec("onesave", "onesave", onesave, frozenset({ChatKind.BUSINESS}), parse=no_args, requirements=frozenset({Requirement.BUSINESS_CONNECTION})))
+    registry.add(
+        CommandSpec(
+            "onesave",
+            "onesave",
+            onesave,
+            frozenset({ChatKind.BUSINESS}),
+            parse=no_args,
+            requirements=frozenset({Requirement.BUSINESS_CONNECTION}),
+        )
+    )
     registry.add(CommandSpec("stop", "stop", stop, ALL, parse=no_args, toggleable=False, turns_off=True))
     registry.add(CommandSpec("help", "help", help_, ALL, parse=parse_help, toggleable=False))
