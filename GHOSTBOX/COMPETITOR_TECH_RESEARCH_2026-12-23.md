@@ -57,8 +57,8 @@ The production service is `ghostbox-bot` in Railway project `Ghostbox`.
 - Latest deployment at the time of review: SUCCESS; one replica online; no active service warnings or criticals.
 - Persistent volume: 500 MB, mounted at `/app/storage`.
 - Railway runtime logs from 2026-12-23 show one earlier `.onesave` attempt rejected by Telegram with: `can't use file of type SelfDestructingPhoto as Photo`.
-- The latest deployment's diagnostic logged three owner-reply probes. In each, the nested reply included a `photo` object and `has_protected_content`; the photo object had ordinary file metadata. No explicit `ttl_seconds` or other stable View Once marker appeared in the logged fields.
-- These logs prove that a photo object can appear in some owner reply updates. They do **not** prove the three test messages were all View Once, nor that an ordinary file download will be permitted. The `has_protected_content` flag alone is not a View Once discriminator.
+- A fresh RailQL read of production logs for 2026-12-23 11:40–12:10 UTC found **five** `business reply media probe` events: three nested replies contained a `photo` object plus `has_protected_content`, and two contained text only with no media object. The three `.onesave` audit entries in that window showed `status=started`; no matching terminal success/failure audit entry was found in that same window.
+- The photo objects exposed only ordinary Bot API metadata (`file_id`, `file_size`, `file_unique_id`, `height`, `width`). No explicit `ttl_seconds` or stable View Once marker appeared in the logged fields. These logs prove only that a photo object can appear in some reply updates. They do **not** prove those three photos were View Once, that the file bytes were downloadable, or that Telegram permits copying them. The `has_protected_content` flag alone is not a View Once discriminator.
 
 A pre-existing Railway patch also contains a staged creation for a service named `courageous-elegance`. It is not part of the running bot and must not be committed as part of this investigation without a separate review.
 
