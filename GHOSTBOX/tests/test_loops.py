@@ -71,7 +71,13 @@ async def both(app: App, fake_ai: FakeFactory) -> BothSides:  # noqa: F811
     await connect(app)
     await app.partner.send("/start")
     await app.env.user(PARTNER_ID).in_(OWNER_ID, business=PARTNER_CONNECTION_ID).enable_business_connection()
-    for service in (app.services.sokrat, app.services.roast_mode, app.services.meme_mode):
+    for service in (
+        app.services.sokrat,
+        app.services.roast_mode,
+        app.services.meme_mode,
+        app.services.rhyme_mode,
+        app.services.role_mode,
+    ):
         service.debounce = service.cooldown = 0.01
     app.services.meme_mode.source = Pictures()  # type: ignore[assignment]
     business._bull_last.clear()
@@ -87,8 +93,11 @@ async def switch_on(app: App, owner_mode: str | None, partner_mode: str | None) 
         await app.services.modes.set(partner.id, OWNER_ID, partner_mode, True)
 
 
-@pytest.mark.parametrize("partner_mode", [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, "bull"])
-@pytest.mark.parametrize("owner_mode", [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, "bull"])
+@pytest.mark.parametrize(
+    "partner_mode",
+    [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, chat_modes.RHYME, chat_modes.ROLE, "bull"],
+)
+@pytest.mark.parametrize("owner_mode", [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, chat_modes.RHYME, "bull"])
 async def test_two_automatic_modes_do_not_talk_to_each_other(
     app: App,
     both: BothSides,

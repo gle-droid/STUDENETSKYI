@@ -12,11 +12,11 @@ from app.commands.implementations import (
     ghost,
     groups,
     humor,
-    me,
     messages,
     sound,
     stalk,
     tools,
+    troll,
 )
 from app.commands.registry import CommandRegistry
 from app.config import Settings
@@ -26,7 +26,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     registry = CommandRegistry()
     automation.register(registry, config.spam_max_count, config.spam_min_interval, config.print_max_minutes)
     ai.register(registry)
-    me.register(registry)
+    troll.register(registry)
     humor.register(registry)
     sound.register(registry)
     art.register(registry)

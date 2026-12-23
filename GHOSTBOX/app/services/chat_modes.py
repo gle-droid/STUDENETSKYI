@@ -18,7 +18,8 @@ from app.utils.cached_reads import CachedReads
 ECHO = "echo"
 SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
-ME = "me"  # the AI answers every partner message the way the owner writes
+RHYME = "rhyme"  # every partner message gets a silly rhyme
+ROLE = "role"  # the AI answers every partner message as a funny character
 MEME = "meme"  # auto-memes: every partner message gets a meme picture
 GHOST = "ghost"  # partner messages are copied to the owner's DM, replies go back from there
 VANISH = "vanish"  # the owner's own messages in the chat are deleted after a delay
@@ -32,7 +33,7 @@ type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
 type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)
 
 NUMBERS = ("count", "delay", "last", "until")
-TEXTS = ("name", "username")
+TEXTS = ("name", "username", "role")
 MAX_NUMBER = 2**37  # as a time it is the year 6325: nothing real is bigger, and much bigger ones cannot be shown as a date
 
 

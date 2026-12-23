@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.commands.parser import ALIASES
 from app.commands.registry import ChatKind, CommandRegistry, Feature
 from app.config import Settings
 from app.i18n import t
@@ -78,7 +79,8 @@ def command_list(lang: str, registry: CommandRegistry, kind: ChatKind | None = N
 
 
 def command_details(lang: str, registry: CommandRegistry, name: str, config: Settings, prefs: Prefs) -> str | None:
-    spec = registry.get(name.lstrip("."))
+    name = name.lstrip(".").lower()
+    spec = registry.get(ALIASES.get(name, name))
     if spec is None:
         return None
     feature = registry.feature(spec.feature)

@@ -9,7 +9,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-COMMAND_RE = re.compile(r"^\.([A-Za-z][A-Za-z0-9_]{0,31})(?=\s|$)(.*)\Z", re.DOTALL)
+# Commands that people also type in Russian. Any other Russian word after a dot is ordinary text.
+ALIASES = {
+    "рифма": "rhyme",
+    "анрифма": "unrhyme",
+    "роль": "role",
+    "анроль": "unrole",
+}
+COMMAND_RE = re.compile(rf"^\.([A-Za-z][A-Za-z0-9_]{{0,31}}|{'|'.join(ALIASES)})(?=\s|$)(.*)\Z", re.DOTALL | re.IGNORECASE)
 QUOTES = {'"': '"', "«": "»", "“": "”", "„": "“"}
 
 
@@ -85,6 +92,7 @@ def parse_command(text: str | None) -> ParsedCommand | None:
     if not match:
         return None
     name = match.group(1).lower()
+    name = ALIASES.get(name, name)
     raw_args = match.group(2).strip()
     try:
         tokens = tokenize(raw_args)
