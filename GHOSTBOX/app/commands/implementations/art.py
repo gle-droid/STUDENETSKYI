@@ -19,7 +19,7 @@ DRAWINGS_PATH = Path(__file__).resolve().parents[2] / "data" / "art.txt"
 # emoji: names, the first is shown in the Russian list and the last in the English one
 PICTURES = {
     "👁": "глаз око eye",
-    "💀": "череп смерть skull",
+    "💀": "череп skull",
     "🤡": "клоун clown",
     "👻": "призрак ghost",
     "🪦": "могила рип rip",
@@ -29,6 +29,7 @@ PICTURES = {
     "🌳": "дерево tree",
     "⚔": "берсерк berserk",
     "🐍": "змея snake",
+    "☠": "смерть коса reaper",
 }
 NAMES = {name: emoji for emoji, names in PICTURES.items() for name in [emoji, *names.split()]}
 

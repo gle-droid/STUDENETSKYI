@@ -726,7 +726,7 @@ STRINGS: dict[str, str] = {
     "ghost.reply_failed": "⚠️ Could not send: the chat may be closed or the rights changed.",
     "ghost.reply_unsupported": "⚠️ This kind of message can't be sent — send text, a photo, video, voice or a file.",
     "feat.art.title": "Symbol art",
-    "feat.art.desc": "Types a picture of letters and symbols right in the chat, as text: an eye, a skull, a clown, a ghost, a grave, a spider, a rose, the character for love, a tree, the berserk mark or a snake.",
+    "feat.art.desc": "Types a picture of letters and symbols right in the chat, as text: an eye, a skull, a clown, a ghost, a grave, a spider, a rose, the character for love, a tree, the berserk mark, a snake or the grim reaper.",
     "feat.art.how": "<code>.art eye</code> draws an eye, <code>.art skull</code> a skull. Just <code>.art</code> is a random picture.",
     "feat.art.perms": 'In a Business chat — the "Reply to messages" right.',
     "feat.art.toggle": "Nothing to turn on. All pictures: <code>.art list</code>.",
