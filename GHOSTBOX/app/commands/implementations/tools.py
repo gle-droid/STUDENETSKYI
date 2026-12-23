@@ -1,4 +1,4 @@
-"""Tools: .stop, .help and .onesave."""
+"""Extra tools: .stop and .help."""
 
 from __future__ import annotations
 
