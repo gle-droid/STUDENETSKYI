@@ -284,6 +284,31 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     if info is None or not info.is_enabled:
         return
     outgoing = _is_outgoing(message, info)
+    if outgoing and message.reply_to_message is not None:
+        # Diagnostic for the reply-before-opening experiment. Log structure only:
+        # never message text, file IDs, media bytes, or account identifiers.
+        target = message.reply_to_message
+        media = None
+        try:
+            from app.utils.media import extract_media
+            media = extract_media(target)
+        except Exception:
+            logger.debug("business reply media probe could not inspect media", exc_info=True)
+        raw_fields = sorted(target.model_dump(exclude_none=True).keys())
+        extra = getattr(target, "model_extra", None) or {}
+        media_fields: list[str] = []
+        for kind in ("photo", "video", "video_note", "voice", "audio", "document"):
+            obj = getattr(target, kind, None)
+            if obj is not None:
+                if isinstance(obj, list):
+                    obj = obj[-1] if obj else None
+                if obj is not None and hasattr(obj, "model_dump"):
+                    media_fields = sorted(obj.model_dump(exclude_none=True).keys())
+                break
+        logger.info(
+            "business reply media probe: target_fields=%s extra_fields=%s media_type=%s media_fields=%s",
+            raw_fields, sorted(extra.keys()), media.media_type if media else None, media_fields,
+        )
     if not outgoing:
         await stop_spam_on_request(services, bot, info, message)
     if await _fast_delete(services, bot, info, message, outgoing):
