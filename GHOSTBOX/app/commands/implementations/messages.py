@@ -9,6 +9,7 @@ from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
 from app.database.repositories import MessageRepo
+from app.utils.media import extract_media
 
 
 def parse_antidelete(parsed: ParsedCommand) -> str:
@@ -42,6 +43,19 @@ async def antidelete(ctx: CommandContext, action: str) -> None:
     await ctx.reply(ctx.t("antidelete.on" if new_value else "antidelete.off"))
 
 
+async def onesave(ctx: CommandContext, _: None) -> None:
+    """Copy accessible media from the message this command replies to into the owner's private chat."""
+    target = ctx.message.reply_to_message
+    if target is None:
+        await ctx.reply(ctx.t("onesave.reply_first"))
+        return
+    if extract_media(target) is None:
+        await ctx.reply(ctx.t("onesave.no_media"))
+        return
+    # Only media actually exposed by Telegram in this Business update can be copied.
+    await ctx.services.ghost.copy_to_owner(ctx.user.telegram_id, ctx.chat_title, target, ctx.lang)
+
+
 async def antichat(ctx: CommandContext, _: None) -> None:
     from app.handlers.antichat import show_chat_choice, show_options
 
@@ -52,8 +66,19 @@ async def antichat(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
+    registry.add_feature(Feature("onesave", Category.MESSAGES, "💾", ("onesave",), order=5))
     registry.add_feature(Feature("antidelete", Category.MESSAGES, "🗑", ("antidelete",), order=10))
     registry.add_feature(Feature("antichat", Category.MESSAGES, "📦", ("antichat",), order=20))
+    registry.add(
+        CommandSpec(
+            "onesave",
+            "onesave",
+            onesave,
+            frozenset({ChatKind.BUSINESS}),
+            parse=no_args,
+            requirements=frozenset({Requirement.BUSINESS_CONNECTION}),
+        )
+    )
     registry.add(
         CommandSpec(
             "antidelete",
