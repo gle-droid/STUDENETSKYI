@@ -45,7 +45,7 @@ Several commercial products advertise View Once capture by replying to the messa
 Current public code reviewed in the live branch:
 
 - `GHOSTBOX/app/handlers/business.py`: handles Telegram Business updates and has a structure-only diagnostic for owner replies.
-- `GHOSTBOX/app/commands/implementations/messages.py`: `.onesave` requires the owner to reply to a message and asks Telegram to copy the referenced media to the owner's private bot chat. If Telegram returns the `SelfDestructingPhoto` rejection, GHOSTBOX reports that it could not copy the protected media and does not retry using a different media type.
+- `GHOSTBOX/app/commands/implementations/messages.py` and `GHOSTBOX/app/services/ghost_service.py`: `.onesave` requires the owner to reply to a message. `GhostService.copy_to_owner` first tries to send the exposed `file_id` as the original media type; after Telegram returns `SelfDestructingPhoto`, it makes one additional Bot API `copyMessage` attempt. Production logs now confirm that this fallback is also rejected for the tested View Once cases. It does not disguise the media as another type.
 - `GHOSTBOX/app/utils/media.py`: extracts normal Bot API media objects such as photo, video, video note, voice and document.
 - `GHOSTBOX/app/services/message_store.py`: stores incoming Business messages, metadata and downloaded media through a bounded worker queue.
 - `GHOSTBOX/app/services/archive_service.py`: creates self-contained HTML chat archives with embedded media.
@@ -56,9 +56,11 @@ The production service is `ghostbox-bot` in Railway project `Ghostbox`.
 
 - Latest deployment at the time of review: SUCCESS; one replica online; no active service warnings or criticals.
 - Persistent volume: 500 MB, mounted at `/app/storage`.
-- Railway runtime logs from 2026-12-23 show one earlier `.onesave` attempt rejected by Telegram with: `can't use file of type SelfDestructingPhoto as Photo`.
-- A fresh RailQL read of production logs for 2026-12-23 11:40–12:10 UTC found **five** `business reply media probe` events: three nested replies contained a `photo` object plus `has_protected_content`, and two contained text only with no media object. The three `.onesave` audit entries in that window showed `status=started`; no matching terminal success/failure audit entry was found in that same window.
-- The photo objects exposed only ordinary Bot API metadata (`file_id`, `file_size`, `file_unique_id`, `height`, `width`). No explicit `ttl_seconds` or stable View Once marker appeared in the logged fields. These logs prove only that a photo object can appear in some reply updates. They do **not** prove those three photos were View Once, that the file bytes were downloadable, or that Telegram permits copying them. The `has_protected_content` flag alone is not a View Once discriminator.
+- Railway runtime logs from 2026-12-23 show the original `sendPhoto`/file-id path was rejected with `SelfDestructingPhoto` in the tested cases.
+- A fresh RailQL read found **six** explicit `Telegram copyMessage also rejected view-once media` log entries across two deployments (11:20, 11:23, 11:29, 11:44, 11:47 and 11:53 UTC). This confirms that the extra server-side copy attempt did not save the tested media either.
+- The 11:44–11:53 UTC window contained **five** `business reply media probe` events: three nested replies contained a `photo` object plus `has_protected_content`, and two contained text only with no media object. The three `.onesave` starts in that window match three failed fallback attempts.
+- The photo objects exposed only ordinary Bot API metadata (`file_id`, `file_size`, `file_unique_id`, `height`, `width`). No explicit `ttl_seconds` or stable View Once marker appeared in the logged fields. These logs prove only that a photo object can appear in some reply updates. They do **not** prove those photos were downloadable or that Telegram permits copying them. The `has_protected_content` flag alone is not a View Once discriminator.
+- The dispatcher currently logs `command.onesave status=started`; the handler does not write a terminal audit status, so the absence of a later `success` entry is an observability gap, not by itself proof of a crash.
 
 A pre-existing Railway patch also contains a staged creation for a service named `courageous-elegance`. It is not part of the running bot and must not be committed as part of this investigation without a separate review.
 
@@ -67,9 +69,10 @@ A pre-existing Railway patch also contains a staged creation for a service named
 1. Keep the main production integration on Telegram Business / Bot API. Do not add a user-account MTProto session to a public multi-user product: its session is account-wide authority and creates a major credential-compromise risk.
 2. Keep the existing diagnostic limited to field names and media type. Do not log file IDs, message content, media bytes, phone numbers, session material or user identifiers.
 3. Use a controlled test account and test-only media to determine what Telegram actually includes in the reply update. Record separately: ordinary photo reply, protected ordinary photo reply, and View Once reply-before-open. The last case must not be inferred from `has_protected_content`.
-4. Only add a capture path if Telegram's API exposes an allowed file operation for the test case. Do not retry a server-side View Once rejection by disguising the media as another type or using a separate account session.
-5. Continue improving the parts that are fully supported: ordinary photo/video/round-video/voice capture, retry queue, file-size handling, retention, archive exports, per-chat controls, status visibility, and consent/retention disclosures.
-6. Never commit the staged Railway service creation as part of this code work. Test source changes in an isolated branch and sandbox; deploy only a reviewed change.
+4. Remove the now-proven-useless `copyMessage` fallback after adding regression tests: keep the first supported send attempt, report Telegram's explicit denial, and do not try a second method after the server has classified the media as self-destructing.
+5. Add terminal audit outcomes for `.onesave` (`saved`, `no_media`, `protected`, `telegram_rejected`) without logging raw API error text, file IDs, or message contents.
+6. Continue improving the parts that are fully supported: ordinary photo/video/round-video/voice/document capture, retry queue, file-size handling, retention, archive exports, per-chat controls, status visibility, and consent/retention disclosures.
+7. Never commit the staged Railway service creation as part of this code work. Test source changes in an isolated branch and sandbox; deploy only a reviewed change.
 
 ## Public references
 
