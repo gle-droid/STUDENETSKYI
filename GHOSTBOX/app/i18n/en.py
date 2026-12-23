@@ -819,6 +819,7 @@ STRINGS: dict[str, str] = {
     "ban.no_rights": "To delete messages the bot needs the «Delete messages» right in the Telegram Business settings.",
     "onesave.reply_first": "Reply to a photo, video or other media message with <code>.onesave</code>.",
     "onesave.no_media": "There is no media available to save in that message.",
+    "onesave.protected": "🔒 Telegram does not allow this view-once media to be saved. GHOSTBOX can only save media Telegram makes available to the bot.",
     "ghost.btn_reply": "✍️ Reply",
     "ghost.reply_prompt": "✍️ Write your answer: the next message goes to this chat on your behalf. Text, a photo, a voice message, a video note or a sticker.",
     "ghost.reply_cancelled": "Reply cancelled.",
