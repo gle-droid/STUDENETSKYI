@@ -33,7 +33,7 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIMAT, BAN, ECHO, GHOST, MEME, ROAST, SOKRAT
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, ROAST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.profanity import has_profanity
@@ -41,7 +41,7 @@ from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.services.update_order import Turn
 from app.utils.formatting import display_name, h
-from app.utils.media import message_text
+from app.utils.media import is_sticker_or_gif, message_text
 from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
@@ -119,6 +119,7 @@ def _cached(message: Message, outgoing: bool) -> CachedMessage:
         is_owner=outgoing,
         text=message_text(message) or "",
         ts=time.time(),
+        by_bot=message.sender_business_bot is not None,
     )
 
 
@@ -217,7 +218,7 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
 
 
 async def _delete_reason(services: Services, user_id: int, message: Message, outgoing: bool) -> str | None:
-    """Why this message must go: a mute, swearing or a forbidden word."""
+    """Why this message must go: a mute, swearing, a sticker or GIF, or a forbidden word."""
     chat_id = message.chat.id
     text = message.text or message.caption
     if outgoing and (message.sender_business_bot is not None or (text or "").lstrip().startswith(".")):
@@ -227,6 +228,10 @@ async def _delete_reason(services: Services, user_id: int, message: Message, out
     enabled, config = await services.modes.active(user_id, chat_id, ANTIMAT)
     if enabled and (not outgoing or config.get("own")) and has_profanity(text):
         return ANTIMAT
+    if is_sticker_or_gif(message):
+        enabled, config = await services.modes.active(user_id, chat_id, ANTIGIF)
+        if enabled and (not outgoing or config.get("own")):
+            return ANTIGIF
     if not outgoing:
         enabled, config = await services.modes.active(user_id, chat_id, BAN)
         if enabled and find_banned(text, config.get("words", [])):
@@ -254,7 +259,7 @@ async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, messa
     except (TelegramAPIError, FloodWaitTooLong) as exc:
         logger.warning("%s delete failed: %s", reason, exc)
         return reason == MUTE
-    if reason in {ANTIMAT, BAN}:
+    if reason in {ANTIMAT, ANTIGIF, BAN}:
         await services.modes.change(user_id, chat_id, reason, lambda on, now: (on, {**now, "count": int(now.get("count", 0)) + 1}))
     return True
 

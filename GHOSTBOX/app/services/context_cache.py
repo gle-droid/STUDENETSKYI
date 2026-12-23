@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 GROUP_OWNER_KEY = 0  # group chats are shared between users
 
@@ -22,6 +22,7 @@ class CachedMessage:
     is_owner: bool
     text: str
     ts: float
+    by_bot: bool = False  # a bot wrote it for the owner
 
 
 class ContextCache:
@@ -52,7 +53,7 @@ class ContextCache:
             return
         for index, item in enumerate(bucket):
             if item.message_id == message_id:
-                bucket[index] = CachedMessage(item.message_id, item.sender_id, item.sender_name, item.is_owner, text, item.ts)
+                bucket[index] = replace(item, text=text)
                 return
 
     def recent(self, owner_key: int, chat_id: int, limit: int = 30) -> list[CachedMessage]:

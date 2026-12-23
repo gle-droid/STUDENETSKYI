@@ -23,6 +23,7 @@ GHOST = "ghost"  # partner messages are copied to the owner's DM, replies go bac
 VANISH = "vanish"  # the owner's own messages in the chat are deleted after a delay
 STALK = "stalk"  # dossier mode: notify when the partner returns after a silence or changes name
 ANTIMAT = "antimat"  # messages with swear words are deleted (the partner's, or everyone's with own=True)
+ANTIGIF = "antigif"  # stickers and GIFs are deleted (the partner's, or everyone's with own=True)
 BAN = "ban"  # partner messages with the owner's forbidden words are deleted
 FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature
 

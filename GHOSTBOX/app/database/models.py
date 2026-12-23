@@ -23,6 +23,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -182,6 +183,7 @@ class StoredMessage(Base):
     sender_name: Mapped[str | None] = mapped_column(String(256))
     sender_username: Mapped[str | None] = mapped_column(String(64))
     is_outgoing: Mapped[bool] = mapped_column(Boolean, default=False)
+    by_bot: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # a bot wrote it for the owner
     text: Mapped[str | None] = mapped_column(Text)
     message_type: Mapped[str] = mapped_column(String(32), default="text")
     reply_to_message_id: Mapped[int | None] = mapped_column(BigInteger)

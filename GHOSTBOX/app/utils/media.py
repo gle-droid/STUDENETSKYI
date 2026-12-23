@@ -48,6 +48,12 @@ def extract_media(message: Message) -> MediaInfo | None:
     return None
 
 
+def is_sticker_or_gif(message: Message) -> bool:
+    """A sticker, a GIF, or a .gif sent as a file. Emoji in a text are not stickers."""
+    file = message.document
+    return bool(message.sticker or message.animation or (file and file.mime_type == "image/gif"))
+
+
 def message_type(message: Message) -> str:
     media = extract_media(message)
     if media is not None:

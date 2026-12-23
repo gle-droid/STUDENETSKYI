@@ -27,6 +27,7 @@ from app.services.feature_switch import FeatureSwitch
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
 from app.services.maintenance import MaintenanceService
+from app.services.me_service import MeService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
@@ -63,6 +64,7 @@ class Services:
     channel: ChannelGate
     growth: GrowthService
     ghost: GhostService
+    me: MeService
     sound: SoundService
     business: BusinessService
     modes: ChatModes
@@ -141,6 +143,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         channel=channel,
         growth=growth,
         ghost=GhostService(bot, modes, business),
+        me=MeService(bot, ai, db, cache, business, audit),
         sound=SoundService(bot, settings),
         business=business,
         modes=modes,

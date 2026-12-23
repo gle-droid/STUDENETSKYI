@@ -24,6 +24,7 @@ FORGED = [
     "n:nowhere", "n:", "c:nope", "f:nope:show", "f:spam:nope", "s:nope:", "s:lang:xx", "s:feat:nope", "s:retention:abc",
     "s:retention:-5", "s:retention:0", "s:retention:99999", "s:retention:²", "s:tz:x", "s:bull:9", "s:spam_int:-1", "s:print_min:9999",
     "ch:nope:1:0", "t:nope:1", "ai:nope:", "ar:nope:1:all:1", "gh:nope:1:1", "snd:nope",
+    "me:nope:1:0:0", "me:send:1:0:1", f"me:send:{PARTNER_ID}:0:99", f"me:more:{HUGE}:0:0", "me:close:0:0:0", f"me:send:{10**40}:0:1",
     # numbers out of range
     f"ch:open:{HUGE}:0", f"ch:list:0:{HUGE}", "ch:list:0:-1", "ch:list:0:-100", f"ch:open:-{HUGE}:-3",
     f"t:stop:{HUGE}", "t:stop:-1", f"pr:{HUGE}:0:5", "pr:0:-1:0", f"pr:0:{HUGE}:0", "pr:0:0:-5", f"pr:{PARTNER_ID}:0:{HUGE}",

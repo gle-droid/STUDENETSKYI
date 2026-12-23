@@ -73,3 +73,12 @@ class GhostCb(CallbackData, prefix="gh"):
 
 class SoundCb(CallbackData, prefix="snd"):
     action: str  # clear / cancel
+
+
+class MeCb(CallbackData, prefix="me"):
+    """Answers of `.me` in the DM: for which chat, about which message (0 = the last ones), which answer."""
+
+    action: str  # send / more / close
+    chat_id: Id
+    about: Id = 0
+    number: Page = 0

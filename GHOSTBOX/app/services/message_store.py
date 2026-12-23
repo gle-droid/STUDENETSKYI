@@ -100,6 +100,7 @@ class MessageStore:
                 sender_name=display_name(sender.first_name, sender.last_name, sender.username) if sender else None,
                 sender_username=sender.username if sender else None,
                 is_outgoing=is_outgoing,
+                by_bot=message.sender_business_bot is not None,
                 text=message_text(message),
                 message_type=message_type(message),
                 reply_to_message_id=message.reply_to_message.message_id if message.reply_to_message else None,
