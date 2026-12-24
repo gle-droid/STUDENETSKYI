@@ -2,8 +2,8 @@
 
 A short message that ends in a well-known word gets a ready answer at once, without the AI. To the rest the AI writes several
 lines, the code keeps those that really rhyme, are about the message and are not cruel, and sends the best one. When the AI is
-not available (no key, the limit is over, nothing rhymed), the answer is made from the ending of the last word, and if that is
-unknown, from the word itself: "работа-хуябота", or "работа-шмабота" when swearing is switched off.
+not available (no key, the limit is over, nothing rhymed), the answer is made from the ending of the word, and if that is
+unknown, it is a line that fits anything.
 """
 
 from __future__ import annotations
@@ -152,10 +152,22 @@ ENDINGS = {
     "ец": ("{word}? ну ты и молодец",),
     "ом": ("{word}? поговорим потом",),
 }
+# When nothing rhymes with the word: the line fits any message and rhymes in itself.
+ANY = (
+    "сказал так, что сам не понял как",
+    "красиво сказал, я аж записал",
+    "вот это речь, надо в рамку и беречь",
+    "понял тебя, промолчу любя",
+    "мысль сильна, жаль, что одна",
+    "звучит умно, но всё равно темно",
+    "ну ты и загнул, я чуть не уснул",
+)
+FILLERS = frozenset(
+    "то же ж бы б ли ну вот там тут это и а но или еще уже щас сейчас типо типа короче просто вообще потом так все если лол кста".split()
+)
 LONGEST_ENDING = max(map(len, ENDINGS))
 
 VOWELS = "аеёиоуыэюяіїєaeiouy"
-AFTER_HU = {"а": "я", "о": "ё", "у": "ю", "ы": "и", "э": "е"}
 _WORD = re.compile(r"[a-zа-яёіїєґ]+", re.IGNORECASE)
 _LINK = re.compile(r"\S*(?:://|www\.|@)\S*|\S+\.\w{2,}\S*")
 _CYRILLIC = re.compile("[а-яёіїєґ]")
@@ -176,17 +188,10 @@ def last_word(text: str) -> str | None:
     return words[-1][:40] if words else None
 
 
-def tease(word: str, swear: bool) -> str | None:
-    """ "работа" -> "работа-хуябота" or "работа-шмабота"."""
-    start = next((index for index, letter in enumerate(word) if letter in VOWELS), None)
-    if start is None:
-        return None
-    rest = word[start:]
-    if not _CYRILLIC.search(word):
-        return f"{word}-shm{rest}"
-    if swear and not word.startswith("ху"):
-        return f"{word}-ху{AFTER_HU.get(rest[0], rest[0])}{rest[1:]}"
-    return f"{word}-шм{rest}"
+def key_word(text: str) -> str | None:
+    """The word to rhyme with: the last one that means something ("ну ты там же" - "ты")."""
+    words = _WORD.findall(_LINK.sub(" ", text).lower())
+    return next((word[:40] for word in reversed(words) if word.replace("ё", "е") not in FILLERS), last_word(text))
 
 
 def ready_answers(word: str, swear: bool) -> list[str]:
@@ -202,8 +207,7 @@ def rhymes(word: str, swear: bool) -> list[str]:
     for length in range(min(LONGEST_ENDING, len(plain) - 2), 1, -1):
         if (lines := ENDINGS.get(plain[-length:])) and (swear or not has_profanity(word)):
             return [line.format(word=word) for line in lines]
-    teased = tease(word, swear)
-    return [teased] if teased else []
+    return [*ANY]
 
 
 SYSTEM_PROMPT = """Ты дерзкий остряк во дворе. Друг написал сообщение, ты отбриваешь его в рифму:
@@ -213,11 +217,12 @@ SYSTEM_PROMPT = """Ты дерзкий остряк во дворе. Друг н
 Весь ответ читается как готовая поговорка: совет, насмешка или вывод о том, что друг сказал.
 
 Как работать над каждым вариантом:
-1. Подбери рифму: обычное слово с тем же ударным окончанием (блять - оставлять, проспал - пропал, работе - болоте, айфон - телефон).
+1. Подбери рифму к главному слову, а если к нему трудно, к другому слову из сообщения: обычное слово с тем же ударным окончанием
+   (блять - оставлять, проспал - пропал, работе - болоте, айфон - телефон).
 2. Построй фразу из 4-8 слов так, чтобы рифма была её ПОСЛЕДНИМ словом и стояла в правильном падеже и форме.
 3. Прочитай вслух. Если живой человек так не скажет или непонятно, при чём тут это, выбрось и придумай другую.
 
-Формат: 6 строк «рифма | фраза», потом одна строка «ИТОГ | фраза» с самой смешной и понятной из шести, слово в слово.
+Формат: 6 строк «рифма | фраза целиком», потом одна строка «ИТОГ | фраза» с самой смешной и понятной из шести, слово в слово.
 
 Примеры:
 «я проспал» -> проспал? а будильник для кого орал
@@ -282,6 +287,12 @@ def _same_end(first: str, second: str) -> int:
     return same if any(letter in VOWELS for letter in first[len(first) - same :]) else 0
 
 
+def _rhymes_inside(line: str) -> bool:
+    """The end of the line rhymes with an earlier word of it: "ну ты и загнул, я чуть не уснул"."""
+    *earlier, last = _WORD.findall(line.lower())
+    return any(rhymes_with(word, last) for word in earlier if len(word) > 2)
+
+
 def _is_about(line: str, text: str) -> bool:
     """The line takes up a word of the message."""
     said = line.lower().replace("ё", "е")
@@ -290,15 +301,23 @@ def _is_about(line: str, text: str) -> bool:
 
 def pick_line(answer: str, text: str, swear: bool, used: Collection[str] = ()) -> str | None:
     """The best line of the AI that keeps the rules: the one it chose itself, else the first good one."""
-    word = last_word(text) or ""
+    word = key_word(text) or ""
     good: list[str] = []
     for raw in answer.splitlines():
         label, _, line = raw.rpartition("|")
         line = line.strip(" \t«»\"'*-.")
         last = last_word(line)
-        if last is None or len(line) > MAX_LINE or line[:60] in used or _CRUEL.search(line):
+        if last is None or len(line) > MAX_LINE or _CRUEL.search(line):
             continue
-        if not rhymes_with(word, last) or not _is_about(line, text) or (has_profanity(line) and not swear):
+        if last in FILLERS or (has_profanity(line) and not swear):
+            continue
+        if not _is_about(line, text):
+            if not rhymes_with(word, last) or (has_profanity(word) and not swear):
+                continue
+            line = f"{word}? {line}"  # the AI often leaves the word out: "лень" - "сидишь целый день"
+        elif not (rhymes_with(word, last) or _rhymes_inside(line)):
+            continue
+        if line[:60] in used:
             continue
         if label.strip(" *").lower() == "итог":
             return line
@@ -317,14 +336,13 @@ class RhymeMode(SokratService):
         self.cooldown = 2.0
 
     def on_incoming(self, target: TaskTarget, message: CachedMessage) -> None:
-        word = last_word(message.text)
-        if word is not None and not is_sad(message.text) and rhymes(word, swear=False):
+        if last_word(message.text) is not None and not is_sad(message.text):
             super().on_incoming(target, message)
 
     async def _generate(self, user_id: int, key: tuple[int, int], batch: list[CachedMessage]) -> str:
         prefs = await self.settings.prefs(user_id)
         text, swear, used = batch[-1].text, bool(prefs.get("ai.profanity")), self._openers.get(key, ())
-        word = last_word(text) or ""
+        word = key_word(text) or ""
         words = len(_WORD.findall(text))
         ready = [line for line in ready_answers(word, swear) if line[:60] not in used]
         if not (ready and words <= SHORT):
@@ -332,7 +350,7 @@ class RhymeMode(SokratService):
                 answer = await self.ai.generate(
                     user_id,
                     system=SYSTEM_PROMPT.format(swearing=SWEARING_ON if swear else SWEARING_OFF),
-                    messages=[{"role": "user", "content": f"<chat>{quoted(text[-500:])}</chat>\nПоследнее слово: «{word}»."}],
+                    messages=[{"role": "user", "content": f"<chat>{quoted(text[-500:])}</chat>\nГлавное слово: «{word}»."}],
                     max_chars=1500,
                     purpose="rhyme",
                 )

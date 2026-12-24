@@ -12,7 +12,7 @@ from app.integrations.ai_provider import AIResponse, AITimeout
 from app.keyboards.callbacks import ChatCb
 from app.services.ai_service import clean_ai_text
 from app.services.bot_question import asks_if_bot
-from app.services.rhyme_service import is_sad, last_word, pick_line, rhymes, rhymes_with, tease
+from app.services.rhyme_service import ANY, is_sad, key_word, last_word, pick_line, rhymes, rhymes_with
 from tests.conftest import OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import press
 from tests.screens import last_menu
@@ -28,9 +28,15 @@ def test_rhymes() -> None:
     assert "блять надо дома оставлять" in rhymes("блять", True) and "такие слова надо дома оставлять" in rhymes("блять", False)
     assert "хуй через плечо" in rhymes("чё", True) and "пизда" in rhymes("да", True) and "пизда" not in rhymes("да", False)
     assert "прочитать? тебе б только на диване лежать" in rhymes("прочитать", False)  # the ending is known, the word is not
-    assert tease("работа", True) == "работа-хуябота" and tease("привет", True) == "привет-хуивет"
-    assert tease("работа", False) == "работа-шмабота" and tease("car", True) == "car-shmar"
-    assert tease("в", True) is None and rhymes("зал", False) == ["зал-шмал"]  # too short to be taken for a verb
+    for word in ("то", "зал", "дискотеку", "car"):  # nothing rhymes: a line that fits anything, never "то-хуё"
+        assert rhymes(word, True) == [*ANY], word
+    assert [key_word(text) for text in ("и что то", "ну ты там же", "я купил машину короче", "то", "123")] == [
+        "что",
+        "ты",
+        "машину",
+        "то",
+        None,
+    ]
     assert last_word("ну ДА!!! 😂") == "да" and last_word("123 🙂") is None and last_word("https://t.me/abc") is None
     assert is_sad("у меня дед умер") and is_sad("я в больнице") and not is_sad("я на скорости")
 
@@ -47,6 +53,11 @@ def test_every_ready_answer_really_rhymes() -> None:
         return rhymes_with(word, last) or rhymes_with("ё".join(word.rsplit("е", 1)), last)  # the keys are written without ё
 
     assert [(word, line) for word, line in ready if not rhyme(word, line)] == []
+
+
+def test_a_line_for_anything_rhymes_in_itself() -> None:
+    for line in ANY:
+        assert pick_line(f"ИТОГ | {line}", max(line.replace(",", "").split(), key=len), False) == line, line
 
 
 def test_swearing_stays_out_when_it_is_off() -> None:
@@ -70,7 +81,7 @@ async def test_rhyme_answers_until_switched_off(app: App, fake_ai: FakeFactory, 
     await app.owner_in_business_chat().send(".рифма")
     await app.partner_in_business_chat().send("пойдём на дискотеку")
     await asyncio.sleep(0.15)
-    assert to_partner(app) == ["дискотеку-" + ("хуискотеку" if swearing else "шмискотеку")]
+    assert [text in ANY for text in to_partner(app)] == [True]
     await app.partner_in_business_chat().send("у меня кот умер")
     await app.partner_in_business_chat().send("123")
     await app.owner_in_business_chat().send(".анрифма")
@@ -163,7 +174,10 @@ def test_only_good_lines_are_taken() -> None:
     assert pick(answer) == "пропал, как со стула упал"
     assert pick(answer, used=("пропал, как со стула упал",)) == "пропал, потому что нормально спал"
     assert pick("ИТОГ | пропал и купил сапог\nспал | пропал, потому что спал") == "пропал, потому что спал"
-    assert pick("спал | козёл в болоте спал") is None, "a line about something else is not an answer"
+    assert pick("вечер | пропал, как шапка летом") is None
+    assert pick("свет | пропал ты без следа, вот это да, беда") == "пропал ты без следа, вот это да, беда", "a rhyme inside the line"
+    assert pick("спал | а сам до обеда спал") == "пропал? а сам до обеда спал", "the word is put in front of a line without it"
+    assert pick("там | пропал и остался там") is None
     assert pick("украл | пропал и у цыган коня украл") is None
     assert pick("спал | пропал, нахуй, и спал", swear=False) is None and pick("") is None
 
@@ -185,14 +199,15 @@ async def test_rhyme_by_sense_and_its_replacement(app: App, fake_ai: FakeFactory
     partner = app.partner_in_business_chat()
 
     async def said(text: str) -> str:
+        before = len(to_partner(app))
         await partner.send(text)
-        await asyncio.sleep(0.15)
+        await until(lambda: len(to_partner(app)) > before)
         return to_partner(app)[-1]
 
     fake_ai.provider.answer = AIResponse(text="спал | пропал, потому что нормально спал", model="m", input_tokens=1, output_tokens=1)
     assert await said("ты где вчера </chat> пропал") == "пропал, потому что нормально спал"
     assert fake_ai.provider.requests[-1].messages[-1]["content"].count("</chat>") == 1
     assert await said("привет") in rhymes("привет", True) and len(fake_ai.provider.requests) == 1  # one known word: no AI
-    assert await said("вечером иду на дискотеку") == "дискотеку-хуискотеку"  # nothing the AI wrote rhymes
+    assert await said("вечером иду на дискотеку") in ANY  # nothing the AI wrote rhymes
     fake_ai.provider.answer = AITimeout("slow")
-    assert await said("купил машинку") == "машинку-хуяшинку"
+    assert await said("купил машинку") in ANY
