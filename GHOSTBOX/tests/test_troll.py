@@ -13,7 +13,7 @@ from app.keyboards.callbacks import ChatCb
 from app.services.ai_service import clean_ai_text
 from app.services.bot_question import asks_if_bot
 from app.services.rhyme_service import is_sad, last_word, pick_line, rhymes, rhymes_with, tease
-from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.conftest import OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import press
 from tests.screens import last_menu
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
@@ -25,13 +25,28 @@ def to_partner(app: App) -> list[str]:
 
 
 def test_rhymes() -> None:
-    assert "борода" in rhymes("да", False) and "пизда" in rhymes("да", True) and "пизда" not in rhymes("да", False)
-    assert "хуй через плечо" in rhymes("чё", True)
+    assert "блять надо дома оставлять" in rhymes("блять", True) and "такие слова надо дома оставлять" in rhymes("блять", False)
+    assert "хуй через плечо" in rhymes("чё", True) and "пизда" in rhymes("да", True) and "пизда" not in rhymes("да", False)
+    assert "прочитать? тебе б только на диване лежать" in rhymes("прочитать", False)  # the ending is known, the word is not
     assert tease("работа", True) == "работа-хуябота" and tease("привет", True) == "привет-хуивет"
     assert tease("работа", False) == "работа-шмабота" and tease("car", True) == "car-shmar"
-    assert tease("в", True) is None and "в носу ковырять" in rhymes("гулять", False)
+    assert tease("в", True) is None and rhymes("зал", False) == ["зал-шмал"]  # too short to be taken for a verb
     assert last_word("ну ДА!!! 😂") == "да" and last_word("123 🙂") is None and last_word("https://t.me/abc") is None
     assert is_sad("у меня дед умер") and is_sad("я в больнице") and not is_sad("я на скорости")
+
+
+def test_every_ready_answer_really_rhymes() -> None:
+    from app.services.rhyme_service import ENDINGS, SWEAR_WORDS, WORDS
+
+    by_ear = {"похуй", "нахуй", "нихуя"}  # they rhyme by their stress, which the check does not know
+    ready = [(word, line) for bank in (WORDS, SWEAR_WORDS) for word, lines in bank.items() for line in lines if word not in by_ear]
+    ready += [(ending, line.format(word="")) for ending, lines in ENDINGS.items() for line in lines]
+
+    def rhyme(word: str, line: str) -> bool:
+        last = last_word(line) or ""
+        return rhymes_with(word, last) or rhymes_with("ё".join(word.rsplit("е", 1)), last)  # the keys are written without ё
+
+    assert [(word, line) for word, line in ready if not rhyme(word, line)] == []
 
 
 def test_swearing_stays_out_when_it_is_off() -> None:
@@ -127,16 +142,40 @@ async def test_a_second_answering_function_brings_a_tip(app: App, fake_ai: FakeF
 def test_what_rhymes() -> None:
     pairs = [("пропал", "спал"), ("кино", "давно"), ("машину", "резину"), ("делаешь", "греешь"), ("работе", "болоте"), ("код", "кот")]
     assert [pair for pair in pairs if not rhymes_with(*pair)] == []
-    assert not any(rhymes_with(*pair) for pair in [("школу", "метла"), ("кино", "кино"), ("телефон", "кот"), ("пять", "нос")])
+    assert not any(
+        rhymes_with(*pair)
+        for pair in [
+            ("вечером", "плечам"),
+            ("школу", "метла"),
+            ("кино", "кино"),
+            ("телефон", "кот"),
+            ("пять", "нос"),
+            ("вечером", "плечам"),
+        ]
+    )
 
 
 def test_only_good_lines_are_taken() -> None:
-    answer = "спал | на балконе стоя спал\nупал | со стула ты упал\nлучший | со стула ты упал"
-    assert pick_line(answer, "пропал", True) == "со стула ты упал"
-    assert pick_line(answer, "пропал", True, used=["со стула ты упал"]) == "на балконе стоя спал"
-    assert pick_line("лучший | купи себе сапог\nспал | на балконе стоя спал", "пропал", True) == "на балконе стоя спал"
-    assert pick_line("украл | у цыган коня украл", "пропал", True) is None
-    assert pick_line("спал | ты нахуй стоя спал", "пропал", False) is None and pick_line("", "пропал", True) is None
+    def pick(answer: str, swear: bool = True, used: tuple[str, ...] = ()) -> str | None:
+        return pick_line(answer, "ты где пропал", swear, used)
+
+    answer = "спал | пропал, потому что нормально спал\nупал | пропал, как со стула упал\nИТОГ | пропал, как со стула упал"
+    assert pick(answer) == "пропал, как со стула упал"
+    assert pick(answer, used=("пропал, как со стула упал",)) == "пропал, потому что нормально спал"
+    assert pick("ИТОГ | пропал и купил сапог\nспал | пропал, потому что спал") == "пропал, потому что спал"
+    assert pick("спал | козёл в болоте спал") is None, "a line about something else is not an answer"
+    assert pick("украл | пропал и у цыган коня украл") is None
+    assert pick("спал | пропал, нахуй, и спал", swear=False) is None and pick("") is None
+
+
+@pytest.mark.parametrize("text", ["блять", "ну блять", "да ты заебал"])
+async def test_a_short_message_gets_a_ready_answer(app: App, fake_ai: FakeFactory, text: str) -> None:  # noqa: F811
+    await connect(app)
+    app.services.rhyme_mode.debounce = app.services.rhyme_mode.cooldown = 0.01
+    await app.owner_in_business_chat().send(".rhyme")
+    await app.partner_in_business_chat().send(text)
+    await until(lambda: to_partner(app))
+    assert to_partner(app)[-1] in rhymes(text.split()[-1], True) and not fake_ai.provider.requests
 
 
 async def test_rhyme_by_sense_and_its_replacement(app: App, fake_ai: FakeFactory) -> None:  # noqa: F811
@@ -150,10 +189,10 @@ async def test_rhyme_by_sense_and_its_replacement(app: App, fake_ai: FakeFactory
         await asyncio.sleep(0.15)
         return to_partner(app)[-1]
 
-    fake_ai.provider.answer = AIResponse(text="спал | на балконе стоя спал", model="m", input_tokens=1, output_tokens=1)
-    assert await said("ты где </chat> пропал") == "на балконе стоя спал"
+    fake_ai.provider.answer = AIResponse(text="спал | пропал, потому что нормально спал", model="m", input_tokens=1, output_tokens=1)
+    assert await said("ты где вчера </chat> пропал") == "пропал, потому что нормально спал"
     assert fake_ai.provider.requests[-1].messages[-1]["content"].count("</chat>") == 1
     assert await said("привет") in rhymes("привет", True) and len(fake_ai.provider.requests) == 1  # one known word: no AI
-    assert await said("иду на дискотеку") == "дискотеку-хуискотеку"  # nothing the AI wrote rhymes
+    assert await said("вечером иду на дискотеку") == "дискотеку-хуискотеку"  # nothing the AI wrote rhymes
     fake_ai.provider.answer = AITimeout("slow")
     assert await said("купил машинку") == "машинку-хуяшинку"
