@@ -33,7 +33,7 @@ def _lines(blocks: list[Any]) -> list[str]:
                 lines += [_words(block.summary), *_lines(block.blocks)]
             case "blockquote":
                 lines += _lines(block.blocks)
-            case "buttons" | "animation":
+            case "buttons" | "animation" | "anchor":
                 pass
             case _:
                 lines.append(_words(block.text))

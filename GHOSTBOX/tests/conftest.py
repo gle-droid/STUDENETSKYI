@@ -226,6 +226,7 @@ def make_services(config: Settings, db: Database, bot: Bot) -> Services:
     services = build_services(config, db, bot, build_registry(config))
     services.growth.bot_username = "ghostbox_test_bot"
     services.antidelete.bulk_window = 0.05
+    services.ui.wake_after = ()  # the changes that start a film have their own tests (test_screen.py)
     return services
 
 

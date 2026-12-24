@@ -7,6 +7,7 @@ does not tell bots what app somebody uses. A rich message that Telegram refuses 
 
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 import re
@@ -22,6 +23,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     InputMediaAnimation,
+    InputRichBlockAnchor,
     InputRichBlockAnimation,
     InputRichBlockDetails,
     InputRichBlockFooter,
@@ -35,11 +37,19 @@ from app.i18n import t
 from app.keyboards.common import PRIMARY, btn
 from app.ui.banners import HEIGHT, WIDTH, BannerStore
 from app.ui.rich import HEADING_SIZE, buttons_block, text_blocks
+from app.utils.locks import KeyedLock
 from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
 CAPTION_LIMIT = 1024
+# An iPhone starts a film in a rich message only if it has the whole film at the moment it draws the message. The first time the
+# film is still on its way, and the picture stands still. So a moment later the bot changes the message in a way nobody sees (the
+# name of an anchor): the app draws it again, and the film goes. Two changes are enough for a film in a chat, the second one is
+# for a slow line: from then on the phone has the film. On Android a change starts the film from the beginning, therefore the
+# second one comes when the film ends.
+WAKE_AFTER = (1.5, 5.0)  # seconds: after the menu is shown, and after the first change
+WAKE_TIMEOUT = 3  # seconds: a person who has pressed a button waits for a change that is on its way
 _TAG_RE = re.compile(r"<[^>]+>")
 
 Row = Sequence[InlineKeyboardButton] | str  # a string is a small title over the rows below it
@@ -111,9 +121,19 @@ class ScreenPresenter:
         self.simple: RecentDict[int, bool] = RecentDict(50_000)  # who has chosen the ordinary menu (the middleware keeps it up to date)
         self.sent_rich: RecentDict[int, bool] = RecentDict(50_000)  # who has just got a new rich menu (the middleware takes them out)
         self._ordinary_menus: RecentDict[tuple[int, int], Path | None] = RecentDict(50_000)  # the ordinary menus and the film in each
+        self.wake_after: tuple[float, ...] = WAKE_AFTER
+        self._changing = KeyedLock()  # one change of a chat's menu at a time: the last one stays on the screen
+        self._waking: dict[int, asyncio.Task[None]] = {}  # starts the film of the menu shown last in a chat
+        self._woken: RecentDict[tuple[int, str], int] = RecentDict(50_000)  # how many times a film has been started in a chat
 
     async def show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None = None) -> Message | None:
         """Show the screen in place of the menu `edit`, or as a new message. None: the person has blocked the bot."""
+        async with self._changing.of(chat_id):
+            if waking := self._waking.pop(chat_id, None):
+                waking.cancel()
+            return await self._show(chat_id, lang, screen, edit)
+
+    async def _show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None) -> Message | None:
         film = self.banners.path(screen.banner, lang)
         if film is None:
             logger.error("no film for the screen %r", screen.banner)
@@ -135,8 +155,10 @@ class ScreenPresenter:
     async def _rich(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
         blocks = screen.blocks(lang)
 
-        def content(media: InputMediaAnimation | None) -> InputRichMessage:
-            return InputRichMessage(blocks=[InputRichBlockAnimation(animation=media), *blocks] if media else blocks)
+        def content(media: InputMediaAnimation | None, turn: int = 0) -> InputRichMessage:
+            if media is None:
+                return InputRichMessage(blocks=blocks)
+            return InputRichMessage(blocks=[InputRichBlockAnimation(animation=media), *blocks, InputRichBlockAnchor(name=f"film{turn}")])
 
         def change(menu: Message) -> Answer:
             where = {"chat_id": menu.chat.id, "message_id": menu.message_id}
@@ -148,6 +170,14 @@ class ScreenPresenter:
         message = await self._put(edit, change if edit is not None and edit.rich_message else None, send)
         if edit is None or message.message_id != edit.message_id:
             self.sent_rich[chat_id] = True
+        if film is not None and (file_id := self.banners.file_id(film)):
+            menu = {"chat_id": chat_id, "message_id": message.message_id}
+            self._wake(
+                chat_id,
+                film,
+                lambda turn: self.bot.edit_message_text(**menu, rich_message=content(_media(file_id), turn)),
+                changes=1 if screen.fold else 2,  # on Android a change closes what the person has unfolded
+            )
         return message
 
     async def _ordinary(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
@@ -195,6 +225,34 @@ class ScreenPresenter:
         """Reminders and notices also have buttons, but they are plain text."""
         return _has_banner(message) or _key(message) in self._ordinary_menus
 
+    # -------------------------------------------------------------- films on an iPhone
+    def _wake(self, chat_id: int, film: Path, change: Callable[[int], Answer], changes: int) -> None:
+        key = (chat_id, film.name)
+        left = len(self.wake_after) - self._woken.get(key, 0)
+        pauses = self.wake_after[: min(left, changes)] if left > 0 else ()
+
+        async def wake() -> None:
+            try:
+                for pause in pauses:
+                    await asyncio.sleep(pause)
+                    async with self._changing.of(chat_id), asyncio.timeout(WAKE_TIMEOUT):
+                        turn = self._woken[key] = self._woken.get(key, 0) + 1
+                        await change(turn)
+            except (TelegramAPIError, TimeoutError) as exc:  # the menu is gone, the bot is blocked, the line is bad
+                useless = "not modified" in str(exc)  # Telegram does not count an anchor as a change any more: this has to be done anew
+                logger.log(logging.WARNING if useless else logging.DEBUG, "the film %s is not started: %s", film.name, exc)
+            finally:
+                if self._waking.get(chat_id) is asyncio.current_task():
+                    del self._waking[chat_id]
+
+        if pauses:
+            self._waking[chat_id] = asyncio.create_task(wake(), name=f"film:{chat_id}")
+
+    async def shutdown(self) -> None:
+        for waking in self._waking.values():
+            waking.cancel()
+        await asyncio.gather(*self._waking.values(), return_exceptions=True)
+
     # -------------------------------------------------------------- sending
     async def _put(self, edit: Message | None, change: Callable[[Message], Answer] | None, send: Callable[[], Answer]) -> Message:
         """Change the menu that is there. If it cannot become this one, send a new message and remove the old."""
@@ -216,18 +274,14 @@ class ScreenPresenter:
     async def _with_film(self, film: Path | None, call: Callable[[InputMediaAnimation | None], Answer]) -> Message | bool:
         if film is None:
             return await call(None)
-
-        def media(source: str | FSInputFile) -> InputMediaAnimation:
-            return InputMediaAnimation(media=source, width=WIDTH, height=HEIGHT)
-
         if file_id := self.banners.file_id(film):
             try:
-                return await call(media(file_id))
+                return await call(_media(file_id))
             except TelegramBadRequest as exc:
                 if "file" not in str(exc).lower():
                     raise
                 self.banners.forget(film)  # Telegram does not know it any more: upload the film again
-        result = await call(media(FSInputFile(film)))
+        result = await call(_media(FSInputFile(film)))
         if isinstance(result, Message) and (file_id := _film_id(result)):
             self.banners.remember(film, file_id)
         return result
@@ -235,6 +289,10 @@ class ScreenPresenter:
 
 def _key(message: Message) -> tuple[int, int]:
     return message.chat.id, message.message_id
+
+
+def _media(source: str | FSInputFile) -> InputMediaAnimation:
+    return InputMediaAnimation(media=source, width=WIDTH, height=HEIGHT)
 
 
 def _film_id(message: Message) -> str | None:

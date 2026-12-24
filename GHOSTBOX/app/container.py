@@ -98,6 +98,7 @@ class Services:
     ui: ScreenPresenter
 
     async def close(self) -> None:
+        await self.ui.shutdown()
         await self.sokrat.shutdown()
         await self.roast_mode.shutdown()
         await self.meme_mode.shutdown()
