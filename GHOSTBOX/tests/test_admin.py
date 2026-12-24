@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from aiogram.exceptions import TelegramNetworkError
-from aiogram.methods import DeleteMessage, SendDocument, SendMessage, SendPhoto
+from aiogram.methods import DeleteMessage, SendDocument, SendMessage
 from sqlalchemy import select, update
 
 from app.database.database import Database
@@ -18,6 +18,8 @@ from app.database.repositories import LogRepo
 from app.integrations.ai_provider import AIQuotaExceeded
 from app.services.maintenance import export_data, import_data
 from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.crawler import callback_buttons
+from tests.screens import button_for, last_menu, menu_text, text_of
 from tests.test_business import connect, owner_user_id
 from tests.test_outage import Outage
 
@@ -34,10 +36,6 @@ async def use_ai(app: App, user_id: int, requests: int = 1) -> None:
         await app.services.ai._reserve(user_id, datetime.now(UTC).date(), own_key=False)
 
 
-def buttons(message) -> dict[str, object]:  # type: ignore[no-untyped-def]
-    return {b.callback_data: b for row in message.reply_markup.inline_keyboard for b in row}
-
-
 async def test_admin_screen_counts_people_and_stars(app: App) -> None:
     await connect(app)
     await app.partner.send("/start")
@@ -48,19 +46,23 @@ async def test_admin_screen_counts_people_and_stars(app: App) -> None:
         user = await app.services.users.get_by_telegram_id(telegram_id)
         await use_ai(app, user.id, requests)
     await app.owner.send("/admin")
-    caption = app.env.calls.last(SendPhoto).caption
-    assert "Люди: 2" in caption and "Подключили бота: 1" in caption
-    assert "подарок: 1" in caption
+    lines = menu_text(app).split("\n")
     price = app.config.pro_price_stars
-    assert f"Подписки: {price} / {price} / {price}" in caption
-    assert "Пожертвования: 10 / 10 / 10" in caption
-    assert ".help" in caption
-    assert "Запросов: 3 / 500" in caption and "Людей: 2" in caption
+    assert "Людей: 2" == lines[0]
+    for line in (
+        "Подключили бота: 1",
+        "Купили или получили в подарок: 1",
+        f"Подписки: {price}: {price}: {price}",
+        "Поддержка: 10: 10: 10",
+        ".help: 1",
+        "Запросов: 3 из 500",
+        "Людей: 2",
+    ):
+        assert line in lines[1:], lines
 
-    panel = app.owner_dm().messages[-1]
-    await app.owner.click(buttons(panel)["n:admin_users"], message=panel)
-    users = app.owner_dm().messages[-1].caption
-    assert "Марина" in users and "👑 Pro" in users
+    panel = last_menu(app)
+    await app.owner.click(button_for(panel, "n:admin_users"), message=panel)
+    assert "Марина" in menu_text(app) and "👑 Pro" in menu_text(app)
 
 
 async def test_who_was_active_and_which_commands_are_popular(app: App) -> None:
@@ -82,21 +84,19 @@ async def test_who_was_active_and_which_commands_are_popular(app: App) -> None:
 
 async def test_admin_is_invisible_to_everyone_else(app: App) -> None:
     await app.owner.send("/start")
-    menu = app.owner_dm().messages[-1]
-    assert "n:admin" in buttons(menu)
+    admin = button_for(last_menu(app), "n:admin")
     await app.partner.send("/start")
-    partner_menu = app.env.chat(PARTNER_ID).messages[-1]
-    assert "n:admin" not in buttons(partner_menu)
+    partner_menu = last_menu(app, PARTNER_ID)
+    assert "n:admin" not in callback_buttons(partner_menu)
     await app.partner.send("/admin")
     for button in ("n:admin", "n:admin_users", "n:admin_backup", "n:admin_restore"):
-        forged = buttons(menu)["n:admin"].model_copy(update={"callback_data": button})
+        forged = admin.model_copy(update={"callback_data": button})
         try:
             await app.partner.click(forged, message=partner_menu)
         except Exception as exc:  # the toolkit may refuse a button that is not in the message
             assert "button" in str(exc).lower()
-    shown = [c.caption or "" for c in app.env.calls.all(SendPhoto) if c.chat_id == PARTNER_ID]
-    texts = [c.text for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
-    assert not any("Люди:" in text for text in shown + texts)
+    shown = "\n".join(text_of(message) for message in app.env.chat(PARTNER_ID).messages)
+    assert "Людей" not in shown and "Подключили бота" not in shown
     assert app.env.calls.count(SendDocument) == 0
 
 

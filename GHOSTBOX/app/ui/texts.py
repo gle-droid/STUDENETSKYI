@@ -1,11 +1,11 @@
-"""Texts generated from the command registry: feature cards and the command list."""
+"""Texts generated from the command registry: feature cards and the command list. Their layout: see `app.ui.rich`."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from app.commands.parser import ALIASES
-from app.commands.registry import ChatKind, CommandRegistry, Feature
+from app.commands.registry import CATEGORY_ORDER, Category, ChatKind, CommandRegistry, Feature
 from app.config import Settings
 from app.i18n import t
 from app.services.settings_service import Prefs
@@ -38,44 +38,58 @@ def where_text(lang: str, registry: CommandRegistry, feature: Feature) -> str:
     return ", ".join(t(lang, f"ctx.{k.value}") for k in ChatKind if k in kinds)
 
 
-def feature_card(lang: str, registry: CommandRegistry, feature: Feature, config: Settings, prefs: Prefs, details: bool) -> str:
-    key = feature.key
-    params = limit_params(config)
-    header = f"<b>{h(feature_title(lang, feature))}</b>"
-    if details:
-        parts = [
-            header,
-            f"<b>{t(lang, 'card.how')}</b>\n{t(lang, f'feat.{key}.how')}",
-            f"<b>{t(lang, 'card.perms')}</b>\n{t(lang, f'feat.{key}.perms')}",
-            f"<b>{t(lang, 'card.toggle')}</b>\n{t(lang, f'feat.{key}.toggle')}",
-            f"<b>{t(lang, 'card.limits')}</b>\n{t(lang, f'feat.{key}.limits', **params)}",
-        ]
-        return "\n\n".join(parts)
-    commands = "\n".join(
-        f"<code>{h(t(lang, f'cmd.{spec.name}.syntax'))}</code> — {h(t(lang, f'cmd.{spec.name}.short'))}"
-        for spec in registry.commands_of(key)
-    )
-    example = h(t(lang, f"cmd.{feature.commands[0]}.example"))
-    state = t(lang, "card.state_on" if feature_enabled(prefs, feature) else "card.state_off")
-    parts = [
-        header,
-        t(lang, f"feat.{key}.desc"),
-        f"<b>{t(lang, 'card.commands')}</b>\n{commands}",
-        f"<b>{t(lang, 'card.example')}:</b> <code>{example}</code>",
-        f"<b>{t(lang, 'card.where')}:</b> {where_text(lang, registry, feature)}",
-        state,
-    ]
+def functions_text(lang: str, registry: CommandRegistry) -> str:
+    """Every category with the features it holds."""
+    lines = [t(lang, "functions.title"), ""]
+    for category in CATEGORY_ORDER:
+        name = t(lang, f"cat.{category.value}").split(" ", 1)[1]  # without the emoji
+        features = ", ".join(t(lang, f"feat.{feature.key}.title") for feature in registry.features(category))
+        lines.append(f"• <b>{name}</b> — {features}")
+    return "\n".join(lines)
+
+
+def category_text(lang: str, registry: CommandRegistry, category: Category) -> str:
+    """The main command of every feature and what it does."""
+    lines = [t(lang, "category.title"), ""]
+    lines += [_command_line(lang, feature.commands[0]) for feature in registry.features(category)]
+    return "\n".join(lines)
+
+
+def feature_card(lang: str, registry: CommandRegistry, feature: Feature, prefs: Prefs) -> str:
+    parts = [f"<b>{feature_title(lang, feature)}</b>"]
+    if not feature_enabled(prefs, feature):
+        parts.append(t(lang, "card.state_off"))
+    parts.append(t(lang, f"feat.{feature.key}.desc"))
+    specs = registry.commands_of(feature.key)
+    commands = [f"• <code>{h(t(lang, f'cmd.{s.name}.syntax'))}</code> — {h(t(lang, f'cmd.{s.name}.short'))}" for s in specs]
+    parts.append("\n".join([f"<b>{t(lang, 'card.commands')}</b>", *commands]))
+    example = t(lang, f"cmd.{specs[0].name}.example")
+    if example != f".{specs[0].name}":  # the bare command is in the list already
+        parts.append(f"{t(lang, 'card.example')}: <code>{h(example)}</code>")
+    parts.append(f"<i>{t(lang, 'card.where')}: {where_text(lang, registry, feature)}</i>")
     return "\n\n".join(parts)
 
 
+def feature_details(lang: str, feature: Feature, config: Settings) -> str:
+    params = limit_params(config)
+    parts = ("how", "perms", "toggle", "limits")
+    return "\n\n".join(f"<b>{t(lang, f'card.{part}')}</b>\n{t(lang, f'feat.{feature.key}.{part}', **params)}" for part in parts)
+
+
+def _command_line(lang: str, name: str) -> str:
+    return f"• <code>.{name}</code> — {h(t(lang, f'cmd.{name}.short'))}"
+
+
 def command_list(lang: str, registry: CommandRegistry, kind: ChatKind | None = None) -> str:
-    lines = [t(lang, "help.title"), ""]
-    for spec in registry.commands():
-        if kind is not None and kind not in spec.contexts:
-            continue
-        lines.append(f"<code>{h(t(lang, f'cmd.{spec.name}.syntax'))}</code> — {h(t(lang, f'cmd.{spec.name}.short'))}")
-    lines += ["", t(lang, "help.footer")]
-    return "\n".join(lines)
+    """The commands that do something, by category. How to turn them off is said once at the end."""
+    parts = [t(lang, "help.title")]
+    for category in CATEGORY_ORDER:
+        names = [feature.commands[0] for feature in registry.features(category)]
+        lines = [_command_line(lang, name) for name in names if kind is None or kind in registry.get(name).contexts]
+        if lines:
+            parts.append("\n".join([f"<b>{t(lang, f'cat.{category.value}')}</b>", *lines]))
+    parts.append(t(lang, "help.footer"))
+    return "\n\n".join(parts)
 
 
 def command_details(lang: str, registry: CommandRegistry, name: str, config: Settings, prefs: Prefs) -> str | None:
@@ -85,8 +99,4 @@ def command_details(lang: str, registry: CommandRegistry, name: str, config: Set
         return None
     feature = registry.feature(spec.feature)
     assert feature is not None
-    return (
-        feature_card(lang, registry, feature, config, prefs, False)
-        + "\n\n"
-        + feature_card(lang, registry, feature, config, prefs, True).split("\n\n", 1)[1]
-    )
+    return feature_card(lang, registry, feature, prefs) + "\n\n" + feature_details(lang, feature, config)

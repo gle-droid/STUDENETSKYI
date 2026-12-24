@@ -6,8 +6,25 @@ import html
 import re
 
 import pytest
-from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessageMedia, EditMessageText, SendMessage, SendPhoto
-from aiogram.types import Document, InlineKeyboardMarkup
+from aiogram.methods import (
+    AnswerCallbackQuery,
+    EditMessageCaption,
+    EditMessageMedia,
+    EditMessageText,
+    SendAnimation,
+    SendMessage,
+    SendRichMessage,
+)
+from aiogram.types import (
+    Document,
+    InlineKeyboardMarkup,
+    InputRichBlockAnimation,
+    InputRichBlockButtons,
+    InputRichBlockTable,
+    InputRichMessage,
+    RichMessageButton,
+)
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.database.models import Chat, MediaFile
@@ -29,14 +46,40 @@ def visible(text: str | None) -> int:
     return len(html.unescape(re.sub(r"<[^>]+>", "", text or "")))
 
 
+def too_much(content: InputRichMessage) -> list[str]:
+    """The limits of rich messages."""
+    letters, blocks, films, problems, stack = 0, 0, 0, [], [content]
+    while stack:
+        part = stack.pop()
+        if isinstance(part, str):
+            letters += len(part)  # service words like "paragraph" too: a little more than Telegram counts
+        elif isinstance(part, list):
+            stack.extend(part)
+        elif isinstance(part, BaseModel):
+            stack.extend(part.__dict__.values())
+            blocks += type(part).__name__.startswith("InputRichBlock")
+            films += isinstance(part, InputRichBlockAnimation)
+        if isinstance(part, InputRichBlockButtons) and not 1 <= len(part.buttons) <= 8:
+            problems.append(f"{len(part.buttons)} buttons in a row")
+        elif isinstance(part, InputRichBlockTable) and max(map(len, part.cells)) > 20:
+            problems.append("a table with more than 20 columns")
+        elif isinstance(part, RichMessageButton) and len((part.callback_data or "").encode()) > 64:
+            problems.append(f"button {part.callback_data}")
+    if letters > 32_768 or blocks > 500 or films != 1:
+        problems.append(f"{letters} characters, {blocks} blocks, {films} films")
+    return problems
+
+
 def too_long(app: App) -> list[str]:
     """What Telegram would refuse: https://core.telegram.org/bots/api."""
     found = []
     for call in app.env.calls:
         limit, text = 4096, None
-        if isinstance(call, SendMessage | EditMessageText):
+        if rich := getattr(call, "rich_message", None):
+            found += too_much(rich)
+        elif isinstance(call, SendMessage | EditMessageText):
             text = call.text
-        elif isinstance(call, SendPhoto | EditMessageCaption):
+        elif isinstance(call, SendAnimation | EditMessageCaption):
             limit, text = 1024, call.caption
         elif isinstance(call, EditMessageMedia):
             limit, text = 1024, call.media.caption
@@ -72,9 +115,13 @@ async def fill(app: App) -> int:
     return user_id
 
 
+@pytest.mark.parametrize("simple", [False, True], ids=["rich", "simple"])
 @pytest.mark.parametrize("lang", ["ru", "en"])
-async def test_every_screen_fits(app: App, lang: str) -> None:
-    await app.services.settings.set(await fill(app), "lang", lang)
+async def test_every_screen_fits(app: App, lang: str, simple: bool) -> None:
+    user_id = await fill(app)
+    await app.services.settings.set(user_id, "lang", lang)
+    await app.services.settings.set(user_id, "ui.simple", simple)
+    app.env.calls.clear()
     chat = app.owner_in_business_chat()
     for command in (".ghost", ".stalk", ".print", ".bull list", ".sound list", ".ban", ".help", ".antidelete on"):
         app.services.dispatcher._last_use.clear()
@@ -87,6 +134,8 @@ async def test_every_screen_fits(app: App, lang: str) -> None:
     report = await crawl(app, OWNER_ID)
     assert not report.problems and len(report.pressed) > 100, "\n".join(report.problems)
     assert not (found := too_long(app)), "\n".join(found)
+    assert app.env.calls.count(SendAnimation if simple else SendRichMessage)
+    assert not app.env.calls.count(SendRichMessage if simple else SendAnimation), "every menu is of the chosen kind"
 
 
 async def test_the_whole_list_of_phrases_is_shown(app: App) -> None:

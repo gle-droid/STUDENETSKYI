@@ -16,9 +16,10 @@ from aiogram.types import CallbackQuery, Message, Update
 
 from app.i18n import LANGUAGES
 from tests.conftest import App
+from tests.screens import buttons_of
 
 # Pressed after everything else: they delete data or switch things off for the rest of the walk.
-DESTRUCTIVE = ("s:wipe", "s:reset", "s:clear", "s:modes_off", "ch:clear", "n:close", "snd:clear", "ch:mode")
+DESTRUCTIVE = ("s:wipe", "s:reset", "s:clear", "s:modes_off", "ch:clear", "snd:clear", "ch:mode")
 GENERIC_ERRORS = {table["err.generic"] for table in LANGUAGES.values()}
 
 
@@ -49,9 +50,7 @@ async def press(app: App, user_id: int, message: Message, data: str) -> list[Ans
 
 
 def callback_buttons(message: Message) -> list[str]:
-    if message.reply_markup is None or not hasattr(message.reply_markup, "inline_keyboard"):
-        return []
-    return [b.callback_data for row in message.reply_markup.inline_keyboard for b in row if b.callback_data]
+    return [b.callback_data for b in buttons_of(message) if b.callback_data]
 
 
 async def crawl(app: App, user_id: int, limit: int = 400) -> Report:

@@ -97,6 +97,8 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "lang": SettingDef(None, _choice(*SUPPORTED_LANGUAGES)),
         "timezone": SettingDef(config.default_timezone, _timezone),
         "notifications": SettingDef(True, _bool),
+        "ui.simple": SettingDef(False, _bool),  # /simple: the ordinary menu, for apps that cannot show rich messages
+        "ui.simple_offered": SettingDef(False, _bool),  # the person has been told about /simple
         # Storage of business messages (needed by .antidelete and .antichat)
         "storage.enabled": SettingDef(False, _bool),
         "storage.media": SettingDef(True, _bool),
@@ -223,6 +225,8 @@ class SettingsService:
         keep: tuple[str, ...] = (
             "lang",
             "timezone",
+            "ui.simple",
+            "ui.simple_offered",
             "pro.until",
             "pro.trial_used",
             "pro.reminded_soon",

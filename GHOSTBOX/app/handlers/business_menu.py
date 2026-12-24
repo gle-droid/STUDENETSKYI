@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -10,117 +9,103 @@ from typing import Any
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
-from app.database.models import User
+from app.database.models import Chat, User
 from app.handlers.common import answer, menu_message, replace_text, start_refusal
 from app.handlers.states import GhostInput
-from app.i18n import t
-from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb
+from app.i18n import count, number, t
+from app.integrations.telegram import notify_user
+from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb, SetCb
+from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_row, pager, toggle
 from app.services.business_service import USED_RIGHTS
 from app.services.chat_modes import ECHO, FEATURE_OF_MODE, GHOST, SOKRAT, VANISH
 from app.services.ghost_service import REPLY_TTL, ghost_markup, ghost_prompt_markup
+from app.services.one_mode_tip import answering_modes, tip
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
 from app.ui.texts import feature_title
-from app.utils.formatting import fmt_datetime, h, truncate
+from app.utils.formatting import fmt_datetime, h, one_line, truncate
 
 router = Router(name="business_menu")
 PER_PAGE = 8
 
 
-async def bot_username(services: Services) -> str:
-    me = await services.bot.me()
-    return me.username or "bot"
-
-
 def rights_text(lang: str, rights: dict[str, bool]) -> str:
     lines = [t(lang, "biz.rights")]
-    lines += [f"{'✅' if rights.get(key) else '❌'} {t(lang, f'right.{key}')}" for key in USED_RIGHTS]
+    lines += [f"{t(lang, f'right.{key}')}\t{'✅' if rights.get(key) else '❌'}" for key in USED_RIGHTS]
     if not rights.get("can_reply"):
         lines += ["", t(lang, "biz.can_reply_note")]
     lines += ["", f"<i>{t(lang, 'biz.rights_hint')}</i>"]
     return "\n".join(lines)
 
 
+async def howto_text(services: Services, lang: str) -> str:
+    me = await services.bot.me()
+    return t(lang, "biz.howto", bot_username=h(me.username or "bot"))
+
+
 async def business_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
     tz = str(prefs.get("timezone"))
     row = await services.business.latest_for_user(user.id)
-    parts = [t(lang, "biz.title")]
-    buttons = []
-    if row is None:
-        parts += [t(lang, "biz.not_connected"), t(lang, "biz.why", bot_username=h(await bot_username(services)))]
-        buttons.append([btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack(), SUCCESS)])
-    else:
-        if row.is_enabled:
-            parts.append(t(lang, "biz.connected", since=fmt_datetime(row.connected_at, tz)))
-        else:
-            parts.append(t(lang, "biz.disabled", since=fmt_datetime(row.disconnected_at or row.updated_at, tz)))
-        parts.append(rights_text(lang, {k: bool(v) for k, v in (row.permissions or {}).items()}))
-        buttons += [
+    if row is not None and row.is_enabled:
+        parts = [
+            t(lang, "biz.connected", since=fmt_datetime(row.connected_at, tz)),
+            rights_text(lang, {k: bool(v) for k, v in (row.permissions or {}).items()}),
+        ]
+        buttons = [
             [btn(t(lang, "biz.btn_chats"), NavCb(to="chats").pack(), PRIMARY)],
             [btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack())],
-            [btn(t(lang, "biz.btn_howto"), NavCb(to="biz_howto").pack())],
         ]
-    buttons.append([back_button(lang, "main")])
-    return Screen("business", "\n\n".join(parts), InlineKeyboardMarkup(inline_keyboard=buttons))
+    else:
+        if row is None:
+            parts = [t(lang, "biz.not_connected")]
+        else:
+            parts = [
+                t(lang, "biz.disabled", since=fmt_datetime(row.disconnected_at or row.updated_at, tz)),
+                t(lang, "biz.howto_title"),
+            ]
+        parts.append(await howto_text(services, lang))
+        buttons = [[btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack(), SUCCESS)]]
+    return Screen("business", "\n\n".join(parts), [*buttons, [back_button(lang, "main")]])
 
 
 async def howto_screen(services: Services, lang: str) -> Screen:
-    text = t(lang, "biz.title") + "\n\n" + t(lang, "biz.why", bot_username=h(await bot_username(services)))
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[[btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack(), SUCCESS)], [back_button(lang, "business")]]
-    )
-    return Screen("business", text, markup)
+    text = t(lang, "biz.howto_title") + "\n\n" + await howto_text(services, lang)
+    check = btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack(), SUCCESS)
+    return Screen("business", text, [[check], [back_button(lang, "business")]])
 
 
-async def chats_screen(services: Services, user: User, lang: str, prefs: Prefs, page: int) -> Screen:
+def chat_title(chat: Chat) -> str:
+    return chat.chat_title or str(chat.chat_id)
+
+
+async def chats_screen(services: Services, user: User, lang: str, prefs: Prefs, page: int = 0) -> Screen:
     chats, total = await services.business.list_chats(user.id, page, PER_PAGE)
-    pages = max(1, math.ceil(total / PER_PAGE))
-    mode = prefs.get("business.chat_mode")
-    lines = [
-        t(lang, "chats.title"),
-        "",
-        t(lang, "chats.mode_all" if mode == "all" else "chats.mode_whitelist"),
-        "",
-        t(lang, "chats.explain"),
-    ]
-    if not chats:
-        lines += ["", t(lang, "chats.empty")]
+    everywhere = prefs.get("business.chat_mode") == "all"
+    text = t(lang, "chats.mode_all" if everywhere else "chats.mode_whitelist") + "\n\n"
+    text += t(lang, "chats.explain" if chats else "chats.empty")
     buttons = [
         [
             btn(
-                t(
-                    lang,
-                    "chats.btn_open",
-                    state="✅" if chat.is_allowed else "🚫",
-                    title=h(truncate(chat.chat_title or str(chat.chat_id), 40)),
-                ),
+                t(lang, "chats.btn_open", state="✅" if chat.is_allowed else "🚫", title=truncate(chat_title(chat), 40)),
                 ChatCb(action="open", chat_id=chat.chat_id, page=page).pack(),
             )
         ]
         for chat in chats
     ]
-    if pages > 1:
-        nav = []
-        if page > 0:
-            nav.append(btn(t(lang, "btn.prev"), ChatCb(action="list", page=page - 1).pack()))
-        nav.append(btn(t(lang, "chats.page", page=page + 1, pages=pages), ChatCb(action="list", page=page).pack()))
-        if page + 1 < pages:
-            nav.append(btn(t(lang, "btn.next"), ChatCb(action="list", page=page + 1).pack()))
-        buttons.append(nav)
-    if mode == "all":
-        buttons.append([btn(t(lang, "chats.btn_mode_whitelist"), ChatCb(action="mode_wl", page=page).pack(), PRIMARY)])
-    else:
-        buttons.append([btn(t(lang, "chats.btn_mode_all"), ChatCb(action="mode_all", page=page).pack(), PRIMARY)])
+    buttons += pager(lang, page, total, PER_PAGE, lambda to: ChatCb(action="list", page=to))
+    label, action = ("chats.btn_mode_whitelist", "mode_wl") if everywhere else ("chats.btn_mode_all", "mode_all")
+    buttons.append([btn(t(lang, label), ChatCb(action=action, page=page).pack(), PRIMARY)])
+    if chats:
+        buttons.append([btn(t(lang, "features.btn_modes_off"), SetCb(key="modes_off").pack())])
     buttons.append([back_button(lang, "business")])
-    return Screen("business", "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons))
+    return Screen("business", text, buttons)
 
 
 def active_modes(services: Services, lang: str, prefs: Prefs, modes: dict[str, dict[str, Any]]) -> list[str]:
-    """What is on in a chat, as readable lines: "🔇 Мут — до 12:30"."""
+    """What is on in a chat, as rows of a table: "🔇 Мут", "до 12:30"."""
     lines = []
     for mode, config in modes.items():
         until = config.get("until")
@@ -129,54 +114,46 @@ def active_modes(services: Services, lang: str, prefs: Prefs, modes: dict[str, d
         feature = services.registry.feature(FEATURE_OF_MODE.get(mode, mode))
         if feature is None:
             continue  # a mode of a feature that no longer exists
-        title = h(t(lang, "chats.mode_vanish") if mode == VANISH else feature_title(lang, feature))
+        title = t(lang, "chats.mode_vanish") if mode == VANISH else feature_title(lang, feature)
         if not prefs.feature_on(feature.key):
-            title = t(lang, "chats.mode_paused", title=title)
+            state = t(lang, "chats.mode_paused")
         elif isinstance(until, (int, float)):
-            when = fmt_datetime(datetime.fromtimestamp(until, UTC), str(prefs.get("timezone")))
-            title = t(lang, "chats.mode_until", title=title, time=when)
-        lines.append(title)
+            state = t(lang, "chats.mode_until", time=fmt_datetime(datetime.fromtimestamp(until, UTC), str(prefs.get("timezone"))))
+        else:
+            state = "✅"
+        lines.append(f"{title}\t{state}")
     return lines
 
 
 async def chat_screen(services: Services, user: User, lang: str, chat_id: int, page: int) -> Screen | None:
-    chat, count, modes = await services.business.chat_overview(user.id, chat_id)
+    chat, stored, modes = await services.business.chat_overview(user.id, chat_id)
     if chat is None:
         return None
     prefs = await services.settings.prefs(user.id)
-    title = chat.chat_title or str(chat.chat_id)
     active = active_modes(services, lang, prefs, modes)
     text = t(
         lang,
         "chats.detail",
-        title=h(title),
+        title=one_line(chat_title(chat)),
         chat_id=chat.chat_id,
         status=t(lang, "chats.allowed" if chat.is_allowed else "chats.blocked"),
-        count=count,
-        modes="\n".join(active) or t(lang, "chats.no_modes"),
+        count=number(lang, stored),
     )
+    text += "\n\n" + t(lang, "chats.modes", modes="\n".join(active)) if active else "\n" + t(lang, "chats.no_modes")
+
+    def act(action: str) -> str:
+        return ChatCb(action=action, chat_id=chat_id, page=page).pack()
+
+    block, allow = btn(t(lang, "chats.btn_block"), act("block"), DANGER), btn(t(lang, "chats.btn_allow"), act("allow"), SUCCESS)
     buttons = [
-        [
-            btn(t(lang, "chats.btn_block"), ChatCb(action="block", chat_id=chat_id, page=page).pack(), DANGER)
-            if chat.is_allowed
-            else btn(t(lang, "chats.btn_allow"), ChatCb(action="allow", chat_id=chat_id, page=page).pack(), SUCCESS)
-        ],
-        [
-            btn(
-                t(lang, "chats.btn_echo", state=t(lang, "on" if ECHO in modes else "off")),
-                ChatCb(action="echo", chat_id=chat_id, page=page).pack(),
-            ),
-            btn(
-                t(lang, "chats.btn_sokrat", state=t(lang, "on" if SOKRAT in modes else "off")),
-                ChatCb(action="sokrat", chat_id=chat_id, page=page).pack(),
-            ),
-        ],
-        *([[btn(t(lang, "chats.btn_modes_off"), ChatCb(action="modes_off", chat_id=chat_id, page=page).pack(), DANGER)]] if active else []),
+        [block if chat.is_allowed else allow],
+        [toggle(t(lang, "feat.echo.title"), ECHO in modes, act(ECHO)), toggle(t(lang, "feat.sokrat.title"), SOKRAT in modes, act(SOKRAT))],
+        *([[btn(t(lang, "chats.btn_modes_off"), act("modes_off"))]] if active else []),
         [btn(t(lang, "chats.btn_archive"), ArcCb(action="opt", chat_id=chat_id).pack(), PRIMARY)],
-        [btn(t(lang, "chats.btn_clear"), ChatCb(action="clear", chat_id=chat_id, page=page).pack(), DANGER)],
-        [btn(t(lang, "btn.back"), ChatCb(action="list", page=page).pack(), DANGER)],
+        [btn(t(lang, "chats.btn_clear"), act("clear"))],
+        [back_button(lang, ChatCb(action="list", page=page))],
     ]
-    return Screen("business", text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    return Screen("business", text, buttons)
 
 
 @router.callback_query(NavCb.filter(F.to.in_({"business", "biz_howto", "biz_check", "chats"})))
@@ -193,7 +170,7 @@ async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Servic
     elif callback_data.to == "biz_howto":
         screen = await howto_screen(services, lang)
     elif callback_data.to == "chats":
-        screen = await chats_screen(services, user, lang, prefs, 0)
+        screen = await chats_screen(services, user, lang, prefs)
     else:
         screen = await business_screen(services, user, lang, prefs)
     await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
@@ -226,7 +203,7 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
     if action == "allow_now":  # button under "chat not allowed" notice
         await business.set_chat_allowed(user.id, chat_id, True)
         await services.audit.log(user.id, "chat.allowed", chat_id=chat_id, allowed=True)
-        await replace_text(callback, t(lang, "dispatch.chat_allowed_now", chat=h(chat.chat_title or str(chat_id))))
+        await replace_text(callback, t(lang, "dispatch.chat_allowed_now", chat=h(chat_title(chat))))
         await answer(callback, t(lang, "chats.allowed_ok"))
         return
     if action in {"allow", "block"}:
@@ -237,7 +214,7 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
         notice = t(lang, "chats.allowed_ok" if action == "allow" else "chats.blocked_ok")
     elif action in {ECHO, SOKRAT}:
         service = services.echo if action == ECHO else services.sokrat
-        title = h(chat.chat_title or str(chat_id))
+        title = h(chat_title(chat))
         if await service.is_enabled(user.id, chat_id):
             await service.disable(user.id, chat_id)
             notice = t(lang, f"{action}.disabled", chat=title)
@@ -250,26 +227,24 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
             if problem is not None:
                 await answer(callback, problem, show_alert=True)
                 return
+            before = await answering_modes(services.modes, user.id, chat_id)
             await service.enable(user.id, chat_id)
+            after = await answering_modes(services.modes, user.id, chat_id)
+            if text := tip(services.registry, lang, chat_title(chat), before, after):
+                await notify_user(services.bot, user.telegram_id, text)
             notice = t(lang, f"{action}.enabled", chat=title)
     elif action == "modes_off":
         notice = t(lang, "features.modes_off_done", count=await services.switch.modes_off(user.id, chat_id))
     elif action == "clear":
-        screen = Screen(
-            "business",
-            t(lang, "chats.clear_confirm", chat=h(chat.chat_title or str(chat_id))),
-            confirm_kb(
-                lang,
-                ChatCb(action="clear_yes", chat_id=chat_id, page=page).pack(),
-                ChatCb(action="open", chat_id=chat_id, page=page).pack(),
-            ),
-        )
+        yes, no = (ChatCb(action=to, chat_id=chat_id, page=page).pack() for to in ("clear_yes", "open"))
+        confirm = confirm_row(t(lang, "btn.delete"), yes, t(lang, "btn.cancel"), no)
+        screen = Screen("business", t(lang, "chats.clear_confirm", chat=one_line(chat_title(chat))), [confirm])
         await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
         await answer(callback)
         return
     elif action == "clear_yes":
-        count = await services.privacy.clear_archive(user.id, chat_id)
-        notice = t(lang, "chats.cleared", count=count)
+        deleted = await services.privacy.clear_archive(user.id, chat_id)
+        notice = t(lang, "chats.cleared", messages=count(lang, "message", deleted))
     screen = await chat_screen(services, user, lang, chat_id, page)
     if screen is None:
         await answer(callback, t(lang, "err.not_found"), show_alert=True)

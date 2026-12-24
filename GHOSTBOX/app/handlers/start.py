@@ -1,4 +1,4 @@
-"""/start, /menu, /help, /settings, /stop and /cancel in the DM with the bot."""
+"""/start, /menu, /simple, /help, /settings, /stop and /cancel in the DM with the bot."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from aiogram.types import Message
 from app.container import Services
 from app.database.models import User
 from app.handlers.menu import help_screen, main_screen
-from app.i18n import t
+from app.i18n import count, t
 from app.services.settings_service import Prefs
 
 router = Router(name="start")
@@ -32,7 +32,8 @@ async def cmd_start(
         await services.audit.log(user.id, "pro.trial")
     screen = await main_screen(services, user, lang)
     if trial:
-        screen = replace(screen, text=screen.text + "\n\n" + t(lang, "pro.trial_started", days=services.config.pro_trial_days))
+        days = count(lang, "day", services.config.pro_trial_days)
+        screen = replace(screen, text=screen.text + "\n\n" + t(lang, "pro.trial_started", days=days))
     await services.ui.show(message.chat.id, lang, screen)
     if notice:
         await message.answer(notice)
@@ -41,6 +42,16 @@ async def cmd_start(
 @router.message(Command("menu"))
 async def cmd_menu(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
     await state.clear()
+    await services.ui.show(message.chat.id, lang, await main_screen(services, user, lang))
+
+
+@router.message(Command("simple"))
+async def cmd_simple(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
+    """The ordinary menu for apps that cannot show the usual one, and back."""
+    await state.clear()
+    simple = await services.settings.toggle(user.id, "ui.simple")
+    services.ui.simple[message.chat.id] = simple
+    await message.answer(t(lang, "simple.on" if simple else "simple.off"))
     await services.ui.show(message.chat.id, lang, await main_screen(services, user, lang))
 
 

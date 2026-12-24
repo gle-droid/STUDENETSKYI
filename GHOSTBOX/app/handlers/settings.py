@@ -6,21 +6,23 @@ from datetime import UTC, datetime
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 
+from app.commands.registry import CATEGORY_ORDER
 from app.container import Services
 from app.database.models import User
 from app.database.repositories import MediaRepo, MessageRepo
+from app.handlers.business_menu import chats_screen
 from app.handlers.common import answer, menu_message
 from app.handlers.states import SettingsInput
-from app.i18n import LANGUAGE_NAMES, t
+from app.i18n import LANGUAGE_NAMES, count, t
 from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import NavCb, SetCb, TaskCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb, rows
+from app.keyboards.common import DANGER, PRIMARY, back_button, btn, confirm_row, rows, toggle
 from app.services.settings_service import Prefs
-from app.ui.screen import Screen
-from app.ui.texts import feature_enabled, feature_title
-from app.utils.formatting import fmt_datetime, h, human_size, to_local
+from app.ui.screen import Row, Screen
+from app.ui.texts import feature_enabled
+from app.utils.formatting import fmt_datetime, h, human_size, one_line, to_local, truncate
 from app.utils.validators import find_timezone, parse_int
 
 router = Router(name="settings")
@@ -36,7 +38,7 @@ TOGGLES = {
     "profanity": "ai.profanity",
 }
 PRIVACY_TOGGLES = {"storage", "media", "antidelete", "edits", "own"}
-FEATURE_TOGGLES = {"delcmd", "profanity"}
+PARAM_TOGGLES = {"delcmd", "profanity"}
 RETENTION_CHOICES = (7, 14, 30, 90, 180, 365)
 TIMEZONES = (
     "Europe/Kyiv",
@@ -54,128 +56,140 @@ PRINT_CHOICES = (5, 10, 15, 30, 60)
 BULL_CHOICES = ((2, 4), (1, 2), (3, 5), (1, 6))
 
 
-def onoff(lang: str, value: object) -> str:
-    return t(lang, "on" if value else "off")
+def _switch(lang: str, label: str, on: object, key: str) -> InlineKeyboardButton:
+    return toggle(t(lang, label), on, SetCb(key=key).pack())
 
 
 # ---------------------------------------------------------------------- screens
 async def settings_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
-    text = (
-        t(lang, "settings.title")
-        + "\n\n"
-        + t(
-            lang,
-            "settings.summary",
-            lang=LANGUAGE_NAMES.get(lang, lang),
-            tz=h(prefs.get("timezone")),
-            notif=onoff(lang, prefs.get("notifications")),
-        )
-    )
+    zone = str(prefs.get("timezone"))
+    city = t(lang, f"tz.{zone}") if zone in TIMEZONES else zone.split("/")[-1].replace("_", " ")
     buttons = [
+        t(lang, "settings.group_common"),
         [
             btn(t(lang, "settings.btn_lang_value", value=LANGUAGE_NAMES.get(lang, lang)), SetCb(key="lang").pack()),
-            btn(t(lang, "settings.btn_tz", value=h(prefs.get("timezone"))), SetCb(key="tz").pack()),
+            btn(t(lang, "settings.btn_tz", value=city), SetCb(key="tz").pack()),
         ],
-        [btn(t(lang, "settings.btn_notif", value=onoff(lang, prefs.get("notifications"))), SetCb(key="notif").pack())],
-        [btn(t(lang, "settings.btn_privacy"), NavCb(to="privacy").pack(), PRIMARY)],
+        [_switch(lang, "settings.btn_notif", prefs.get("notifications"), "notif")],
+        t(lang, "settings.group_bot"),
         [btn(t(lang, "settings.btn_features"), NavCb(to="features").pack(), PRIMARY)],
+        [btn(t(lang, "settings.btn_params"), NavCb(to="params").pack()), btn(t(lang, "settings.btn_ai"), NavCb(to="ai_settings").pack())],
         [
             btn(t(lang, "settings.btn_chats"), NavCb(to="chats").pack()),
-            btn(t(lang, "settings.btn_accounts"), NavCb(to="business").pack()),
+            btn(t(lang, "settings.btn_tasks", count=len(services.tasks.find(user.id))), NavCb(to="tasks").pack()),
         ],
-        [btn(t(lang, "settings.btn_ai"), NavCb(to="ai").pack())],
-        [btn(t(lang, "settings.btn_reset"), SetCb(key="reset").pack(), DANGER)],
+        [btn(t(lang, "settings.btn_privacy"), NavCb(to="privacy").pack())],
+        [btn(t(lang, "settings.btn_reset"), SetCb(key="reset").pack())],
         [back_button(lang, "main")],
     ]
-    return Screen("settings", text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    return Screen("settings", t(lang, "settings.now", time=f"{to_local(datetime.now(UTC), zone):%H:%M}"), buttons)
 
 
 async def privacy_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
     async with services.db.session() as s:
         messages = await MessageRepo(s).count(user.id)
-        media, size = await MediaRepo(s).stats(user.id)
-    text = t(lang, "privacy.title", messages=messages, media=media, size=human_size(size))
+        files, size = await MediaRepo(s).stats(user.id)
+    text = t(
+        lang,
+        "privacy.title",
+        messages=count(lang, "message", messages),
+        files=count(lang, "file", files),
+        size=human_size(size, lang),
+    )
+    days = count(lang, "day", int(prefs.get("storage.retention_days")))
     buttons = [
-        [btn(t(lang, "privacy.btn_storage", value=onoff(lang, prefs.get("storage.enabled"))), SetCb(key="storage").pack())],
-        [btn(t(lang, "privacy.btn_media", value=onoff(lang, prefs.get("storage.media"))), SetCb(key="media").pack())],
-        [btn(t(lang, "privacy.btn_antidelete", value=onoff(lang, prefs.antidelete_on)), SetCb(key="antidelete").pack())],
-        [btn(t(lang, "privacy.btn_edits", value=onoff(lang, prefs.get("antidelete.edits"))), SetCb(key="edits").pack())],
-        [btn(t(lang, "privacy.btn_own", value=onoff(lang, prefs.get("antidelete.own"))), SetCb(key="own").pack())],
-        [btn(t(lang, "privacy.btn_retention", days=prefs.get("storage.retention_days")), SetCb(key="retention").pack(), PRIMARY)],
-        [btn(t(lang, "privacy.btn_clear"), SetCb(key="clear").pack(), DANGER)],
-        [btn(t(lang, "privacy.btn_wipe"), SetCb(key="wipe").pack(), DANGER)],
+        t(lang, "privacy.group_archive"),
+        [_switch(lang, "privacy.btn_storage", prefs.get("storage.enabled"), "storage")],
+        [_switch(lang, "privacy.btn_media", prefs.get("storage.media"), "media")],
+        [btn(t(lang, "privacy.btn_retention", days=days), SetCb(key="retention").pack(), PRIMARY)],
+        t(lang, "privacy.group_deleted"),
+        [_switch(lang, "privacy.btn_antidelete", prefs.antidelete_on, "antidelete")],
+        [_switch(lang, "privacy.btn_edits", prefs.get("antidelete.edits"), "edits")],
+        [_switch(lang, "privacy.btn_own", prefs.get("antidelete.own"), "own")],
+        t(lang, "privacy.group_data"),
+        [btn(t(lang, "privacy.btn_clear"), SetCb(key="clear").pack())],
+        [btn(t(lang, "privacy.btn_wipe"), SetCb(key="wipe").pack())],
         [back_button(lang, "settings")],
     ]
-    return Screen("privacy", text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    return Screen("privacy", text, buttons)
 
 
-def retention_screen(lang: str) -> Screen:
-    choices = [btn(t(lang, "privacy.retention_value", days=d), SetCb(key="retention", value=str(d)).pack()) for d in RETENTION_CHOICES]
-    buttons = rows(choices, 3) + [[back_button(lang, "privacy")]]
-    return Screen("privacy", t(lang, "privacy.retention_prompt"), InlineKeyboardMarkup(inline_keyboard=buttons))
+def _choice(label: str, chosen: bool, data: SetCb) -> InlineKeyboardButton:
+    return btn(f"✅ {label}" if chosen else label, data.pack())
 
 
-def timezone_screen(lang: str) -> Screen:
+def retention_screen(lang: str, prefs: Prefs) -> Screen:
+    now = int(prefs.get("storage.retention_days"))
+    choices = [_choice(count(lang, "day", d), d == now, SetCb(key="retention", value=str(d))) for d in RETENTION_CHOICES]
+    return Screen("privacy", t(lang, "privacy.retention_prompt"), [*rows(choices, 2), [back_button(lang, "privacy")]])
+
+
+def timezone_screen(lang: str, prefs: Prefs) -> Screen:
     """Cities with their current time: the right one is the button that shows the time on your clock."""
-    now = datetime.now(UTC)
-    choices = [btn(f"{t(lang, f'tz.{name}')} · {to_local(now, name):%H:%M}", SetCb(key="tz", value=name).pack()) for name in TIMEZONES]
-    buttons = rows(choices, 2) + [[back_button(lang, "settings")]]
-    return Screen("settings", t(lang, "settings.tz_prompt"), InlineKeyboardMarkup(inline_keyboard=buttons))
+    now, zone = datetime.now(UTC), prefs.get("timezone")
+    choices = [
+        _choice(f"{t(lang, f'tz.{name}')} · {to_local(now, name):%H:%M}", name == zone, SetCb(key="tz", value=name)) for name in TIMEZONES
+    ]
+    return Screen("settings", t(lang, "settings.tz_prompt"), [*rows(choices, 2), [back_button(lang, "settings")]])
 
 
 async def features_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
-    text = t(lang, "features.title") + "\n\n" + t(lang, "features.toggle_hint") + "\n" + t(lang, "features.cycle_hint")
-    toggles = []
-    for feature in services.registry.features():
-        if not services.switch.switchable(feature.key):
+    buttons: list[Row] = []
+    on = total = 0
+    for category in CATEGORY_ORDER:
+        features = [feature for feature in services.registry.features(category) if services.switch.switchable(feature.key)]
+        if not features:
             continue
-        enabled = feature_enabled(prefs, feature)
-        toggles.append(
-            btn(
-                t(lang, "features.btn_feature", state="✅" if enabled else "❌", title=feature_title(lang, feature)),
-                SetCb(key="feat", value=feature.key).pack(),
-                SUCCESS if enabled else None,
-            )
-        )
-    buttons = rows(toggles, 2)
-    buttons += [
-        [btn(t(lang, "features.btn_delete_cmds", value=onoff(lang, prefs.get("business.delete_commands"))), SetCb(key="delcmd").pack())],
-        [btn(t(lang, "features.btn_profanity", value=onoff(lang, prefs.get("ai.profanity"))), SetCb(key="profanity").pack())],
-        [
-            btn(t(lang, "features.btn_spam_interval", value=prefs.get("spam.interval")), SetCb(key="spam_int").pack()),
-            btn(t(lang, "features.btn_print_minutes", value=prefs.get("print.minutes")), SetCb(key="print_min").pack()),
-        ],
+        switches = []
+        for feature in features:
+            enabled = feature_enabled(prefs, feature)
+            on, total = on + enabled, total + 1
+            switches.append(toggle(t(lang, f"feat.{feature.key}.title"), enabled, SetCb(key="feat", value=feature.key).pack()))
+        buttons += [t(lang, f"cat.{category.value}"), *rows(switches, 2)]
+    return Screen("settings", t(lang, "features.title", on=on, total=total), [*buttons, [back_button(lang, "settings")]])
+
+
+async def params_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
+    """How the functions behave: a button is a switch or shows the next value when it is pressed."""
+    buttons = [
+        [_switch(lang, "features.btn_delete_cmds", prefs.get("business.delete_commands"), "delcmd")],
+        [_switch(lang, "features.btn_profanity", prefs.get("ai.profanity"), "profanity")],
+        [btn(t(lang, "features.btn_spam_interval", value=prefs.get("spam.interval")), SetCb(key="spam_int").pack())],
+        [btn(t(lang, "features.btn_print_minutes", value=prefs.get("print.minutes")), SetCb(key="print_min").pack())],
         [btn(t(lang, "features.btn_bull_range", min=prefs.get("bull.min"), max=prefs.get("bull.max")), SetCb(key="bull").pack())],
-        [btn(t(lang, "features.btn_tasks", count=len(services.tasks.find(user.id))), NavCb(to="tasks").pack(), PRIMARY)],
-        [btn(t(lang, "features.btn_modes_off"), SetCb(key="modes_off").pack(), DANGER)],
         [back_button(lang, "settings")],
     ]
-    return Screen("settings", text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    return Screen("settings", t(lang, "params.title"), buttons)
 
 
 async def tasks_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
     handles = sorted(services.tasks.find(user.id), key=lambda handle: handle.task_id)
     tz = str(prefs.get("timezone"))
-    lines = [t(lang, "tasks.title"), ""]
+    lines = []
     buttons = []
-    if not handles:
-        lines.append(t(lang, "tasks.empty"))
     for handle in handles:
         kind = t(lang, f"task.{handle.task_type}")
-        chat = handle.config.get("chat_title") or str(handle.chat_id)
+        chat = str(handle.config.get("chat_title") or handle.chat_id)
         started = handle.config.get("started_at")
         since = fmt_datetime(datetime.fromisoformat(started), tz) if started else "—"
-        lines.append(t(lang, "tasks.item", type=kind, chat=h(chat), since=since))
-        buttons.append(
-            [btn(t(lang, "tasks.btn_stop", type=kind, id=handle.task_id), TaskCb(action="stop", task_id=handle.task_id).pack(), DANGER)]
-        )
+        lines.append(t(lang, "tasks.item", type=kind, chat=one_line(chat), since=since))
+        stop = TaskCb(action="stop", task_id=handle.task_id).pack()
+        buttons.append([btn(t(lang, "tasks.btn_stop", type=kind, chat=truncate(chat, 30)), stop, DANGER)])
     if len(handles) > 1:
         buttons.append([btn(t(lang, "tasks.btn_stop_all"), TaskCb(action="stopall").pack(), DANGER)])
-    buttons.append([back_button(lang, "features")])
-    return Screen("tasks", "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons))
+    buttons.append([back_button(lang, "settings")])
+    text = t(lang, "tasks.title", count=len(handles)) + "\n\n" + "\n".join(lines) if handles else t(lang, "tasks.empty")
+    return Screen("tasks", text, buttons)
 
 
-SCREENS = {"settings": settings_screen, "privacy": privacy_screen, "features": features_screen, "tasks": tasks_screen}
+SCREENS = {
+    "settings": settings_screen,
+    "privacy": privacy_screen,
+    "features": features_screen,
+    "params": params_screen,
+    "tasks": tasks_screen,
+    "chats": chats_screen,
+}
 
 
 async def show(callback: CallbackQuery, services: Services, user: User, lang: str, name: str) -> None:
@@ -186,7 +200,7 @@ async def show(callback: CallbackQuery, services: Services, user: User, lang: st
 
 
 # ---------------------------------------------------------------------- callbacks
-@router.callback_query(NavCb.filter(F.to.in_(set(SCREENS))))
+@router.callback_query(NavCb.filter(F.to.in_(set(SCREENS) - {"chats"})))
 async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Services, user: User, lang: str) -> None:
     await show(callback, services, user, lang, callback_data.to)
     await answer(callback)
@@ -208,7 +222,7 @@ async def on_setting(
         else:
             new_value = await settings.toggle(user.id, TOGGLES[key])
         await services.audit.log(user.id, "setting", key=TOGGLES[key], value=new_value)
-        target = "privacy" if key in PRIVACY_TOGGLES else "features" if key in FEATURE_TOGGLES else "settings"
+        target = "privacy" if key in PRIVACY_TOGGLES else "params" if key in PARAM_TOGGLES else "settings"
         await show(callback, services, user, lang, target)
         await answer(callback, t(lang, "settings.saved"))
         return
@@ -225,7 +239,7 @@ async def on_setting(
         elif value:
             await answer(callback, t(lang, "err.callback_expired"))
         else:
-            await services.ui.show(callback.from_user.id, lang, timezone_screen(lang), edit=edit)
+            await services.ui.show(callback.from_user.id, lang, timezone_screen(lang, prefs), edit=edit)
             await state.set_state(SettingsInput.timezone)  # or the user types another city
             await answer(callback)
         return
@@ -238,7 +252,7 @@ async def on_setting(
         elif value:
             await answer(callback, t(lang, "err.callback_expired"))
         else:
-            await services.ui.show(callback.from_user.id, lang, retention_screen(lang), edit=edit)
+            await services.ui.show(callback.from_user.id, lang, retention_screen(lang, prefs), edit=edit)
             await answer(callback)
         return
     if key == "feat":
@@ -254,14 +268,14 @@ async def on_setting(
         current = float(prefs.get("spam.interval"))
         nxt = next((v for v in options if v > current), options[0])
         await settings.set(user.id, "spam.interval", nxt)
-        await show(callback, services, user, lang, "features")
+        await show(callback, services, user, lang, "params")
         await answer(callback)
         return
     if key == "print_min":
         options = [m for m in PRINT_CHOICES if m <= services.config.print_max_minutes] or [services.config.print_max_minutes]
         current = int(prefs.get("print.minutes"))
         await settings.set(user.id, "print.minutes", next((m for m in options if m > current), options[0]))
-        await show(callback, services, user, lang, "features")
+        await show(callback, services, user, lang, "params")
         await answer(callback)
         return
     if key == "bull":
@@ -269,23 +283,19 @@ async def on_setting(
         index = BULL_CHOICES.index(current) + 1 if current in BULL_CHOICES else 0
         low, high = BULL_CHOICES[index % len(BULL_CHOICES)]
         await settings.set_many(user.id, {"bull.min": low, "bull.max": high})
-        await show(callback, services, user, lang, "features")
+        await show(callback, services, user, lang, "params")
         await answer(callback)
         return
     if key == "modes_off":
-        count = await services.switch.modes_off(user.id)
-        await show(callback, services, user, lang, "features")
-        await answer(callback, t(lang, "features.modes_off_done", count=count), show_alert=True)
+        stopped = await services.switch.modes_off(user.id)
+        await show(callback, services, user, lang, "chats")
+        await answer(callback, t(lang, "features.modes_off_done", count=stopped), show_alert=True)
         return
     if key in {"reset", "clear", "wipe"}:
         if value != "yes":
-            prompts = {"reset": "settings.reset_confirm", "clear": "privacy.clear_confirm", "wipe": "privacy.wipe_confirm"}
-            back = {"reset": "settings", "clear": "privacy", "wipe": "privacy"}[key]
-            screen = Screen(
-                "privacy" if key != "reset" else "settings",
-                t(lang, prompts[key]),
-                confirm_kb(lang, SetCb(key=key, value="yes").pack(), NavCb(to=back).pack()),
-            )
+            section, verb = ("settings", "btn.reset") if key == "reset" else ("privacy", "btn.delete")
+            yes, no = SetCb(key=key, value="yes").pack(), NavCb(to=section).pack()
+            screen = Screen(section, t(lang, f"{section}.{key}_confirm"), [confirm_row(t(lang, verb), yes, t(lang, "btn.cancel"), no)])
             await services.ui.show(callback.from_user.id, lang, screen, edit=edit)
             await answer(callback)
             return
@@ -298,9 +308,9 @@ async def on_setting(
             await answer(callback, t(lang, "settings.reset_done"), show_alert=True)
             return
         if key == "clear":
-            count = await services.privacy.clear_archive(user.id)
+            deleted = await services.privacy.clear_archive(user.id)
             await show(callback, services, user, lang, "privacy")
-            await answer(callback, t(lang, "privacy.cleared", count=count), show_alert=True)
+            await answer(callback, t(lang, "privacy.cleared", messages=count(lang, "message", deleted)), show_alert=True)
             return
         await services.privacy.wipe_user(user.id)
         await answer(callback)
@@ -317,17 +327,15 @@ async def on_setting(
 @router.callback_query(TaskCb.filter())
 async def on_task(callback: CallbackQuery, callback_data: TaskCb, services: Services, user: User, lang: str) -> None:
     if callback_data.action == "stopall":
-        handles = await services.tasks.cancel_where(user.id)
-        count = len(handles)
+        stopped = len(await services.tasks.cancel_where(user.id))
     else:
-        handle = await services.tasks.cancel(callback_data.task_id, user_id=user.id)
-        count = 1 if handle else 0
-    await services.audit.log(user.id, "tasks.stop", count=count)
-    await answer(callback, t(lang, "tasks.stopped", count=count))
+        stopped = 1 if await services.tasks.cancel(callback_data.task_id, user_id=user.id) else 0
+    await services.audit.log(user.id, "tasks.stop", count=stopped)
+    await answer(callback, t(lang, "tasks.stopped", count=stopped))
     message = menu_message(callback)
-    if message is not None and message.photo:
+    if message is not None and services.ui.is_menu(message):
         await show(callback, services, user, lang, "tasks")
-    elif message is not None and count:
+    elif message is not None and stopped:
         # A stop button under a notification: remove the button so it is not pressed twice.
         try:
             await message.edit_reply_markup(reply_markup=None)

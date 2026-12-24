@@ -15,11 +15,12 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramServerError,
 )
-from aiogram.methods import SendDocument, SendMessage, SendPhoto
+from aiogram.methods import SendDocument, SendMessage, SendRichMessage
 
 from app.integrations import telegram
 from app.integrations.telegram import FloodWaitTooLong, RateLimiter, call_with_retry, notify_user, send_file
 from tests.conftest import OWNER_ID, App
+from tests.screens import is_menu
 
 METHOD = SendMessage(chat_id=1, text="x")
 
@@ -63,6 +64,7 @@ async def test_menus_and_answers_wait_for_their_turn_too(app: App, monkeypatch: 
         nonlocal turns
         turns += 1
 
+    await app.owner.send("/menu")  # with the first menu comes the hint about /simple
     monkeypatch.setattr(RateLimiter, "acquire", acquire)
     await app.owner.send("/menu")
     assert turns == 1
@@ -73,9 +75,9 @@ async def test_menus_and_answers_wait_for_their_turn_too(app: App, monkeypatch: 
 
 
 async def test_a_short_flood_wait_is_not_shown_to_people(app: App) -> None:
-    app.env.on(SendPhoto).raises(flood(0), times=1)
+    app.env.on(SendRichMessage).raises(flood(0), times=1)
     await app.owner.send("/menu")
-    assert [bool(m.photo) for m in app.owner_dm().messages if m.from_user.is_bot] == [True]
+    assert [is_menu(m) for m in app.owner_dm().messages if m.from_user.is_bot] == [True, False], "the menu and the hint about /simple"
 
 
 async def test_flood_wait_is_respected() -> None:

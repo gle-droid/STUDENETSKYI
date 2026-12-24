@@ -11,6 +11,7 @@ from app.commands.registry import ChatKind
 from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT, STALK, VANISH
 from tests.conftest import GROUP_ID, OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
+from tests.screens import last_menu, menu_text
 from tests.test_business import connect, dm_texts, modes_on, owner_user_id
 
 OFF_COMMANDS = {
@@ -18,7 +19,7 @@ OFF_COMMANDS = {
     "unroast": ROAST,
     "unmeme": MEME,
     "unrhyme": RHYME,
-    "unrole": ROLE,
+    "unroll": ROLE,
     "unsokrat": SOKRAT,
     "unbull": "bull",
     "unghost": GHOST,
@@ -227,17 +228,13 @@ async def test_chat_menu_shows_what_is_on_and_turns_it_off(app: App) -> None:
     await app.owner_in_business_chat().send(".ghost 5m")
     await app.services.settings.set(user_id, "commands.disabled", ["mute"])
     await app.owner.send("/menu")
-    menu = app.owner_dm().messages[-1]
+    menu = last_menu(app)
     await press(app, OWNER_ID, menu, f"ch:open:{PARTNER_ID}:0")
     text = menu_text(app)
-    assert "Мут — на паузе" in text and "Исчезающие сообщения" in text and "Эхо" not in text, text
+    assert "Мут: на паузе" in text and "Исчезающие сообщения" in text and "Эхо" not in text, text
     await press(app, OWNER_ID, menu, f"ch:modes_off:{PARTNER_ID}:0")
     assert "ничего" in menu_text(app)
     assert not await modes_on(app)
-
-
-def menu_text(app: App) -> str:
-    return next(m.caption for m in reversed(app.owner_dm().messages) if m.photo and m.caption)
 
 
 @pytest.mark.parametrize("obstacle", ["pro is over", "chat not allowed", "feature disabled"])
@@ -246,7 +243,7 @@ async def test_chat_menu_does_not_start_what_the_command_would_refuse(app: App, 
     await app.partner_in_business_chat().send("привет")
     user_id = await owner_user_id(app)
     await app.owner.send("/menu")
-    menu = app.owner_dm().messages[-1]
+    menu = last_menu(app)
     if obstacle == "pro is over":
         await end_pro(app, user_id)
     elif obstacle == "chat not allowed":

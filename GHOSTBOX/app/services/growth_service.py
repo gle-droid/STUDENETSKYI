@@ -16,7 +16,7 @@ from app.config import Settings
 from app.database.database import Database
 from app.database.models import GiftCode, User, utcnow
 from app.database.repositories import SettingsRepo
-from app.i18n import t
+from app.i18n import count, t
 from app.integrations.telegram import notify_user
 from app.services.audit import AuditLog
 from app.services.pro_service import ProService
@@ -93,22 +93,22 @@ class GrowthService:
             return days
         async with self._lock:
             ref_prefs = await self.settings.prefs(referrer_id)
-            count = int(ref_prefs.get("ref.count") or 0) + 1
+            invited_now = int(ref_prefs.get("ref.count") or 0) + 1
             until = None  # invited enough people already: counted, but without days
-            if count <= self.config.ref_max_rewards:
-                earned = {"ref.count": count, "ref.days": int(ref_prefs.get("ref.days") or 0) + days}
+            if invited_now <= self.config.ref_max_rewards:
+                earned = {"ref.count": invited_now, "ref.days": int(ref_prefs.get("ref.days") or 0) + days}
                 until = await self.pro.add_days(referrer_id, days, earned)
             else:
-                await self.settings.set(referrer_id, "ref.count", count)
+                await self.settings.set(referrer_id, "ref.count", invited_now)
         lang = self.settings.resolve_language(ref_prefs, referrer.language_code)
         invited = await self._user(user_id)
         name = h((invited.first_name or invited.username or "?") if invited else "?")
         if until is not None:
-            text = t(lang, "ref.rewarded", name=name, days=days, until=_date(until))
+            text = t(lang, "ref.rewarded", name=name, days=count(lang, "day", days), until=_date(until))
         else:
             text = t(lang, "ref.joined_no_bonus", name=name, max=self.config.ref_max_rewards)
         await notify_user(self.bot, referrer.telegram_id, text)
-        await self.audit.log(referrer_id, "ref.rewarded", invited=user_id, count=count)
+        await self.audit.log(referrer_id, "ref.rewarded", invited=user_id, count=invited_now)
         return days
 
     # ------------------------------------------------------------------ gifts
@@ -154,7 +154,7 @@ class GrowthService:
             prefs = await self.settings.prefs(buyer.id)
             lang = self.settings.resolve_language(prefs, buyer.language_code)
             name = h(user.first_name or user.username or "?")
-            await notify_user(self.bot, buyer.telegram_id, t(lang, "gift.buyer_notice", name=name, months=months))
+            await notify_user(self.bot, buyer.telegram_id, t(lang, "gift.buyer_notice", name=name, period=count(lang, "month", months)))
         return GiftResult("ok", days, until)
 
     async def handle_start(self, user: User, payload: str | None, created: bool) -> str | None:
@@ -168,7 +168,7 @@ class GrowthService:
         lang = self.settings.resolve_language(prefs, user.language_code)
         result = await self.redeem(user, payload.removeprefix(GIFT_PREFIX))
         if result.status == "ok":
-            return t(lang, "gift.redeemed", days=result.days, until=_date(result.until))
+            return t(lang, "gift.redeemed", days=count(lang, "day", result.days), until=_date(result.until))
         return t(lang, f"gift.{result.status}")
 
     async def _user(self, user_id: int) -> User | None:

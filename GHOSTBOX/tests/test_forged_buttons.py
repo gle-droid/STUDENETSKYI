@@ -16,6 +16,7 @@ from app.database.repositories import MessageRepo
 from app.services.chat_modes import ECHO
 from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
 from tests.crawler import GENERIC_ERRORS, ErrorLog, press
+from tests.screens import last_menu, text_of
 from tests.test_business import connect, owner_user_id
 
 HUGE = 10**17
@@ -49,7 +50,7 @@ async def test_forged_buttons_never_break_anything(app: App) -> None:
     await app.services.settings.set(await owner_user_id(app), "storage.enabled", True)
     await app.partner_in_business_chat().send("привет")
     await app.owner.send("/menu")
-    menu = app.owner_dm().messages[-1]
+    menu = last_menu(app)
     app.env.on(ReadBusinessMessage).raises(TelegramBadRequest, "Bad Request: chat not found")
     log = ErrorLog()
     logging.getLogger().addHandler(log)
@@ -80,7 +81,7 @@ async def test_buttons_of_another_user_do_nothing(app: App) -> None:
     assert len(tasks) == 1
     await app.partner.send("/start")
     await app.partner.send("/menu")
-    menu = app.env.chat(PARTNER_ID).messages[-1]
+    menu = last_menu(app, PARTNER_ID)
     before = (await app.services.business.get_chat(owner_id, PARTNER_ID)).is_allowed
     for data in (
         f"ch:block:{PARTNER_ID}:0",
@@ -105,7 +106,7 @@ async def test_buttons_of_another_user_do_nothing(app: App) -> None:
     async with app.services.db.session() as s:
         assert await MessageRepo(s).count(owner_id, PARTNER_ID) == 1, "the owner's messages are still there"
     assert len(app.services.tasks.find(owner_id)) == 1, "the owner's task still runs"
-    texts = "\n".join((m.text or m.caption or "") for m in app.env.chat(PARTNER_ID).messages if m.from_user.is_bot)
-    assert "секрет" not in texts and "Админка" not in texts
+    texts = "\n".join(text_of(m) for m in app.env.chat(PARTNER_ID).messages if m.from_user.is_bot)
+    assert "секрет" not in texts and "Подключили бота" not in texts, "the second is on the admin screen"
     assert not [m for m in app.env.chat(PARTNER_ID).messages if m.document], "no archive and no backup for a stranger"
     assert CONNECTION_ID not in texts

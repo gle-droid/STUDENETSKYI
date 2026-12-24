@@ -30,11 +30,8 @@ async def help_(ctx: CommandContext, name: str | None) -> None:
         text = command_details(ctx.lang, registry, name, config, ctx.prefs)
         if text is None:
             raise UsageError("usage.help_unknown")
-    elif ctx.kind is ChatKind.GROUP:
-        names = ", ".join(f"<code>.{s.name}</code>" for s in registry.commands() if ChatKind.GROUP in s.contexts)
-        text = command_list(ctx.lang, registry, ChatKind.GROUP) + "\n\n" + ctx.t("help.group_note", commands=names)
     else:
-        text = command_list(ctx.lang, registry)
+        text = command_list(ctx.lang, registry, ChatKind.GROUP if ctx.kind is ChatKind.GROUP else None)
     for part in split_text(text):
         await ctx.reply(part)
 

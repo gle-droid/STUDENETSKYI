@@ -2,7 +2,9 @@ import time
 
 from aiogram.methods import SendMessage
 
+from app.i18n import t
 from tests.conftest import OWNER_ID, App
+from tests.screens import buttons_of, last_menu, menu_text, text_of
 from tests.test_business import connect
 
 
@@ -33,8 +35,6 @@ async def test_bot_is_paid_after_the_trial(app: App) -> None:
 
 
 async def test_required_channel_gate(app: App) -> None:
-    from aiogram.methods import EditMessageMedia, SendPhoto
-
     gate = app.services.channel
     gate.channel = "@ghostboxassist"
     members: set[int] = set()
@@ -46,12 +46,12 @@ async def test_required_channel_gate(app: App) -> None:
 
     # DM: the subscribe screen instead of the menu.
     await app.owner.send("/start")
-    photo = app.env.calls.last(SendPhoto)
-    assert "Подпишись на канал" in (photo.caption or "")
-    buttons = [b for row in photo.reply_markup.inline_keyboard for b in row]
-    assert buttons[0].url == "https://t.me/ghostboxassist"
-    await app.owner.click(buttons[1])  # "I subscribed" without subscribing
-    assert "Подпишись на канал" in (app.env.calls.last(SendPhoto).caption or "")
+    screen = last_menu(app)
+    assert "Подпишись на канал" in text_of(screen)
+    channel, check = buttons_of(screen)
+    assert channel.url == "https://t.me/ghostboxassist"
+    await app.owner.click(check, message=screen)  # "I subscribed" without subscribing
+    assert "Подпишись на канал" in menu_text(app)
 
     # Commands in Business chats are blocked too.
     await connect(app)
@@ -60,9 +60,9 @@ async def test_required_channel_gate(app: App) -> None:
     assert "t.me/ghostboxassist" in texts[-1]
 
     members.add(OWNER_ID)
-    await app.owner.click(buttons[1])
-    edits = app.env.calls.all(EditMessageMedia)
-    assert edits and "Подпишись" not in (edits[-1].media.caption or "")
+    await app.owner.click(check, message=screen)
+    menu = app.owner_dm().require_message(screen.message_id)
+    assert t("ru", "menu.functions") in [b.text for b in buttons_of(menu)], "the menu takes its place"
     await app.owner_in_business_chat().send(".bull")
     texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
     assert "t.me/ghostboxassist" not in texts[-1]
@@ -89,9 +89,8 @@ async def test_plans_for_1_3_6_12_months(app: App) -> None:
     from app.handlers.pro import pro_screen
 
     screen = await pro_screen(app.services, app.env.bot, user, "ru")
-    labels = [row[0].text for row in screen.markup.inline_keyboard]
-    assert any("1 месяц" in label for label in labels)
-    assert any("12 мес." in label and "−24%" in label for label in labels)
+    labels = [b.text for row in screen.keyboard("ru").inline_keyboard for b in row if b.url]
+    assert labels == ["1 месяц — 99 ⭐", "3 месяца — 269 ⭐ · −9%", "6 месяцев — 499 ⭐ · −16%", "12 месяцев — 899 ⭐ · −24%"]
 
 
 async def test_reminds_to_renew_before_and_after_pro_ends(app: App) -> None:

@@ -18,6 +18,7 @@ from app.i18n import t
 from app.i18n.ru import STRINGS
 from tests.conftest import GROUP_ID, App
 from tests.crawler import ErrorLog
+from tests.screens import text_of
 from tests.test_ai import FakeFactory
 from tests.test_business import connect, modes_on
 
@@ -29,7 +30,8 @@ def config_overrides() -> dict[str, object]:
 
 def pattern(key: str) -> re.Pattern[str]:
     """The Russian text of `key` with any values in place of its {placeholders}."""
-    parts = re.split(r"\{\w+\}", html.unescape(re.sub(r"<[^>]+>", "", STRINGS[key])))
+    text = html.unescape(re.sub(r"<[^>]+>", "", STRINGS[key])).replace("\n\n", "\n")  # a menu has no blank lines
+    parts = re.split(r"\{\w+\}", text)
     return re.compile(".*?".join(re.escape(part) for part in parts), re.DOTALL)
 
 
@@ -64,7 +66,7 @@ PRIVATE_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "rhyme", "unrhyme", "role", "unrole"
+        "rhyme", "unrhyme", "roll", "unroll"
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
@@ -81,8 +83,8 @@ BUSINESS_CASES = [
     (".unantigif", "antigif.off"),
     (".unantimat", "antimat.off"), (".ban", "ban.empty"), (".unban спам", "ban.empty"), (f".ban {'я' * 200}", usage("ban")),
     (".ban *", usage("ban")), (".ban займ*", "ban.added"), (".ban займ*", "ban.exists"), (".ban", "ban.list"),
-    (".unrhyme", "rhyme.already_off"), (".rhyme", "rhyme.enabled"), (".анрифма", "rhyme.disabled"), (".роль", "usage.role"),
-    (".unrole", "role.already_off"), (".role космонавт", "usage.role"), (".роль Бабка", "role.enabled"), (".анроль", "role.disabled"),
+    (".unrhyme", "rhyme.already_off"), (".rhyme", "rhyme.enabled"), (".анрифма", "rhyme.disabled"), (".roll", "usage.role"),
+    (".unroll", "role.already_off"), (".role космонавт", "usage.role"), (".roll Бабка", "role.enabled"), (".unroll", "role.disabled"),
     (".unban нет", "ban.not_found"), (".unban займ*", "ban.removed"), (".ban раз", "ban.added"), (".unban все", "ban.cleared"),
 ]  # fmt: skip
 GROUP_CASES = [
@@ -90,7 +92,7 @@ GROUP_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull", "antidelete", "antichat",
         "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
-        "rhyme", "unrhyme", "role", "unrole",
+        "rhyme", "unrhyme", "roll", "unroll",
     )],
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),
     (".mute @oleg 1h", "mute.cannot_self"), (".mute @petya 1h спам", "mute.done_reason"), (".unmute @petya", "mute.unmuted"),
@@ -117,7 +119,7 @@ async def run_cases(app: App, send, chats, cases) -> list[str]:  # type: ignore[
             seen = {(chat.id, m.message_id) for chat in chats for m in chat.messages}
             await send(command)
             new = [m for chat in chats for m in chat.messages if (chat.id, m.message_id) not in seen]
-            answers = [m.text or m.caption or "" for m in new if m.from_user and m.from_user.is_bot]
+            answers = [text_of(m).replace("\n\n", "\n") for m in new if m.from_user and m.from_user.is_bot]
             if log.lines:
                 problems.append(f"{command[:50]}: {log.lines[0][:200]}")
             elif not any(expected(key).search(text) for text in answers):

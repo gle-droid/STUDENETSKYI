@@ -1,4 +1,4 @@
-"""AI screen: provider, model, personal API key, creativity, answer length, test."""
+"""AI settings: provider, model, personal API key, creativity, answer length, test. The AI features themselves: `menu.py`."""
 
 from __future__ import annotations
 
@@ -7,20 +7,21 @@ import logging
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
+from app.handlers.menu import requests_today
 from app.handlers.states import AiInput
-from app.i18n import t
+from app.i18n import number, t
 from app.integrations.ai_provider import AIError
-from app.keyboards.callbacks import AiCb, CatCb, NavCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_kb
+from app.keyboards.callbacks import AiCb, NavCb
+from app.keyboards.common import PRIMARY, back_button, btn, confirm_row
 from app.services.ai_service import CREATIVITY, LENGTHS
-from app.ui.screen import Screen
+from app.ui.screen import Row, Screen
 from app.utils.crypto import SecretBoxError
-from app.utils.formatting import h, truncate
+from app.utils.formatting import h, one_line, truncate
 
 logger = logging.getLogger(__name__)
 router = Router(name="ai_menu")
@@ -43,7 +44,7 @@ def provider_label(lang: str, provider: str | None) -> str:
     return t(lang, f"ai.provider.{provider}") if provider else t(lang, "ai.provider_none")
 
 
-async def ai_screen(services: Services, user: User, lang: str, notice: str | None = None) -> Screen:
+async def ai_settings_screen(services: Services, user: User, lang: str, notice: str | None = None) -> Screen:
     view = await services.ai.view(user.id)
     if view.key_state == "own":
         key = t(lang, "ai.key_own", masked=h(view.key_masked or ""))
@@ -51,58 +52,48 @@ async def ai_screen(services: Services, user: User, lang: str, notice: str | Non
         key = t(lang, "ai.key_shared")
     else:
         key = t(lang, "ai.key_none")
-    parts = [t(lang, "ai.title")]
-    if not services.config.ai_enabled and view.provider is None:
-        parts.append(t(lang, "ai.not_configured"))
-    parts.append(
+    parts = [
+        t(lang, "ai.today", used=requests_today(lang, view)) if view.provider else t(lang, "ai.not_configured"),
         t(
             lang,
             "ai.body",
             provider=provider_label(lang, view.provider),
             model=h(view.model or "—"),
             key=key,
-            creativity=t(lang, f"ai.creativity.{view.creativity}"),
-            length=t(lang, f"ai.length.{view.length}"),
-            requests=view.requests_today,
-            tokens=view.tokens_today,
-            limit_req="∞" if view.requests_a_day is None else view.requests_a_day,
-        )
-    )
+            tokens=number(lang, view.tokens_today),
+        ),
+    ]
+    if view.provider:
+        parts.insert(1, t(lang, "ai.spends"))
     if notice:
         parts.append(notice)
 
-    buttons = []
+    buttons: list[Row] = [
+        t(lang, "ai.group_style"),
+        [btn(t(lang, "ai.btn_creativity", value=t(lang, f"ai.creativity.{view.creativity}")), AiCb(action="creativity").pack())],
+        [btn(t(lang, "ai.btn_length", value=t(lang, f"ai.length.{view.length}")), AiCb(action="length").pack())],
+        t(lang, "ai.group_access"),
+    ]
     providers = services.ai.allowed_providers()
     if len(providers) > 1:  # one allowed provider: nothing to choose
         buttons.append([btn(t(lang, "ai.btn_provider", value=provider_label(lang, view.provider)), AiCb(action="provider").pack())])
-    buttons.append([btn(t(lang, "ai.btn_model"), AiCb(action="model").pack())])
-    buttons.append(
+    own_key = view.key_state == "own"
+    buttons += [
         [
-            btn(t(lang, "ai.btn_creativity", value=t(lang, f"ai.creativity.{view.creativity}")), AiCb(action="creativity").pack()),
-            btn(t(lang, "ai.btn_length", value=t(lang, f"ai.length.{view.length}")), AiCb(action="length").pack()),
-        ]
-    )
-    if view.key_state == "own":
-        buttons.append([btn(t(lang, "ai.btn_key_delete"), AiCb(action="key_delete").pack(), DANGER)])
-    else:
-        buttons.append([btn(t(lang, "ai.btn_key_set"), AiCb(action="key").pack())])
-    buttons.append([btn(t(lang, "ai.btn_test"), AiCb(action="test").pack(), SUCCESS)])
-    buttons.append([btn(t(lang, "cat.ai"), CatCb(cat="ai").pack(), PRIMARY)])
-    buttons.append(
-        [btn(t(lang, "ai.btn_reset_ctx"), AiCb(action="reset_ctx").pack()), btn(t(lang, "ai.btn_reset"), AiCb(action="reset").pack())]
-    )
-    buttons.append([back_button(lang, "main")])
-    return Screen("ai_settings", "\n\n".join(parts), InlineKeyboardMarkup(inline_keyboard=buttons))
+            btn(t(lang, "ai.btn_model"), AiCb(action="model").pack()),
+            btn(t(lang, "ai.btn_key_delete" if own_key else "ai.btn_key_set"), AiCb(action="key_delete" if own_key else "key").pack()),
+        ],
+        [btn(t(lang, "ai.btn_test"), AiCb(action="test").pack(), PRIMARY)],
+        [btn(t(lang, "ai.btn_reset_ctx"), AiCb(action="reset_ctx").pack())],
+        [btn(t(lang, "ai.btn_reset"), AiCb(action="reset").pack())],
+        [back_button(lang, "ai")],
+    ]
+    return Screen("ai_settings", "\n\n".join(parts), buttons)
 
 
-def _cancel_kb(lang: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack(), DANGER)]])
-
-
-@router.callback_query(NavCb.filter(F.to == "ai"))
-async def on_nav(callback: CallbackQuery, services: Services, user: User, lang: str, state: FSMContext) -> None:
-    await state.clear()
-    await services.ui.show(callback.from_user.id, lang, await ai_screen(services, user, lang), edit=menu_message(callback))
+@router.callback_query(NavCb.filter(F.to == "ai_settings"))
+async def on_nav(callback: CallbackQuery, services: Services, user: User, lang: str) -> None:
+    await services.ui.show(callback.from_user.id, lang, await ai_settings_screen(services, user, lang), edit=menu_message(callback))
     await answer(callback)
 
 
@@ -140,7 +131,8 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
             text = t(lang, "ai.model_prompt", example=MODEL_EXAMPLES.get(view.provider or "", "model-name"))
         else:
             text = t(lang, "ai.key_prompt", provider=provider_label(lang, view.provider))
-        message = await services.ui.show(callback.from_user.id, lang, Screen("ai_settings", text, _cancel_kb(lang)), edit=edit)
+        screen = Screen("ai_settings", text, [[btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())]])
+        message = await services.ui.show(callback.from_user.id, lang, screen, edit=edit)
         if message is not None:
             await state.update_data(menu_id=message.message_id)
         await answer(callback)
@@ -161,22 +153,19 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
                 max_chars=200,
                 purpose="test",
             )
-            view = await ai.view(user.id)
-            notice = t(
-                lang, "ai.test_ok", provider=provider_label(lang, view.provider), model=h(view.model or "—"), reply=h(truncate(reply, 200))
-            )
+            notice = t(lang, "ai.test_ok", reply=one_line(truncate(reply, 200)))
         except AIError as exc:
             notice = "⚠️ " + t(lang, exc.key)
-        await services.ui.show(callback.from_user.id, lang, await ai_screen(services, user, lang, notice), edit=edit)
+        await services.ui.show(callback.from_user.id, lang, await ai_settings_screen(services, user, lang, notice), edit=edit)
         return
     elif action == "reset_ctx":
         services.context_cache.clear_owner(user.id)
         services.sokrat.reset_context(user.id)
         alert = t(lang, "ai.ctx_reset")
     elif action == "reset":
-        screen = Screen(
-            "ai_settings", t(lang, "ai.btn_reset") + "?", confirm_kb(lang, AiCb(action="reset_yes").pack(), NavCb(to="ai").pack())
-        )
+        yes, no = AiCb(action="reset_yes").pack(), NavCb(to="ai_settings").pack()
+        confirm = confirm_row(t(lang, "btn.reset"), yes, t(lang, "btn.cancel"), no)
+        screen = Screen("ai_settings", t(lang, "ai.reset_confirm"), [confirm])
         await services.ui.show(callback.from_user.id, lang, screen, edit=edit)
         await answer(callback)
         return
@@ -185,7 +174,7 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         await services.audit.log(user.id, "ai.reset")
         notice = t(lang, "ai.reset_done")
 
-    await services.ui.show(callback.from_user.id, lang, await ai_screen(services, user, lang, notice), edit=edit)
+    await services.ui.show(callback.from_user.id, lang, await ai_settings_screen(services, user, lang, notice), edit=edit)
     await answer(callback, alert, show_alert=bool(alert))
 
 
@@ -198,7 +187,7 @@ async def _finish_input(message: Message, services: Services, user: User, lang: 
             await services.bot.delete_message(message.chat.id, menu_id)
         except TelegramBadRequest:
             pass
-    await services.ui.show(message.chat.id, lang, await ai_screen(services, user, lang, notice))
+    await services.ui.show(message.chat.id, lang, await ai_settings_screen(services, user, lang, notice))
 
 
 @router.message(AiInput.model, F.text)

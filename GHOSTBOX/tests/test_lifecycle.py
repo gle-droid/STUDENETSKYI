@@ -50,37 +50,37 @@ async def start(api: FakeApi, tmp_path: Path, bot_database: str) -> AsyncIterato
 
 
 async def test_a_stop_finishes_the_work_and_nothing_is_done_twice(api: FakeApi, start: Start) -> None:
-    api.slow["sendPhoto"] = 1.0
+    api.slow["sendRichMessage"] = 1.0
     bot = await start()
     api.updates.append(message_update(77, "/start"))
-    await api.wait_for("sendPhoto")
+    await api.wait_for("sendRichMessage")
     code, output = await bot.stop()
 
     assert code == 0, output
     assert "Traceback" not in output and "GHOSTBOX stopped" in output
     assert TOKEN not in output
-    assert [call.finished for call in api.of("sendPhoto")] == [True], "the answer was being sent when the bot was stopped"
+    assert [call.finished for call in api.of("sendRichMessage")] == [True], "the answer was being sent when the bot was stopped"
     assert api.calls[-1].method == "getUpdates" and api.calls[-1].data["offset"] == "78", "the handled update is confirmed at the end"
 
-    before = len(api.of("sendPhoto"))
+    before = len(api.of("sendRichMessage"))
     bot = await start()
     await api.wait_for("getUpdates", len(api.of("getUpdates")) + 3)
     assert (await bot.stop())[0] == 0
-    assert len(api.of("sendPhoto")) == before, "after the restart the same message is not answered again"
+    assert len(api.of("sendRichMessage")) == before, "after the restart the same message is not answered again"
 
 
 async def test_an_update_that_came_during_the_stop_waits_for_the_next_start(api: FakeApi, start: Start) -> None:
-    api.slow["sendPhoto"] = 1.0
+    api.slow["sendRichMessage"] = 1.0
     bot = await start()
     api.updates.append(message_update(77, "/start"))
-    await api.wait_for("sendPhoto")
+    await api.wait_for("sendRichMessage")
     bot.process.terminate()
     await asyncio.sleep(0.3)
     api.updates.append(message_update(78, "/start"))
     assert (await bot.result())[0] == 0
     assert [update["update_id"] for update in api.updates] == [78], "not lost, not handled"
     bot = await start()
-    await api.wait_for("sendPhoto", 2, finished=True)
+    await api.wait_for("sendRichMessage", 2, finished=True)
     assert (await bot.stop())[0] == 0
 
 
@@ -91,7 +91,7 @@ async def test_the_bot_starts_by_itself_when_telegram_comes_back(api: FakeApi, s
     api.failures["getUpdates"] += [(502, {})]
     api.updates.append(message_update(5, "/start"))
     bot = await start()
-    await api.wait_for("sendPhoto", finished=True)
+    await api.wait_for("sendRichMessage", finished=True)
     code, output = await bot.stop(signal.SIGINT)  # Ctrl+C
     assert code == 0 and "Traceback" not in output, output
     assert "Telegram is not available" in output
@@ -121,7 +121,7 @@ def unreadable(update_id: int, text: str) -> dict[str, Any]:
 async def test_an_update_that_cannot_be_read_does_not_stop_the_others(api: FakeApi, start: Start) -> None:
     api.updates += [unreadable(5, "личные слова"), message_update(6, "/start"), unreadable(7, "личные слова")]
     bot = await start()
-    await api.wait_for("sendPhoto", finished=True)
+    await api.wait_for("sendRichMessage", finished=True)
     async with asyncio.timeout(10):
         while api.updates:  # the last one is confirmed as well, or it would come again and again
             await asyncio.sleep(0.05)
@@ -129,7 +129,7 @@ async def test_an_update_that_cannot_be_read_does_not_stop_the_others(api: FakeA
     assert code == 0 and "Traceback" not in output, output
     assert "update 5 is skipped" in output and "forward_origin" in output
     assert "личные слова" not in output, "private messages are not for the log"
-    assert len(api.of("sendPhoto")) == 1
+    assert len(api.of("sendRichMessage")) == 1
 
 
 async def test_a_wrong_token_is_explained(api: FakeApi, start: Start) -> None:
@@ -148,20 +148,20 @@ def at_most(monkeypatch: pytest.MonkeyPatch, handlers: int) -> None:
 
 
 def everyone_was_answered_once(api: FakeApi, people: range) -> bool:
-    return Counter(int(call.data["chat_id"]) for call in api.of("sendPhoto")) == Counter(people)
+    return Counter(int(call.data["chat_id"]) for call in api.of("sendRichMessage")) == Counter(people)
 
 
 async def test_a_crowd_is_served_in_portions(api: FakeApi, start: Start, monkeypatch: pytest.MonkeyPatch) -> None:
     at_most(monkeypatch, handlers=3)
-    api.slow["sendPhoto"] = 0.2
+    api.slow["sendRichMessage"] = 0.2
     people = range(2001, 2013)
     api.updates += [message_update(number, "/start", person) for number, person in enumerate(people, 1)]
     bot = await start()
-    await api.wait_for("sendPhoto", len(people), finished=True)
+    await api.wait_for("sendRichMessage", len(people), finished=True)
     code, output = await bot.stop()
     assert code == 0 and "Traceback" not in output, output
     assert everyone_was_answered_once(api, people)
-    assert api.most_at_once["sendPhoto"] == 3
+    assert api.most_at_once["sendRichMessage"] == 3
 
 
 async def test_nothing_is_lost_or_doubled_in_a_backlog(api: FakeApi, start: Start, bot_database: str) -> None:
@@ -221,15 +221,15 @@ async def webhook(api: FakeApi, start: Start) -> AsyncIterator[tuple[BotProcess,
 
 async def test_webhook_takes_only_what_telegram_signed_and_finishes_the_work(api: FakeApi, webhook) -> None:  # type: ignore[no-untyped-def]
     bot, deliver = webhook
-    api.slow["sendPhoto"] = 1.0
+    api.slow["sendRichMessage"] = 1.0
     assert await deliver(unreadable(1, "личные слова")) == 200
     assert await deliver(message_update(1, "/start"), secret="guess") == 401
-    assert not api.of("sendPhoto")
+    assert not api.of("sendRichMessage")
     assert await deliver(message_update(2, "/start")) == 200
-    await api.wait_for("sendPhoto")
+    await api.wait_for("sendRichMessage")
     code, output = await bot.stop()
     assert code == 0 and "Traceback" not in output and "личные слова" not in output, output
-    assert [call.finished for call in api.of("sendPhoto")] == [True]
+    assert [call.finished for call in api.of("sendRichMessage")] == [True]
 
 
 @pytest.fixture
@@ -239,15 +239,15 @@ def few_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_a_crowd_at_the_webhook_is_served_in_portions(few_handlers: None, api: FakeApi, webhook) -> None:  # type: ignore[no-untyped-def]
     bot, deliver = webhook
-    api.slow["sendPhoto"] = 0.2
+    api.slow["sendRichMessage"] = 0.2
     people = range(2001, 2013)
     updates = [message_update(number, "/start", person) for number, person in enumerate(people, 2)]
     assert await asyncio.gather(*map(deliver, updates)) == [200] * len(people)
-    await api.wait_for("sendPhoto", len(people), finished=True)
+    await api.wait_for("sendRichMessage", len(people), finished=True)
     code, output = await bot.stop()
     assert code == 0 and "Traceback" not in output, output
     assert everyone_was_answered_once(api, people)
-    assert api.most_at_once["sendPhoto"] == 3
+    assert api.most_at_once["sendRichMessage"] == 3
 
 
 @pytest.mark.parametrize(

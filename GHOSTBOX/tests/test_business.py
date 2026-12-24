@@ -10,10 +10,11 @@ from sqlalchemy import select
 from app.database.models import ChatSetting
 from app.services.chat_modes import ECHO
 from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
+from tests.screens import button, last_menu, text_of
 
 
 def dm_texts(app: App) -> list[str]:
-    return [m.text or m.caption or "" for m in app.owner_dm().messages if m.from_user and m.from_user.is_bot]
+    return [text_of(m) for m in app.owner_dm().messages if m.from_user and m.from_user.is_bot]
 
 
 async def connect(app: App) -> None:
@@ -35,8 +36,7 @@ async def modes_on(app: App) -> list[str]:
 async def test_connection_is_announced_with_rights(app: App) -> None:
     await connect(app)
     last = dm_texts(app)[-1]
-    assert "Telegram Business подключён" in last
-    assert "✅" in last
+    assert "✅ Бот подключён" in last and "Отвечать на сообщения" in last
     info = await app.services.business.get(CONNECTION_ID)
     assert info is not None and info.is_enabled and info.can("can_reply")
 
@@ -141,13 +141,8 @@ async def test_antichat_builds_and_sends_html(app: App) -> None:
     for text in ("раз", "два", "три"):
         await app.partner_in_business_chat().send(text)
     await app.owner.send(".antichat")
-    choice = app.owner_dm().messages[-1]
-    chat_button = choice.reply_markup.inline_keyboard[0][0]
-    assert "Марина" in chat_button.text
-    await app.owner.click(chat_button, message=choice)
-    options = app.owner_dm().require_message(choice.message_id)
-    build = next(b for row in options.reply_markup.inline_keyboard for b in row if "Собрать" in b.text)
-    await app.owner.click(build, message=options)
+    for label in ("Марина", "Собрать"):
+        await app.owner.click(button(last_menu(app), label), message=last_menu(app))
     document = app.env.calls.last(SendDocument)
     assert document.chat_id == OWNER_ID
     assert "Сообщений: 3" in (document.caption or "")

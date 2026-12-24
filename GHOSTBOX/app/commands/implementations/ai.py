@@ -93,7 +93,7 @@ async def unsokrat(ctx: CommandContext, _: None) -> None:
 
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("roast", Category.AI, "🔥", ("roast", "unroast"), order=10))
-    registry.add_feature(Feature("meme", Category.AI, "🖼", ("meme", "unmeme"), order=15))
+    registry.add_feature(Feature("meme", Category.HUMOR, "🖼", ("meme", "unmeme"), order=15))
     registry.add_feature(Feature("sokrat", Category.AI, "🏛", ("sokrat", "unsokrat"), order=20))
     registry.add(
         CommandSpec(

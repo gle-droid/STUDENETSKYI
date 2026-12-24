@@ -16,6 +16,11 @@ def h(value: object) -> str:
     return html.escape("" if value is None else str(value), quote=False)
 
 
+def one_line(value: object) -> str:
+    """A name or a title typed by somebody, for one line of a menu text: line breaks and tabs mean something there."""
+    return h(" ".join(str(value).split()))
+
+
 def truncate(text: str, limit: int, suffix: str = "…") -> str:
     if len(text) <= limit:
         return text
@@ -69,15 +74,12 @@ def split_text(text: str, limit: int = TELEGRAM_TEXT_LIMIT) -> list[str]:
     return chunks
 
 
-def human_size(num_bytes: int | None) -> str:
-    if num_bytes is None:
-        return "?"
-    size = float(num_bytes)
-    for unit in ("B", "KB", "MB", "GB"):
-        if size < 1024 or unit == "GB":
-            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} GB"  # pragma: no cover
+def human_size(num_bytes: int, lang: str) -> str:
+    units = ("B", "KB", "MB", "GB") if lang == "en" else ("Б", "КБ", "МБ", "ГБ")
+    size, step = float(num_bytes), 0
+    while size >= 1024 and step < len(units) - 1:
+        size, step = size / 1024, step + 1
+    return f"{size:.0f} {units[step]}" if step == 0 or size >= 100 else f"{size:.1f} {units[step]}"
 
 
 def to_local(dt: datetime, tz_name: str) -> datetime:

@@ -56,7 +56,7 @@ logger = logging.getLogger("ghostbox")
 
 T = TypeVar("T")
 
-BOT_COMMANDS = ("start", "menu", "pro", "help", "settings", "stop", "cancel")
+BOT_COMMANDS = ("start", "menu", "pro", "help", "settings", "simple", "stop", "cancel")
 # A hosting stops the bot with SIGTERM and kills it some time later (Railway: RAILWAY_DEPLOYMENT_DRAINING_SECONDS, 30 is enough).
 # These seconds are for the updates being handled, the rest of the time is for closing the services and the database.
 HANDLERS_TIMEOUT = 12
@@ -272,7 +272,6 @@ async def run(config: Settings) -> None:
     scheduler = build_scheduler(services)
     try:
         me = await sign_in(bot)
-        services.banners.bot_username = me.username or ""
         services.growth.bot_username = me.username or ""
         logger.info("GHOSTBOX %s started as @%s (id %s)", __version__, me.username, me.id)
         await check_bot_settings(config, bot, me)

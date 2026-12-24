@@ -1,4 +1,4 @@
-"""`.роль`: the AI answers the other person in the voice of a funny character.
+"""`.roll`: the AI answers the other person in the voice of a funny character.
 
 Same machinery as `.sokrat`. The character is saved in the configuration of the mode.
 """

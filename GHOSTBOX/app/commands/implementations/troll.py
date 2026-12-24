@@ -1,4 +1,4 @@
-"""Trolling in a Business chat: .рифма (.rhyme) and .роль (.role)."""
+"""Trolling in a Business chat: .rhyme and .roll (a funny character; `.role` works too)."""
 
 from __future__ import annotations
 
@@ -43,10 +43,10 @@ async def unrole(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("rhyme", Category.HUMOR, "🎤", ("rhyme", "unrhyme"), order=1))
-    registry.add_feature(Feature("role", Category.HUMOR, "🎭", ("role", "unrole"), order=2))
+    registry.add_feature(Feature("rhyme", Category.AI, "🎤", ("rhyme", "unrhyme"), order=1))
+    registry.add_feature(Feature("role", Category.AI, "🎭", ("roll", "unroll"), order=2))
     registry.add(CommandSpec("rhyme", "rhyme", rhyme, BUSINESS, parse=no_args, sends_to_chat=True))
     registry.add(CommandSpec("unrhyme", "rhyme", unrhyme, BUSINESS, parse=no_args, toggleable=False, turns_off=True))
     needs = frozenset({Requirement.AI})
-    registry.add(CommandSpec("role", "role", role, BUSINESS, parse=parse_role, requirements=needs, sends_to_chat=True))
-    registry.add(CommandSpec("unrole", "role", unrole, BUSINESS, parse=no_args, toggleable=False, turns_off=True))
+    registry.add(CommandSpec("roll", "role", role, BUSINESS, parse=parse_role, requirements=needs, sends_to_chat=True))
+    registry.add(CommandSpec("unroll", "role", unrole, BUSINESS, parse=no_args, toggleable=False, turns_off=True))

@@ -12,6 +12,7 @@ from aiogram.methods import GetChatMember
 from aiogram.types import ChatMemberLeft, ChatMemberMember, User
 
 from tests.conftest import MEMBER_ID, OWNER_ID, PARTNER_ID, App
+from tests.screens import button_for, last_menu, menu_text
 
 CHANNEL = "@ghostboxassist"
 
@@ -101,15 +102,12 @@ async def test_leaving_the_channel_does_not_take_away_the_right_to_delete_ones_d
     app.services.channel._answers.clear()
 
     await app.partner.send("/menu")
-    screen = app.env.chat(PARTNER_ID).messages[-1]
-    wipe = next(b for row in screen.reply_markup.inline_keyboard for b in row if b.callback_data == "s:wipe:")
-    await app.partner.click(wipe, message=screen)
-    question = app.env.chat(PARTNER_ID).messages[-1]
-    yes = next(b for row in question.reply_markup.inline_keyboard for b in row if b.callback_data == "s:wipe:yes")
-    await app.partner.click(yes, message=question)
+    for data in ("s:wipe:", "s:wipe:yes"):
+        screen = last_menu(app, PARTNER_ID)
+        await app.partner.click(button_for(screen, data), message=screen)
     after = await app.services.users.get_by_telegram_id(PARTNER_ID)
     assert after is None or after.first_name is None
     assert after is None or not (await app.services.settings.prefs(after.id)).get("bull.custom")
 
     await app.partner.send(".bull")
-    assert "Подпишись" in (app.env.chat(PARTNER_ID).messages[-1].caption or ""), "everything else still needs the subscription"
+    assert "Подпишись" in menu_text(app, PARTNER_ID), "everything else still needs the subscription"

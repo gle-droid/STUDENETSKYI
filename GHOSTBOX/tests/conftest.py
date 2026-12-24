@@ -212,7 +212,7 @@ class App:
     async def restart(self) -> None:
         """Stop the bot and start it again: only the database, the files and Telegram remember what was before."""
         await self.services.close()
-        self.services = make_services(self.config, self.services.db, self.env.bot, self.services.banners.directory)
+        self.services = make_services(self.config, self.services.db, self.env.bot)
         dispatcher = self.env.dispatcher
         dispatcher["services"] = self.services
         for observer in (dispatcher.message, dispatcher.callback_query):
@@ -222,27 +222,19 @@ class App:
         await restore_state(self.services)
 
 
-def make_services(config: Settings, db: Database, bot: Bot, banners: Path) -> Services:
+def make_services(config: Settings, db: Database, bot: Bot) -> Services:
     services = build_services(config, db, bot, build_registry(config))
-    services.banners.bot_username = services.growth.bot_username = "ghostbox_test_bot"
-    services.banners.directory = banners
+    services.growth.bot_username = "ghostbox_test_bot"
     services.antidelete.bulk_window = 0.05
     return services
 
 
-@pytest.fixture(scope="session")
-def banner_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Menu pictures are drawn once for the whole run, not again in every test."""
-    base = tmp_path_factory.getbasetemp()
-    return (base.parent if "PYTEST_XDIST_WORKER" in os.environ else base) / "banners"
-
-
 @pytest.fixture
-async def app(config: Settings, db: Database, banner_dir: Path) -> AsyncIterator[App]:
+async def app(config: Settings, db: Database) -> AsyncIterator[App]:
     dp = Dispatcher()
     env = BotTestEnvironment(make_blueprint(config.bot_token.get_secret_value()), dp, default_wait_timeout=3)
     env.bot.session.middleware(telegram.patient_answers)  # as the real session does
-    services = make_services(config, db, env.bot, banner_dir)
+    services = make_services(config, db, env.bot)
     from app.handlers import (
         admin,
         ai_menu,

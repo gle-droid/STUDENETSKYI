@@ -123,8 +123,10 @@ class FakeApi:
         if method.startswith(("send", "edit")) and method != "sendChatAction":
             chat = {"id": int(data["chat_id"]), "type": "private", "first_name": "Олег"}
             message = {"message_id": 1000 + len(self.calls), "date": int(time.time()), "chat": chat, "from": ME}
-            if method == "sendPhoto":
-                return {**message, "photo": [{"file_id": "p", "file_unique_id": "p", "width": 1, "height": 1}]}
+            if method == "sendAnimation":
+                return {**message, "animation": {"file_id": "a", "file_unique_id": "a", "width": 1, "height": 1, "duration": 1}}
+            if "rich_message" in data:
+                return {**message, "rich_message": {"blocks": []}}
             return {**message, "text": data.get("text", "")}
         return True
 

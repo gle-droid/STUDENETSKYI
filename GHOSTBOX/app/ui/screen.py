@@ -1,7 +1,8 @@
-"""A menu screen = banner picture + HTML caption + inline keyboard, shown in one message.
+"""A menu screen: a film, a text and buttons in one message that changes in place.
 
-Navigation edits that single message (caption, or picture + caption), like menus in
-popular Telegram bots, instead of sending a new message for every button press.
+It is a Telegram rich message, so the buttons are part of the bubble. An app that cannot show such messages gets the
+ordinary kind instead (the film with a caption, the buttons under it): the person switches with /simple, because Telegram
+does not tell bots what app somebody uses. A rich message that Telegram refuses is also replaced by an ordinary one.
 """
 
 from __future__ import annotations
@@ -9,13 +10,31 @@ from __future__ import annotations
 import html
 import logging
 import re
+from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
+from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
-from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaPhoto, Message
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
+from aiogram.types import (
+    FSInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaAnimation,
+    InputRichBlockAnimation,
+    InputRichBlockDetails,
+    InputRichBlockFooter,
+    InputRichBlockUnion,
+    InputRichMessage,
+    Message,
+    RichBlockAnimation,
+)
 
-from app.ui.banners import BannerStore
+from app.i18n import t
+from app.keyboards.common import PRIMARY, btn
+from app.ui.banners import HEIGHT, WIDTH, BannerStore
+from app.ui.rich import HEADING_SIZE, buttons_block, text_blocks
 from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
@@ -23,101 +42,203 @@ logger = logging.getLogger(__name__)
 CAPTION_LIMIT = 1024
 _TAG_RE = re.compile(r"<[^>]+>")
 
+Row = Sequence[InlineKeyboardButton] | str  # a string is a small title over the rows below it
+Answer = Awaitable[Message | bool]
+
 
 def visible_length(text: str) -> int:
     """Length Telegram counts for an HTML caption (tags removed, entities decoded)."""
     return len(html.unescape(_TAG_RE.sub("", text)))
 
 
+def _has_banner(message: Message) -> bool:
+    return bool(message.rich_message or message.animation or message.photo)  # a picture: the menus of older versions
+
+
+def _as_text(line: str) -> str:
+    """A table row without a table: "name: value", or "one / two / three" for a header."""
+    name, *values = line.split("\t")
+    return f"{name}: {' / '.join(values)}" if name and values else " / ".join(values) or name
+
+
+@dataclass(frozen=True)
+class Fold:
+    """More text behind «ℹ️ Подробнее»: it unfolds in place, and in an ordinary menu two buttons show and hide it."""
+
+    text: str
+    more: str  # callback data of these buttons
+    less: str
+    is_open: bool = False
+
+
 @dataclass(frozen=True)
 class Screen:
+    """`text` is Telegram HTML laid out as `app.ui.rich` describes."""
+
     banner: str
     text: str
-    markup: InlineKeyboardMarkup | None = None
+    rows: Sequence[Row] = ()
+    fold: Fold | None = None
+
+    def blocks(self, lang: str) -> list[InputRichBlockUnion]:
+        blocks = text_blocks(self.text)
+        if self.fold is not None:
+            summary, more = t(lang, "card.btn_details"), text_blocks(self.fold.text, HEADING_SIZE)
+            blocks.append(InputRichBlockDetails(summary=summary, blocks=more, is_open=self.fold.is_open or None))
+        for row in self.rows:
+            blocks.append(InputRichBlockFooter(text=row) if isinstance(row, str) else buttons_block(row))
+        return blocks
+
+    @property
+    def caption(self) -> str:
+        text = self.text
+        if self.fold is not None and self.fold.is_open:  # both would be too long for a caption
+            text = text.split("\n", 1)[0] + "\n\n" + self.fold.text
+        return "\n".join(_as_text(line) for line in text.split("\n"))
+
+    def keyboard(self, lang: str) -> InlineKeyboardMarkup | None:
+        rows = [list(row) for row in self.rows if not isinstance(row, str)]
+        if self.fold is not None:
+            label, data = ("card.btn_short", self.fold.less) if self.fold.is_open else ("card.btn_details", self.fold.more)
+            rows.insert(0, [btn(t(lang, label), data, PRIMARY)])
+        return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 
 class ScreenPresenter:
     def __init__(self, bot: Bot, banners: BannerStore) -> None:
         self.bot = bot
         self.banners = banners
-        self._shown: RecentDict[tuple[int, int], str] = RecentDict(50_000)
-
-    def _remember(self, message: Message, banner: str, lang: str) -> None:
-        self._shown[(message.chat.id, message.message_id)] = banner
-        if message.photo:
-            self.banners.remember(banner, lang, message.photo[-1].file_id)
-
-    async def _photo(self, banner: str, lang: str) -> str | FSInputFile:
-        file_id = self.banners.file_id(banner, lang)
-        if file_id:
-            return file_id
-        path = await self.banners.path(banner, lang)
-        return FSInputFile(path, filename=path.name)
+        self.simple: RecentDict[int, bool] = RecentDict(50_000)  # who has chosen the ordinary menu (the middleware keeps it up to date)
+        self.sent_rich: RecentDict[int, bool] = RecentDict(50_000)  # who has just got a new rich menu (the middleware takes them out)
+        self._ordinary_menus: RecentDict[tuple[int, int], Path | None] = RecentDict(50_000)  # the ordinary menus and the film in each
 
     async def show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None = None) -> Message | None:
-        if visible_length(screen.text) > CAPTION_LIMIT:
-            # Long texts do not fit under a picture: show them as a normal message.
-            return await self._text(chat_id, screen, edit)
-        if edit is not None and edit.photo:
+        """Show the screen in place of the menu `edit`, or as a new message. None: the person has blocked the bot."""
+        film = self.banners.path(screen.banner, lang)
+        if film is None:
+            logger.error("no film for the screen %r", screen.banner)
+        kinds = [self._text]
+        if film is not None and visible_length(screen.caption) <= CAPTION_LIMIT:
+            kinds.insert(0, self._ordinary)
+        if not self.simple.get(chat_id):
+            kinds.insert(0, self._rich)
+        for kind in kinds:
             try:
-                if self._shown.get((edit.chat.id, edit.message_id)) == screen.banner:
-                    await self.bot.edit_message_caption(
-                        chat_id=edit.chat.id, message_id=edit.message_id, caption=screen.text, reply_markup=screen.markup
-                    )
-                    return edit
-                result = await self.bot.edit_message_media(
-                    chat_id=edit.chat.id,
-                    message_id=edit.message_id,
-                    media=InputMediaPhoto(media=await self._photo(screen.banner, lang), caption=screen.text, parse_mode="HTML"),
-                    reply_markup=screen.markup,
-                )
-                if isinstance(result, Message):
-                    self._remember(result, screen.banner, lang)
-                    return result
-                self._shown[(edit.chat.id, edit.message_id)] = screen.banner
-                return edit
-            except TelegramBadRequest as exc:
-                if "not modified" in str(exc).lower():
-                    return edit
-                logger.info("cannot edit menu message, sending a new one: %s", exc)
-                self.banners.forget(screen.banner, lang)
-            except OSError:
-                logger.exception("no picture for the menu")  # e.g. the disk is full: the menu works without it
-                return await self._text(chat_id, screen, None)
-        return await self._send(chat_id, lang, screen)
-
-    async def _send(self, chat_id: int, lang: str, screen: Screen) -> Message | None:
-        for attempt in range(2):
-            try:
-                message = await self.bot.send_photo(
-                    chat_id=chat_id, photo=await self._photo(screen.banner, lang), caption=screen.text, reply_markup=screen.markup
-                )
-                self._remember(message, screen.banner, lang)
-                return message
-            except TelegramBadRequest as exc:
-                if attempt == 0 and "file" in str(exc).lower():
-                    self.banners.forget(screen.banner, lang)  # stale file_id: upload again
-                    continue
-                logger.warning("send_photo failed (%s); falling back to text", exc)
-                return await self._text(chat_id, screen, None)
+                return await kind(chat_id, lang, screen, edit, film)
             except TelegramForbiddenError:
                 return None
-            except OSError:
-                logger.exception("no picture for the menu")
-                return await self._text(chat_id, screen, None)
+            except (TelegramBadRequest, TelegramNotFound) as exc:
+                logger.warning("menu %r: Telegram refused %s: %s", screen.banner, kind.__name__, exc)
         return None
 
-    async def _text(self, chat_id: int, screen: Screen, edit: Message | None) -> Message | None:
-        if edit is not None and not edit.photo:
+    # -------------------------------------------------------------- kinds of menu
+    async def _rich(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
+        blocks = screen.blocks(lang)
+
+        def content(media: InputMediaAnimation | None) -> InputRichMessage:
+            return InputRichMessage(blocks=[InputRichBlockAnimation(animation=media), *blocks] if media else blocks)
+
+        def change(menu: Message) -> Answer:
+            where = {"chat_id": menu.chat.id, "message_id": menu.message_id}
+            return self._with_film(film, lambda media: self.bot.edit_message_text(**where, rich_message=content(media)))
+
+        def send() -> Answer:
+            return self._with_film(film, lambda media: self.bot.send_rich_message(chat_id=chat_id, rich_message=content(media)))
+
+        message = await self._put(edit, change if edit is not None and edit.rich_message else None, send)
+        if edit is None or message.message_id != edit.message_id:
+            self.sent_rich[chat_id] = True
+        return message
+
+    async def _ordinary(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
+        caption, markup = screen.caption, screen.keyboard(lang)
+
+        def captioned(media: InputMediaAnimation | None) -> InputMediaAnimation:
+            assert media is not None
+            return media.model_copy(update={"caption": caption, "parse_mode": "HTML"})
+
+        def change(menu: Message) -> Answer:
+            where = {"chat_id": menu.chat.id, "message_id": menu.message_id}
+            if self._ordinary_menus.get(_key(menu)) == film:
+                return self.bot.edit_message_caption(**where, caption=caption, reply_markup=markup)
+            return self._with_film(film, lambda media: self.bot.edit_message_media(**where, media=captioned(media), reply_markup=markup))
+
+        def send() -> Answer:
+            size = {"width": WIDTH, "height": HEIGHT}
+            return self._with_film(
+                film,
+                lambda media: self.bot.send_animation(
+                    chat_id=chat_id, animation=captioned(media).media, **size, caption=caption, reply_markup=markup
+                ),
+            )
+
+        message = await self._put(edit, change if edit is not None and self.is_menu(edit) else None, send)
+        self._ordinary_menus[_key(message)] = film
+        return message
+
+    async def _text(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
+        """A text that does not fit under a film."""
+        text, markup = screen.caption, screen.keyboard(lang)
+
+        def change(menu: Message) -> Answer:
+            return self.bot.edit_message_text(chat_id=menu.chat.id, message_id=menu.message_id, text=text, reply_markup=markup)
+
+        def send() -> Answer:
+            return self.bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
+
+        own_text = edit is not None and self.is_menu(edit) and not _has_banner(edit)
+        message = await self._put(edit, change if own_text else None, send)
+        self._ordinary_menus[_key(message)] = None
+        return message
+
+    def is_menu(self, message: Message) -> bool:
+        """Reminders and notices also have buttons, but they are plain text."""
+        return _has_banner(message) or _key(message) in self._ordinary_menus
+
+    # -------------------------------------------------------------- sending
+    async def _put(self, edit: Message | None, change: Callable[[Message], Answer] | None, send: Callable[[], Answer]) -> Message:
+        """Change the menu that is there. If it cannot become this one, send a new message and remove the old."""
+        if edit is not None and change is not None:
             try:
-                await self.bot.edit_message_text(
-                    chat_id=edit.chat.id, message_id=edit.message_id, text=screen.text, reply_markup=screen.markup
-                )
-                return edit
+                result = await change(edit)
+                return result if isinstance(result, Message) else edit
             except TelegramBadRequest as exc:
                 if "not modified" in str(exc).lower():
                     return edit
-        try:
-            return await self.bot.send_message(chat_id=chat_id, text=screen.text, reply_markup=screen.markup)
-        except TelegramForbiddenError:
-            return None
+                logger.info("cannot change the menu message, sending a new one: %s", exc)
+        message = await send()
+        assert isinstance(message, Message)
+        if edit is not None and self.is_menu(edit):
+            with suppress(TelegramAPIError):  # it may be older than two days or deleted already
+                await self.bot.delete_message(edit.chat.id, edit.message_id)
+        return message
+
+    async def _with_film(self, film: Path | None, call: Callable[[InputMediaAnimation | None], Answer]) -> Message | bool:
+        if film is None:
+            return await call(None)
+
+        def media(source: str | FSInputFile) -> InputMediaAnimation:
+            return InputMediaAnimation(media=source, width=WIDTH, height=HEIGHT)
+
+        if file_id := self.banners.file_id(film):
+            try:
+                return await call(media(file_id))
+            except TelegramBadRequest as exc:
+                if "file" not in str(exc).lower():
+                    raise
+                self.banners.forget(film)  # Telegram does not know it any more: upload the film again
+        result = await call(media(FSInputFile(film)))
+        if isinstance(result, Message) and (file_id := _film_id(result)):
+            self.banners.remember(film, file_id)
+        return result
+
+
+def _key(message: Message) -> tuple[int, int]:
+    return message.chat.id, message.message_id
+
+
+def _film_id(message: Message) -> str | None:
+    if message.animation:
+        return message.animation.file_id
+    blocks = message.rich_message.blocks if message.rich_message else []
+    return next((block.animation.file_id for block in blocks if isinstance(block, RichBlockAnimation)), None)

@@ -135,7 +135,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     rhyme_mode = RhymeMode(bot, ai, modes, cache, config, audit, answers, settings=settings)
     role_mode = RoleMode(bot, ai, modes, cache, config, audit, answers)
     switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode), audit)
-    banners = BannerStore(config.storage_dir / "banners")
+    banners = BannerStore()
     services = Services(
         config=config,
         db=db,

@@ -23,6 +23,7 @@ from app.services.pro_service import plans
 from app.services.user_service import UserService
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
+from tests.screens import button_for, last_menu
 from tests.test_outage import Outage
 
 DAY = 86400
@@ -52,7 +53,7 @@ async def gift_links(app: App, telegram_id: int) -> list[str]:
     user = await app.services.users.get_by_telegram_id(telegram_id)
     assert user is not None
     screen = await gift_screen(app.services, app.env.bot, user, "ru")
-    links = [unquote(b.url) for row in screen.markup.inline_keyboard for b in row if b.url]
+    links = [unquote(b.url) for row in screen.keyboard("ru").inline_keyboard for b in row if b.url]
     return [link.split("start=")[1].split("&")[0] for link in links if "start=gift_" in link]
 
 
@@ -97,9 +98,8 @@ async def test_a_payment_the_bot_already_recorded_is_not_counted_twice(app: App,
     assert (await app.services.payment_restore.run()).payments == 0
 
     await app.owner.send("/admin")
-    panel = app.owner_dm().messages[-1]
-    button = next(b for row in panel.reply_markup.inline_keyboard for b in row if b.callback_data == "n:admin_restore")
-    await app.owner.click(button, message=panel)
+    panel = last_menu(app)
+    await app.owner.click(button_for(panel, "n:admin_restore"), message=panel)
     assert time.time() < await app.services.pro.until((await app.services.users.get_by_telegram_id(PARTNER_ID)).id)
 
 
@@ -107,11 +107,10 @@ async def test_bought_gifts_get_new_links(app: App, monkeypatch: pytest.MonkeyPa
     now = datetime.now(UTC)
     telegram_lists(app, monkeypatch, [payment("g", 905, "gift_ghostbox_pro_3m", now), payment("p", 906, "ghostbox_pro", now)])
     await app.owner.send("/admin")
-    panel = app.owner_dm().messages[-1]
-    (answer,) = await press(app, OWNER_ID, panel, "n:admin_restore")
+    (answer,) = await press(app, OWNER_ID, last_menu(app), "n:admin_restore")
     assert answer.text == (
         "Готово. Pro вернули людям: 1. Оплат добавлено в историю: 2.\n"
-        "Среди них подарков: 1. Новые ссылки покупатели найдут в разделе «Подарить Pro»."
+        "Среди них подарков: 1. Новые ссылки покупатели найдут в меню: Pro → Подарить."
     )
     (gift,) = await gift_links(app, 905)
     await app.partner.send("/start")
@@ -120,7 +119,7 @@ async def test_bought_gifts_get_new_links(app: App, monkeypatch: pytest.MonkeyPa
     await app.partner.send(f"/start {gift}")
     assert await app.services.pro.until(friend.id) == before + 90 * DAY
 
-    (answer,) = await press(app, OWNER_ID, panel, "n:admin_restore")
+    (answer,) = await press(app, OWNER_ID, last_menu(app), "n:admin_restore")
     assert "добавлено в историю: 0" in answer.text and "подарков" not in answer.text
     assert await gift_links(app, 905) == [], "one payment gives one gift"
 

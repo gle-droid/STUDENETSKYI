@@ -5,13 +5,13 @@ from __future__ import annotations
 from aiogram.methods import AnswerPreCheckoutQuery, CreateInvoiceLink, SendMessage
 
 from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.screens import button_for, last_menu
 
 
 async def test_donate_section_offers_four_amounts(app: App) -> None:
     await app.owner.send("/start")
-    menu = app.owner_dm().messages[-1]
-    button = next(b for row in menu.reply_markup.inline_keyboard for b in row if b.callback_data == "n:donate")
-    await app.owner.click(button, message=menu)
+    menu = last_menu(app)
+    await app.owner.click(button_for(menu, "n:donate"), message=menu)
     invoices = [c for c in app.env.calls.all(CreateInvoiceLink) if c.payload.startswith("donate_")]
     assert sorted(c.prices[0].amount for c in invoices) == [1, 10, 100, 1000]
     assert {c.currency for c in invoices} == {"XTR"}

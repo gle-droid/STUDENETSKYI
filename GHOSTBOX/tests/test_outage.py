@@ -33,6 +33,7 @@ from app.i18n import t
 from app.services import chat_modes
 from tests.conftest import CONNECTION_ID, GROUP_ID, OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import ErrorLog, press
+from tests.screens import buttons_of, last_menu, menu_text
 from tests.test_ai import FakeFactory
 from tests.test_business import connect, dm_texts, owner_user_id
 from tests.test_command_matrix import BUSINESS_CASES, config_overrides, fake_ai  # noqa: F401  (fixtures)
@@ -109,13 +110,12 @@ async def test_people_do_not_notice_a_short_failure(app: App, error: str) -> Non
 
     Outage(app, error, first_of_its_kind)
     await app.owner.send("/menu")
-    menu = app.owner_dm().messages[-1]
-    assert menu.photo
+    menu = last_menu(app)
     await press(app, OWNER_ID, menu, "n:help")
-    assert "Как пользоваться" in (app.owner_dm().require_message(menu.message_id).caption or "")
+    assert last_menu(app).message_id == menu.message_id and "Как это работает" in menu_text(app)
     await app.owner.send("/cancel")
     assert dm_texts(app)[-1] == t("ru", "cancelled")
-    assert failed >= {"SendPhoto", "EditMessageMedia", "AnswerCallbackQuery", "SendMessage"}
+    assert failed >= {"SendRichMessage", "EditMessageText", "AnswerCallbackQuery", "SendMessage"}
     assert t("ru", "err.generic") not in dm_texts(app)
 
 
@@ -248,6 +248,6 @@ async def test_nothing_answers_at_all_and_then_everything_works_again(app: App, 
     outage.on = False
     app.services.dispatcher._last_use.clear()
     await app.owner.send("/start")
-    assert app.env.chat(OWNER_ID).messages[-1].photo, "the menu is back"
+    assert t("ru", "menu.functions") in [b.text for b in buttons_of(last_menu(app))], "the menu is back"
     await chat.send('.spam "эй" 2')
     await until(lambda: len([m for m in chat.chat.messages if m.text == "эй"]) == 2)

@@ -32,6 +32,7 @@ from app.integrations.ai_provider import (
 )
 from tests.conftest import OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import press
+from tests.screens import button, last_menu, menu_text
 from tests.test_business import connect, dm_texts
 
 PERSONAL_KEY = "sk-personal-test-key-0123456789abcdef"
@@ -139,12 +140,8 @@ async def test_auto_roast_answers_every_partner_message_until_unroast(app: App, 
 
 async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, fake_ai: FakeFactory) -> None:
     await app.owner.send("/menu")
-    menu = app.env.chat(OWNER_ID).messages[-1]
-    ai_button = next(b for row in menu.reply_markup.inline_keyboard for b in row if b.text == "🤖 ИИ")
-    await app.owner.click(ai_button, message=menu)
-    screen = app.env.chat(OWNER_ID).require_message(menu.message_id)
-    key_button = next(b for row in screen.reply_markup.inline_keyboard for b in row if "ключ" in b.text)
-    await app.owner.click(key_button, message=screen)
+    for label in ("🤖 ИИ", "Настройки ИИ", "ключ"):
+        await app.owner.click(button(last_menu(app), label), message=last_menu(app))
     await app.owner.send(PERSONAL_KEY)
     key_message_id = (
         max(m.message_id for m in app.env.chat(OWNER_ID).stored_messages() if m.text == PERSONAL_KEY)
@@ -156,7 +153,7 @@ async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, 
     async with app.services.db.session() as s:
         row = (await s.execute(select(AISettings))).scalar_one()
     assert row.api_key_encrypted and PERSONAL_KEY not in row.api_key_encrypted
-    assert "свой" in (app.env.chat(OWNER_ID).messages[-1].caption or "")
+    assert "свой" in menu_text(app)
     await app.owner.send('.roast "проверка ключа"')
     assert fake_ai.keys[-1] == PERSONAL_KEY
 
@@ -220,17 +217,16 @@ async def test_nobody_queues_for_a_silent_ai_without_end(app: App, fake_ai: Fake
 async def test_the_ai_screen_shows_the_limit_that_applies(app: App, fake_ai: FakeFactory) -> None:
     async def shown() -> str:
         await app.owner.send("/menu")
-        menu = app.env.chat(OWNER_ID).messages[-1]
-        await press(app, OWNER_ID, menu, "n:ai")
-        return app.env.chat(OWNER_ID).require_message(menu.message_id).caption or ""
+        await press(app, OWNER_ID, last_menu(app), "n:ai")
+        return menu_text(app)
 
     await app.owner.send("/start")
     user = await app.services.users.get_by_telegram_id(OWNER_ID)
-    assert "лимит 30 запросов" in await shown(), "the trial and Pro"
+    assert "0 из 30" in await shown(), "the trial and Pro"
     await app.services.settings.set(user.id, "pro.until", 1)
-    assert "лимит 5 запросов" in await shown(), "without Pro"
+    assert "0 из 5" in await shown(), "without Pro"
     await app.services.ai.set_api_key(user.id, PERSONAL_KEY)
-    assert "лимит ∞ запросов" in await shown(), "their own key"
+    assert " из " not in (await shown()).split("Сегодня: ")[1], "their own key"
 
 
 async def test_zero_free_requests_mean_no_ai_without_pro(app: App, fake_ai: FakeFactory, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -251,11 +247,11 @@ async def test_zero_free_requests_mean_no_ai_without_pro(app: App, fake_ai: Fake
 
 async def test_a_picture_instead_of_the_key_is_explained(app: App, fake_ai: FakeFactory) -> None:
     await app.owner.send("/menu")
-    await press(app, OWNER_ID, app.env.chat(OWNER_ID).messages[-1], "ai:key:")
+    await press(app, OWNER_ID, last_menu(app), "ai:key:")
     await app.owner.send(None, fields={"photo": [PhotoSize(file_id="p", file_unique_id="p", width=1, height=1)]})
     assert t("ru", "ai.key_invalid") in dm_texts(app)[-1]
     await app.owner.send(PERSONAL_KEY)
-    assert "свой" in (app.env.chat(OWNER_ID).messages[-1].caption or ""), "the question stays open"
+    assert "свой" in menu_text(app), "the question stays open"
 
 
 async def test_deleting_my_data_does_not_give_more_ai_requests(app: App, fake_ai: FakeFactory) -> None:

@@ -8,15 +8,15 @@ from __future__ import annotations
 import asyncio
 
 from aiogram import Bot, F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery, InlineKeyboardButton
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, invoice_link, menu_message
-from app.i18n import t
+from app.i18n import number, t
 from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import NavCb
-from app.keyboards.common import back_button
+from app.keyboards.common import back_button, rows
 from app.ui.screen import Screen
 
 router = Router(name="donate")
@@ -34,7 +34,7 @@ async def _amount_button(bot: Bot, lang: str, amount: int) -> InlineKeyboardButt
     title = t(lang, "donate.invoice_title")
     description = t(lang, "donate.invoice_desc")
     link = await invoice_link(bot, title=title, description=description, label=title, payload=f"{PAYLOAD_PREFIX}{amount}", stars=amount)
-    return InlineKeyboardButton(text=f"{amount} ⭐", url=link) if link else None
+    return InlineKeyboardButton(text=f"{number(lang, amount)} ⭐", url=link) if link else None
 
 
 async def donate_screen(bot: Bot, lang: str) -> Screen:
@@ -43,9 +43,7 @@ async def donate_screen(bot: Bot, lang: str) -> Screen:
     text = t(lang, "donate.body")
     if not buttons:
         text += "\n\n" + t(lang, "pay.unavailable")
-    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
-    rows.append([back_button(lang, "main")])
-    return Screen("donate", text, InlineKeyboardMarkup(inline_keyboard=rows))
+    return Screen("donate", text, [*rows(buttons, 2), [back_button(lang, "main")]])
 
 
 @router.callback_query(NavCb.filter(F.to == "donate"))

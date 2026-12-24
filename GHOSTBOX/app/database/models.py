@@ -183,9 +183,7 @@ class StoredMessage(Base):
     sender_name: Mapped[str | None] = mapped_column(String(256))
     sender_username: Mapped[str | None] = mapped_column(String(64))
     is_outgoing: Mapped[bool] = mapped_column(Boolean, default=False)
-    by_bot: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false()
-    )  # sent by a bot; unused now
+    by_bot: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # sent by a bot; unused now
     text: Mapped[str | None] = mapped_column(Text)
     message_type: Mapped[str] = mapped_column(String(32), default="text")
     reply_to_message_id: Mapped[int | None] = mapped_column(BigInteger)

@@ -36,6 +36,7 @@ from app.services.business_service import ConnectionInfo, chat_title
 from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
+from app.services.one_mode_tip import answering_modes, tip
 from app.services.profanity import has_profanity
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
@@ -155,7 +156,11 @@ async def _run_command(
         elif user.id not in _cmd_delete_warned:
             _cmd_delete_warned.add(user.id)
             await notify_user(bot, user.telegram_id, t(lang, "biz.cmd_not_deleted"))
+    before = await answering_modes(services.modes, user.id, message.chat.id)
     await services.dispatcher.dispatch(bot=bot, message=message, kind=ChatKind.BUSINESS, user=user, lang=lang, prefs=prefs, connection=info)
+    after = await answering_modes(services.modes, user.id, message.chat.id)
+    if text := tip(services.registry, lang, title, before, after):
+        await notify_user(bot, user.telegram_id, text)
 
 
 _bull_last: RecentDict[tuple[int, int], float] = RecentDict(20_000)

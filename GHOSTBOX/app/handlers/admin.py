@@ -9,16 +9,16 @@ from zoneinfo import ZoneInfo
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import BaseFilter, Command
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
 from app.handlers.common import answer, menu_message
-from app.i18n import t
+from app.i18n import number, t
 from app.integrations.telegram import SEND_ERRORS
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import PRIMARY, back_button, btn
 from app.ui.screen import Screen
-from app.utils.formatting import display_name, h
+from app.utils.formatting import display_name, h, human_size, one_line, truncate
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +36,12 @@ router.callback_query.filter(IsAdmin())
 async def admin_screen(services: Services, bot: Bot, lang: str) -> Screen:
     stats = await services.admin_stats.collect()
     try:
-        balance = str((await bot.get_my_star_balance()).amount)
+        balance = number(lang, (await bot.get_my_star_balance()).amount)
     except TelegramAPIError as exc:
         logger.info("star balance is unavailable: %s", exc)
         balance = "?"
-    top = "\n".join(f"{i}. <code>.{h(name)}</code> — {count}" for i, (name, count) in enumerate(stats.top, 1))
+    top = "\n".join(f"<code>.{h(name)}</code>\t{number(lang, times)}" for name, times in stats.top)
+    ai, ai_limit = number(lang, stats.ai_requests), services.config.ai_daily_requests_total
     text = t(
         lang,
         "admin.body",
@@ -60,36 +61,34 @@ async def admin_screen(services: Services, bot: Bot, lang: str) -> Screen:
         don_total=stats.donations.total,
         balance=balance,
         disk=round(services.maintenance.disk.percent()),
-        media=round(stats.media_bytes / 1024 / 1024, 1),
-        messages=stats.messages,
-        ai=f"{stats.ai_requests} / {total}" if (total := services.config.ai_daily_requests_total) else stats.ai_requests,
+        media=human_size(stats.media_bytes, lang),
+        messages=number(lang, stats.messages),
+        ai=t(lang, "ai.of_limit", used=ai, limit=number(lang, ai_limit)) if ai_limit else ai,
         ai_users=stats.ai_users,
         top=top or "—",
         time=datetime.now(ZoneInfo(services.config.default_timezone)).strftime("%H:%M:%S"),
     )
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [btn(t(lang, "admin.btn_refresh"), NavCb(to="admin").pack(), PRIMARY)],
-            [
-                btn(t(lang, "admin.btn_users"), NavCb(to="admin_users").pack()),
-                btn(t(lang, "admin.btn_backup"), NavCb(to="admin_backup").pack()),
-            ],
-            [btn(t(lang, "admin.btn_restore"), NavCb(to="admin_restore").pack())],
-            [back_button(lang, "main")],
-        ]
-    )
-    return Screen("admin", text, markup)
+    buttons = [
+        [btn(t(lang, "admin.btn_refresh"), NavCb(to="admin").pack(), PRIMARY)],
+        [
+            btn(t(lang, "admin.btn_users"), NavCb(to="admin_users").pack()),
+            btn(t(lang, "admin.btn_backup"), NavCb(to="admin_backup").pack()),
+        ],
+        [btn(t(lang, "admin.btn_restore"), NavCb(to="admin_restore").pack())],
+        [back_button(lang, "main")],
+    ]
+    return Screen("admin", text, buttons)
 
 
 async def users_screen(services: Services, lang: str) -> Screen:
     lines = []
     for user in await services.admin_stats.latest_users():
-        name = h(display_name(user.name, user.last_name, user.username)[:40])
+        name = one_line(truncate(display_name(user.name, user.last_name, user.username), 40))
         username = f" @{h(user.username)}" if user.username and user.name else ""
-        link = "🔗" if user.connected else "▫️"
-        lines.append(f"{link} {name}{username} · {user.joined:%d.%m} · {t(lang, f'admin.user_{user.status}')}")
-    text = t(lang, "admin.users_title") + "\n\n" + ("\n".join(lines) or "—")
-    return Screen("admin", text, InlineKeyboardMarkup(inline_keyboard=[[back_button(lang, "admin")]]))
+        link = " 🔗" if user.connected else ""
+        lines.append(f"• <b>{name}</b>{username} — {user.joined:%d.%m}, {t(lang, f'admin.user_{user.status}')}{link}")
+    parts = [t(lang, "admin.users_title"), "\n".join(lines) or "—", t(lang, "admin.users_note")]
+    return Screen("admin", "\n\n".join(parts), [[back_button(lang, "admin")]])
 
 
 @router.message(Command("admin"))

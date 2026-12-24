@@ -19,6 +19,7 @@ from app.handlers.pro import gift_screen, pro_screen
 from app.i18n import t
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
+from tests.screens import buttons_of, last_menu
 from tests.test_outage import Outage, errors_logged  # noqa: F401  (fixture)
 
 DAY = 86400
@@ -125,10 +126,8 @@ async def test_the_link_to_a_paid_gift_is_never_lost(app: App) -> None:
 
     async def gifts() -> list[str]:
         await app.partner.send("/menu")
-        menu = app.env.chat(PARTNER_ID).messages[-1]
-        await press(app, PARTNER_ID, menu, "n:gift")
-        screen = app.env.chat(PARTNER_ID).require_message(menu.message_id)
-        links = [unquote(b.url) for row in screen.reply_markup.inline_keyboard for b in row if b.url]
+        await press(app, PARTNER_ID, last_menu(app, PARTNER_ID), "n:gift")
+        links = [unquote(b.url) for b in buttons_of(last_menu(app, PARTNER_ID)) if b.url]
         return [link.split("start=gift_")[1].split("&")[0] for link in links if "start=gift_" in link]
 
     assert await gifts() == []
@@ -153,7 +152,7 @@ async def test_a_gift_does_not_work_again_after_its_receiver_deletes_their_data(
     await app.partner.send(f"/start gift_{code}")
     again = await app.services.users.get_by_telegram_id(PARTNER_ID)
     assert again is not None
-    assert app.env.chat(PARTNER_ID).messages[-1].text == t("ru", "gift.used")
+    assert t("ru", "gift.used") in [message.text for message in app.env.chat(PARTNER_ID).messages]
     assert await app.services.pro.until(again.id) == until_
 
 
@@ -172,7 +171,7 @@ async def test_a_made_up_referral_link_only_opens_the_menu(app: App, errors_logg
     user = await app.services.users.get_by_telegram_id(PARTNER_ID)
     assert user is not None
     assert (await app.services.settings.prefs(user.id)).get("ref.by") == 0
-    assert any(m.photo for m in app.env.chat(PARTNER_ID).messages), "the menu is shown"
+    assert t("ru", "menu.functions") in [b.text for b in buttons_of(last_menu(app, PARTNER_ID))], "the menu is shown"
     assert not errors_logged
 
 
@@ -192,11 +191,11 @@ async def test_screens_say_that_payments_do_not_work_now(app: App, error: str) -
     for lang in ("ru", "en"):
         for screen in await screens(lang):
             assert t(lang, "pay.unavailable") in screen.text
-            assert not [b for row in screen.markup.inline_keyboard for b in row if b.url]
+            assert not [b for row in screen.keyboard(lang).inline_keyboard for b in row if b.url]
     outage.on = False
     for screen in await screens("ru"):
         assert t("ru", "pay.unavailable") not in screen.text
-        assert len([b for row in screen.markup.inline_keyboard for b in row if b.url]) == 4
+        assert len([b for row in screen.keyboard("ru").inline_keyboard for b in row if b.url]) == 4
 
 
 def checkout(user_id: int, lang: str, payload: str, stars: int) -> Update:

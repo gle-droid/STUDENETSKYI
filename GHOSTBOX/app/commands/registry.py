@@ -33,11 +33,11 @@ class Category(StrEnum):
 
 
 CATEGORY_ORDER = [
-    Category.AUTOMATION,
     Category.AI,
     Category.HUMOR,
     Category.MESSAGES,
     Category.TOOLS,
+    Category.AUTOMATION,  # the longest word is alone in its row of buttons
 ]
 
 

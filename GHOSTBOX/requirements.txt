@@ -13,9 +13,8 @@ pydantic-settings==2.16.4
 # HTTP / AI providers
 httpx==0.29.0
 anthropic==2.23.0
-# Archives, images, security
+# Archives, security
 Jinja2==3.1.6
-pillow==13.0.0
 cryptography==51.0.1
 tzdata>=2026.6  # not pinned on purpose: only data, the newest time zones are the right ones
 # Optional: FSM storage in Redis when REDIS_URL is set

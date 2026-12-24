@@ -34,8 +34,9 @@ from aiogram.methods import (
     EditMessageText,
     GetFile,
     Response,
+    SendAnimation,
     SendMessage,
-    SendPhoto,
+    SendRichMessage,
     TelegramMethod,
 )
 from aiogram.methods.base import TelegramType
@@ -116,7 +117,7 @@ DOWNLOAD_TIMEOUT = 120
 RETRY_DELAY = 1.0  # seconds before the second attempt after a network error, twice as long before each next one
 ANSWER_FLOOD_WAIT = 5  # seconds: somebody is looking at the screen
 # What people are answered with: menus, replies to commands, notices on buttons.
-ANSWERS = (SendMessage, SendPhoto, EditMessageText, EditMessageCaption, EditMessageMedia, AnswerCallbackQuery)
+ANSWERS = (SendMessage, SendRichMessage, SendAnimation, EditMessageText, EditMessageCaption, EditMessageMedia, AnswerCallbackQuery)
 
 
 _being_retried: ContextVar[bool] = ContextVar("being_retried", default=False)

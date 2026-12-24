@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery, InlineKeyboardButton
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message
 from app.i18n import t
 from app.keyboards.callbacks import NavCb, SetCb
-from app.keyboards.common import SUCCESS, btn
+from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.ui.screen import Screen
 
 router = Router(name="subscribe")
@@ -20,15 +20,13 @@ CHECK = NavCb(to="sub_check").pack()
 
 def subscribe_screen(services: Services, lang: str, known: bool = False) -> Screen:
     """`known`: someone who has used the bot before and may want their data deleted instead of coming back."""
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=t(lang, "sub.btn_open"), url=services.channel.url, style="primary")],
-            [btn(t(lang, "sub.btn_check"), CHECK, SUCCESS)],
-        ]
-    )
+    buttons = [
+        [InlineKeyboardButton(text=t(lang, "sub.btn_open"), url=services.channel.url, style=PRIMARY)],
+        [btn(t(lang, "sub.btn_check"), CHECK, SUCCESS)],
+    ]
     if known:
-        markup.inline_keyboard.append([btn(t(lang, "privacy.btn_wipe"), SetCb(key="wipe").pack())])
-    return Screen("subscribe", t(lang, "sub.body", url=services.channel.url), markup)
+        buttons.append([btn(t(lang, "privacy.btn_wipe"), SetCb(key="wipe").pack())])
+    return Screen("subscribe", t(lang, "sub.body"), buttons)
 
 
 @router.callback_query(F.data == CHECK)

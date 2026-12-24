@@ -2,191 +2,188 @@
 
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery
 
 from app.commands.registry import CATEGORY_ORDER, Category
 from app.container import Services
 from app.database.models import User
 from app.database.repositories import ChatRepo, MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
-from app.i18n import LANGUAGE_NAMES, t
+from app.i18n import count, number, t
 from app.keyboards.callbacks import CatCb, FeatCb, NavCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn
+from app.keyboards.common import PRIMARY, SUCCESS, back_button, btn, rows
+from app.services.ai_service import AIView
 from app.services.settings_service import Prefs
-from app.ui.screen import Screen
-from app.ui.texts import command_list, feature_card, feature_enabled, feature_title
-from app.utils.formatting import fmt_datetime, h, human_size, split_text
+from app.ui.screen import Fold, Screen
+from app.ui.texts import (
+    category_text,
+    command_list,
+    feature_card,
+    feature_details,
+    feature_enabled,
+    feature_title,
+    functions_text,
+)
+from app.utils.formatting import display_name, fmt_datetime, human_size, one_line
 
 router = Router(name="menu")
 
 
+# ---------------------------------------------------------------------- pieces of several screens
+async def pro_until(services: Services, user: User, lang: str) -> str | None:
+    """ "until 14.01.2027", or None without Pro."""
+    if not await services.pro.is_pro(user.id):
+        return None
+    until = datetime.fromtimestamp(await services.pro.until(user.id), UTC)
+    return t(lang, "pro.until", until=f"{until:%d.%m.%Y}")
+
+
+def requests_today(lang: str, view: AIView) -> str:
+    """ "12 of 30": AI requests today and how many a day this person has. Without a limit only the first number."""
+    used = number(lang, view.requests_today)
+    return used if view.requests_a_day is None else t(lang, "ai.of_limit", used=used, limit=number(lang, view.requests_a_day))
+
+
 # ---------------------------------------------------------------------- screens
 async def main_screen(services: Services, user: User, lang: str) -> Screen:
-    connection = await services.business.active_for_user(user.id)
-    text = t(lang, "start.welcome")
-    if connection is not None:
-        text += "\n\n" + t(lang, "start.connected_hint")
-    else:
-        text += "\n\n" + t(lang, "start.hint")
-    business = (
-        btn(t(lang, "menu.business_on"), NavCb(to="business").pack(), PRIMARY)
-        if connection
-        else btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
-    )
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [btn(t(lang, "menu.functions"), NavCb(to="functions").pack(), PRIMARY)],
-            [btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), SUCCESS)],
-            [business],
-            [btn(t(lang, "menu.ai"), NavCb(to="ai").pack()), btn(t(lang, "menu.settings"), NavCb(to="settings").pack())],
-            [btn(t(lang, "menu.help"), NavCb(to="help").pack()), btn(t(lang, "menu.profile"), NavCb(to="profile").pack())],
-            [btn(t(lang, "menu.donate"), NavCb(to="donate").pack())],
+    connected = await services.business.active_for_user(user.id) is not None
+    until = await pro_until(services, user, lang)
+    pro = btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), None if until else SUCCESS)
+    ai = btn(t(lang, "menu.ai"), NavCb(to="ai").pack())
+    functions = [btn(t(lang, "menu.functions"), NavCb(to="functions").pack(), PRIMARY)]
+    settings = btn(t(lang, "menu.settings"), NavCb(to="settings").pack())
+    profile = btn(t(lang, "menu.profile"), NavCb(to="profile").pack())
+    help_ = btn(t(lang, "menu.help"), NavCb(to="help").pack())
+    donate = btn(t(lang, "menu.donate"), NavCb(to="donate").pack())
+    if connected:
+        table = [
+            t(lang, "row.pro", value=until or t(lang, "pro.none")),
+            t(lang, "row.ai", value=requests_today(lang, await services.ai.view(user.id))),
         ]
-    )
+        text = t(lang, "start.connected") + "\n\n" + "\n".join(table)
+        business = btn(t(lang, "menu.business_on"), NavCb(to="business").pack())
+        buttons = [functions, [pro, ai], [settings, profile], [help_, donate], [business]]
+    else:
+        text = t(lang, "start.connect")
+        business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
+        buttons = [[business], functions, [pro, ai], [settings, profile], [help_, donate]]
     if user.telegram_id in services.config.admin_ids:
-        markup.inline_keyboard.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack(), PRIMARY)])
-    return Screen("main", text, markup)
+        buttons.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack())])
+    return Screen("main", text, buttons)
 
 
-def functions_screen(lang: str) -> Screen:
-    lines = [t(lang, "functions.title"), ""]
-    lines += [f"{t(lang, f'cat.{c.value}')} — <i>{t(lang, f'cat.{c.value}.desc')}</i>" for c in CATEGORY_ORDER]
-    buttons = [[btn(t(lang, f"cat.{c.value}"), CatCb(cat=c.value).pack(), PRIMARY)] for c in CATEGORY_ORDER]
-    buttons.append([back_button(lang, "main")])
-    return Screen("functions", "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=buttons))
+def functions_screen(services: Services, lang: str) -> Screen:
+    sections = [btn(t(lang, f"cat.{c.value}"), CatCb(cat=c.value).pack()) for c in CATEGORY_ORDER]
+    sections[0].style = PRIMARY
+    return Screen("functions", functions_text(lang, services.registry), [*rows(sections, 2), [back_button(lang, "main")]])
 
 
-def category_screen(services: Services, lang: str, category: Category, prefs: Prefs) -> Screen:
-    title = t(lang, f"cat.{category.value}")
-    text = t(lang, "category.header", title=f"<b>{h(title)}</b>", desc=t(lang, f"cat.{category.value}.desc"))
+async def category_screen(services: Services, user: User, lang: str, category: Category, prefs: Prefs, back: str = "functions") -> Screen:
+    text = category_text(lang, services.registry, category)
     buttons = []
     for feature in services.registry.features(category):
-        mark = "" if feature_enabled(prefs, feature) else " ❌"
-        style = SUCCESS if feature_enabled(prefs, feature) else None
-        buttons.append([btn(feature_title(lang, feature) + mark, FeatCb(key=feature.key).pack(), style)])
-    buttons.append([back_button(lang, "functions")])
-    return Screen(category.value, text, InlineKeyboardMarkup(inline_keyboard=buttons))
+        enabled = feature_enabled(prefs, feature)
+        label = feature_title(lang, feature) + ("" if enabled else " ❌")
+        buttons.append(btn(label, FeatCb(key=feature.key).pack(), SUCCESS if enabled else None))
+    layout = rows(buttons, 2)
+    if category is Category.AI:
+        view = await services.ai.view(user.id)
+        text += "\n\n" + (t(lang, "ai.note", used=requests_today(lang, view)) if view.available else t(lang, "ai.not_configured"))
+        layout.append([btn(t(lang, "ai.btn_settings"), NavCb(to="ai_settings").pack())])
+    return Screen(category.value, text, [*layout, [back_button(lang, back)]])
 
 
 def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, details: bool) -> Screen | None:
-    registry = services.registry
-    feature = registry.feature(key)
+    feature = services.registry.feature(key)
     if feature is None:
         return None
-    text = feature_card(lang, registry, feature, services.config, prefs, details)
-    buttons = [
-        [
-            btn(t(lang, "card.btn_short"), FeatCb(key=key).pack(), PRIMARY)
-            if details
-            else btn(t(lang, "card.btn_details"), FeatCb(key=key, action="details").pack(), PRIMARY)
-        ]
-    ]
+    fold = Fold(
+        feature_details(lang, feature, services.config),
+        more=FeatCb(key=key, action="details").pack(),
+        less=FeatCb(key=key).pack(),
+        is_open=details,
+    )
+    buttons = []
     if services.switch.switchable(key):
         if feature_enabled(prefs, feature):
-            buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack(), DANGER)])
+            buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack())])
         else:
             buttons.append([btn(t(lang, "card.btn_enable"), FeatCb(key=key, action="on").pack(), SUCCESS)])
-    buttons.append([btn(t(lang, "btn.back"), CatCb(cat=feature.category.value).pack(), DANGER)])
-    return Screen(feature.category.value, text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    buttons.append([back_button(lang, CatCb(cat=feature.category.value))])
+    return Screen(feature.category.value, feature_card(lang, services.registry, feature, prefs), buttons, fold)
 
 
 def help_screen(lang: str) -> Screen:
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [btn(t(lang, "help.btn_commands"), NavCb(to="commands").pack(), PRIMARY)],
-            [btn(t(lang, "menu.functions"), NavCb(to="functions").pack())],
-            [btn(t(lang, "help.btn_business"), NavCb(to="biz_howto").pack(), SUCCESS)],
-            [back_button(lang, "main")],
-        ]
-    )
-    return Screen("help", t(lang, "help.menu"), markup)
+    buttons = [
+        [btn(t(lang, "help.btn_commands"), NavCb(to="commands").pack(), PRIMARY)],
+        [btn(t(lang, "menu.functions"), NavCb(to="functions").pack())],
+        [btn(t(lang, "biz.btn_howto"), NavCb(to="biz_howto").pack())],
+        [back_button(lang, "main")],
+    ]
+    return Screen("help", t(lang, "help.menu"), buttons)
+
+
+def commands_screen(services: Services, lang: str) -> Screen:
+    return Screen("help", command_list(lang, services.registry), [[back_button(lang, "help")]])
 
 
 async def profile_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
-    tz = str(prefs.get("timezone"))
     async with services.db.session() as s:
         chats = await ChatRepo(s).count(user.id)
         messages = await MessageRepo(s).count(user.id)
         media, size = await MediaRepo(s).stats(user.id)
     connection = await services.business.active_for_user(user.id)
-    requests, _ = await services.ai.usage_today(user.id)
-    name = " ".join(p for p in (user.first_name, user.last_name) if p) or (user.username or str(user.telegram_id))
-    text = (
-        t(lang, "profile.title")
-        + "\n\n"
-        + t(
-            lang,
-            "profile.body",
-            name=h(name),
-            tg_id=user.telegram_id,
-            since=fmt_datetime(user.created_at, tz),
-            language=LANGUAGE_NAMES.get(lang, lang),
-            tz=h(tz),
-            business=t(lang, "profile.business_on" if connection else "profile.business_off"),
-            chats=chats,
-            messages=messages,
-            media=media,
-            size=human_size(size),
-            tasks=len(services.tasks.find(user.id)),
-            ai_requests=requests,
-        )
+    until = await pro_until(services, user, lang)
+    text = t(
+        lang,
+        "profile.body",
+        name=one_line(display_name(user.first_name, user.last_name, user.username)),
+        pro=until or t(lang, "pro.none"),
+        ai=requests_today(lang, await services.ai.view(user.id)),
+        business=t(lang, "profile.business_on" if connection else "profile.business_off"),
+        chats=number(lang, chats),
+        messages=number(lang, messages),
+        media=f"{count(lang, 'file', media)}, {human_size(size, lang)}",
+        tasks=len(services.tasks.find(user.id)),
+        since=fmt_datetime(user.created_at, str(prefs.get("timezone"))),
+        tg_id=user.telegram_id,
     )
-    until = await services.pro.until(user.id)
-    if until > time.time():
-        text += "\n\n" + t(lang, "profile.pro_on", until=datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y"))
-    else:
-        text += "\n\n" + t(lang, "profile.pro_off")
-    markup = InlineKeyboardMarkup(
-        inline_keyboard=[[btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), SUCCESS)], [back_button(lang, "main")]]
-    )
-    return Screen("profile", text, markup)
+    pro = btn(t(lang, "pro.btn_renew" if until else "menu.pro"), NavCb(to="pro").pack(), SUCCESS)
+    return Screen("profile", text, [[pro], [back_button(lang, "main")]])
 
 
 # ---------------------------------------------------------------------- callbacks
-@router.callback_query(NavCb.filter(F.to.in_({"main", "functions", "help", "profile", "commands", "close"})))
+@router.callback_query(NavCb.filter(F.to.in_({"main", "functions", "ai", "help", "commands", "profile"})))
 async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Services, user: User, lang: str, prefs: Prefs) -> None:
-    chat_id = callback.from_user.id
-    edit = menu_message(callback)
-    to = callback_data.to
-    if to == "commands":
-        await answer(callback)
-        for part in split_text(command_list(lang, services.registry)):
-            await services.bot.send_message(chat_id=chat_id, text=part)
-        return
-    if to == "close":
-        await answer(callback, t(lang, "menu.closed"))
-        if edit is not None:
-            try:
-                await edit.delete()
-            except Exception:
-                pass
-        return
-    screen = {
-        "main": lambda: main_screen(services, user, lang),
-        "functions": lambda: _ready(functions_screen(lang)),
-        "help": lambda: _ready(help_screen(lang)),
-        "profile": lambda: profile_screen(services, user, lang, prefs),
-    }[to]
-    await services.ui.show(chat_id, lang, await screen(), edit=edit)
+    match callback_data.to:
+        case "main":
+            screen = await main_screen(services, user, lang)
+        case "functions":
+            screen = functions_screen(services, lang)
+        case "ai":
+            screen = await category_screen(services, user, lang, Category.AI, prefs, back="main")
+        case "help":
+            screen = help_screen(lang)
+        case "commands":
+            screen = commands_screen(services, lang)
+        case _:
+            screen = await profile_screen(services, user, lang, prefs)
+    await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
     await answer(callback)
 
 
-async def _ready(screen: Screen) -> Screen:
-    return screen
-
-
 @router.callback_query(CatCb.filter())
-async def on_category(callback: CallbackQuery, callback_data: CatCb, services: Services, lang: str, prefs: Prefs) -> None:
+async def on_category(callback: CallbackQuery, callback_data: CatCb, services: Services, user: User, lang: str, prefs: Prefs) -> None:
     try:
         category = Category(callback_data.cat)
     except ValueError:
         await answer(callback, t(lang, "err.callback_expired"))
         return
-    await services.ui.show(callback.from_user.id, lang, category_screen(services, lang, category, prefs), edit=menu_message(callback))
+    screen = await category_screen(services, user, lang, category, prefs)
+    await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
     await answer(callback)
 
 

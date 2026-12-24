@@ -21,6 +21,7 @@ from app.services import archive_service
 from app.services.archive_service import ArchiveError, ArchivePart, ArchiveRequest
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
+from tests.screens import buttons_of, last_menu, menu_text
 from tests.test_business import connect, dm_texts, owner_user_id
 
 START = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
@@ -245,9 +246,8 @@ async def test_nothing_stays_on_the_disk_when_the_reader_gives_up(app: App, monk
 
 async def ask_for_archive(app: App) -> str:
     await app.owner.send("/menu")
-    menu = app.owner_dm().messages[-1]
-    await press(app, OWNER_ID, menu, f"ar:build:{PARTNER_ID}:all:1")
-    return next(m.caption or "" for m in reversed(app.owner_dm().messages) if m.photo)
+    await press(app, OWNER_ID, last_menu(app), f"ar:build:{PARTNER_ID}:all:1")
+    return menu_text(app)
 
 
 async def test_archive_goes_to_the_dm_of_the_owner_only(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -259,7 +259,7 @@ async def test_archive_goes_to_the_dm_of_the_owner_only(app: App, monkeypatch: p
     assert [call.document.filename for call in calls] == [f"chat_{PARTNER_ID}_1.html", f"chat_{PARTNER_ID}_2.html"]
     assert "часть 1. Сообщений: 4" in calls[0].caption and "часть 2. Сообщений: 2" in calls[1].caption
     assert "Марина &amp; &lt;Ко&gt;" in calls[0].caption
-    assert "Архив чата" in menu and "Собираю" not in menu
+    assert "Сохранено: 6" in menu and "Собираю" not in menu, "the choice of the period is back"
 
 
 @pytest.mark.parametrize("error", [TelegramNetworkError, TelegramForbiddenError, TelegramEntityTooLarge, "flood"])
@@ -297,6 +297,6 @@ async def test_leftovers_of_a_crash_are_removed(app: App) -> None:
 async def test_chat_choice_shows_titles_as_they_are(app: App) -> None:
     await fill(app, 2)
     await app.owner.send(".antichat")
-    buttons = [b.text for row in app.owner_dm().messages[-1].reply_markup.inline_keyboard for b in row]
+    buttons = [b.text for b in buttons_of(last_menu(app))]
     assert "Марина & <Ко> · 2" in buttons, buttons
     assert dm_texts(app)

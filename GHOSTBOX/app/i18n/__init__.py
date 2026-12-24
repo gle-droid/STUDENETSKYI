@@ -32,6 +32,21 @@ def t(lang: str, key: str, /, **params: Any) -> str:
     return template.format_map(_SafeDict(params))
 
 
+def number(lang: str, n: int) -> str:
+    """12 345 in Russian (the space does not break the line), 12,345 in English."""
+    return f"{n:,}" if lang == "en" else f"{n:,}".replace(",", "\N{NO-BREAK SPACE}")
+
+
+def count(lang: str, unit: str, n: int) -> str:
+    """ "1 день", "2 дня", "5 дней". All forms are in one string: "день|дня|дней", in English "day|days"."""
+    forms = t(lang, f"n.{unit}").split("|")
+    if lang == "en":
+        form = 0 if n == 1 else 1
+    else:
+        form = 0 if n % 10 == 1 and n % 100 != 11 else 1 if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else 2
+    return f"{number(lang, n)} {forms[form]}"
+
+
 def telegram_language(code: str | None, default: str) -> str:
     """The language for someone who has not chosen one: English for an English Telegram, otherwise the bot's own."""
     return "en" if code and code.split("-")[0] == "en" else default

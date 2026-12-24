@@ -9,20 +9,21 @@ from datetime import UTC, datetime
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 
 from app.container import Services
 from app.database.models import User
 from app.database.repositories import ChatRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.handlers.states import ArchiveInput
-from app.i18n import t
+from app.i18n import number, t
 from app.integrations.telegram import FloodWaitTooLong, send_file
-from app.keyboards.callbacks import ArcCb
-from app.keyboards.common import DANGER, SUCCESS, back_button, btn
+from app.keyboards.callbacks import ArcCb, NavCb
+from app.keyboards.common import PRIMARY, back_button, btn, rows, toggle
 from app.services.archive_service import ArchiveError, ArchiveRequest, parse_custom_period, part_caption, period_bounds
+from app.services.settings_service import Prefs
 from app.ui.screen import Screen
-from app.utils.formatting import fmt_datetime, h, to_local, truncate
+from app.utils.formatting import fmt_datetime, one_line, to_local, truncate
 
 logger = logging.getLogger(__name__)
 router = Router(name="antichat")
@@ -50,7 +51,7 @@ def period_label(lang: str, period: str, tz: str) -> str:
     if period.startswith("c"):
         since, until = resolve_period(period)
         assert since is not None and until is not None
-        return f"📅 {to_local(since, tz):%d.%m.%Y}–{to_local(until, tz):%d.%m.%Y}"
+        return f"{to_local(since, tz):%d.%m.%Y}–{to_local(until, tz):%d.%m.%Y}"
     return t(lang, f"antichat.period_{period}")
 
 
@@ -59,19 +60,27 @@ async def show_chat_choice(services: Services, user: User, lang: str, dm_chat_id
     async with services.db.session() as s:
         stats = sorted(await MessageRepo(s).chats_with_messages(user.id), key=lambda item: -item[1])[:MAX_CHATS]
         titles = await ChatRepo(s).titles(user.id, [chat_id for chat_id, _ in stats])
-    storage_on = bool(prefs.get("storage.enabled"))
-    if not stats:
-        text = t(lang, "antichat.no_chats" if storage_on else "antichat.need_storage")
-    else:
-        text = t(lang, "antichat.choose_chat")
-        if not storage_on:
-            text += "\n\n" + t(lang, "antichat.no_storage_note")
     buttons = [
-        [btn(f"{truncate(titles.get(chat_id, str(chat_id)), 40)} · {count}", ArcCb(action="opt", chat_id=chat_id).pack())]
-        for chat_id, count in stats
+        [btn(f"{truncate(titles.get(chat_id, str(chat_id)), 35)} · {number(lang, stored)}", ArcCb(action="opt", chat_id=chat_id).pack())]
+        for chat_id, stored in stats
     ]
-    buttons.append([back_button(lang, "main")])
-    await services.ui.show(dm_chat_id, lang, Screen("archive", text, InlineKeyboardMarkup(inline_keyboard=buttons)), edit=edit)
+    buttons += _storage_button(lang, prefs)
+    screen = Screen("archive", _chat_choice_text(lang, prefs, bool(stats)), [*buttons, [back_button(lang, "main")]])
+    await services.ui.show(dm_chat_id, lang, screen, edit=edit)
+
+
+def _chat_choice_text(lang: str, prefs: Prefs, any_chats: bool) -> str:
+    storage_on = bool(prefs.get("storage.enabled"))
+    if not any_chats:
+        return t(lang, "antichat.no_chats" if storage_on else "antichat.need_storage")
+    return t(lang, "antichat.choose_chat") + ("" if storage_on else "\n\n" + t(lang, "antichat.no_storage_note"))
+
+
+def _storage_button(lang: str, prefs: Prefs) -> list[list[InlineKeyboardButton]]:
+    """The way to the switch, while nothing new gets into the archive."""
+    if prefs.get("storage.enabled"):
+        return []
+    return [[btn(t(lang, "settings.btn_privacy"), NavCb(to="privacy").pack(), PRIMARY)]]
 
 
 async def show_options(
@@ -88,48 +97,44 @@ async def show_options(
     prefs = await services.settings.prefs(user.id)
     tz = str(prefs.get("timezone"))
     async with services.db.session() as s:
-        first, last, count = await MessageRepo(s).chat_bounds(user.id, chat_id)
+        first, last, stored = await MessageRepo(s).chat_bounds(user.id, chat_id)
         chat = await ChatRepo(s).get(user.id, chat_id)
+    back = [back_button(lang, ArcCb(action="list"))]
+    if stored == 0 or first is None or last is None:
+        screen = Screen("archive", _chat_choice_text(lang, prefs, False), [*_storage_button(lang, prefs), back])
+        return await services.ui.show(owner_chat_id, lang, screen, edit=edit)
+
     title = (chat.chat_title if chat else None) or str(chat_id)
-    if count == 0 or first is None or last is None:
-        text = t(lang, "antichat.no_chats" if prefs.get("storage.enabled") else "antichat.need_storage")
-        markup = InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "btn.back"), ArcCb(action="list").pack(), DANGER)]])
-        return await services.ui.show(owner_chat_id, lang, Screen("archive", text, markup), edit=edit)
-
-    text = t(lang, "antichat.options", chat=h(title), count=count, first=fmt_datetime(first, tz), last=fmt_datetime(last, tz))
-    if period.startswith("c"):
-        text += "\n" + period_label(lang, period, tz)
-    if not prefs.get("storage.enabled"):
-        text += "\n\n" + t(lang, "antichat.no_storage_note")
-    if notice:
-        text += "\n\n" + notice
-
-    m = int(media)
-    period_row = [
-        btn(
-            ("✅ " if period == p else "") + t(lang, f"antichat.period_{p}"), ArcCb(action="opt", chat_id=chat_id, period=p, media=m).pack()
+    parts = [
+        t(
+            lang,
+            "antichat.options",
+            chat=one_line(title),
+            count=number(lang, stored),
+            first=fmt_datetime(first, tz),
+            last=fmt_datetime(last, tz),
         )
-        for p in PERIODS
     ]
+    if not prefs.get("storage.enabled"):
+        parts.append(t(lang, "antichat.no_storage_note"))
+    if notice:
+        parts.append(notice)
+
+    def options(period: str, media: bool, action: str = "opt") -> str:
+        return ArcCb(action=action, chat_id=chat_id, period=period, media=int(media)).pack()
+
+    custom = period.startswith("c")
+    periods = [btn(("✅ " if period == p else "") + t(lang, f"antichat.period_{p}"), options(p, media)) for p in PERIODS]
+    custom_label = f"✅ {period_label(lang, period, tz)}" if custom else t(lang, "antichat.period_custom")
     buttons = [
-        period_row[:2],
-        period_row[2:],
-        [
-            btn(
-                ("✅ " if period.startswith("c") else "") + t(lang, "antichat.period_custom"),
-                ArcCb(action="custom", chat_id=chat_id, media=m).pack(),
-            )
-        ],
-        [
-            btn(
-                t(lang, "antichat.media_on" if media else "antichat.media_off"),
-                ArcCb(action="opt", chat_id=chat_id, period=period, media=1 - m).pack(),
-            )
-        ],
-        [btn(t(lang, "antichat.btn_build"), ArcCb(action="build", chat_id=chat_id, period=period, media=m).pack(), SUCCESS)],
-        [btn(t(lang, "btn.back"), ArcCb(action="list").pack(), DANGER)],
+        t(lang, "antichat.group_period"),
+        *rows(periods, 2),
+        [btn(custom_label, options("all", media, "custom"))],
+        [toggle(t(lang, "antichat.media"), media, options(period, not media))],
+        [btn(t(lang, "antichat.btn_build"), options(period, media, "build"), PRIMARY)],
+        back,
     ]
-    return await services.ui.show(owner_chat_id, lang, Screen("archive", text, InlineKeyboardMarkup(inline_keyboard=buttons)), edit=edit)
+    return await services.ui.show(owner_chat_id, lang, Screen("archive", "\n\n".join(parts), buttons), edit=edit)
 
 
 async def build_and_send(
@@ -183,17 +188,15 @@ async def on_archive(callback: CallbackQuery, callback_data: ArcCb, services: Se
         await show_options(services, user, lang, owner_chat, data.chat_id, data.period, bool(data.media), edit)
     elif data.action == "custom":
         await state.set_state(ArchiveInput.custom_period)
-        markup = InlineKeyboardMarkup(
-            inline_keyboard=[[btn(t(lang, "btn.cancel"), ArcCb(action="opt", chat_id=data.chat_id, media=data.media).pack(), DANGER)]]
-        )
-        message = await services.ui.show(owner_chat, lang, Screen("archive", t(lang, "antichat.custom_prompt"), markup), edit=edit)
+        cancel = btn(t(lang, "btn.cancel"), ArcCb(action="opt", chat_id=data.chat_id, media=data.media).pack())
+        message = await services.ui.show(owner_chat, lang, Screen("archive", t(lang, "antichat.custom_prompt"), [[cancel]]), edit=edit)
         await state.update_data(chat_id=data.chat_id, media=data.media, menu_id=message.message_id if message else None)
     elif data.action == "build":
         if services.archive.is_busy(user.id):
             await answer(callback, t(lang, "antichat.busy"), show_alert=True)
             return
         await answer(callback, t(lang, "antichat.building"))
-        progress = await services.ui.show(owner_chat, lang, Screen("archive", t(lang, "antichat.building")), edit=edit)
+        progress = await services.ui.show(owner_chat, lang, Screen("archive", t(lang, "antichat.building_screen")), edit=edit)
         notice = await build_and_send(services, user, lang, owner_chat, data.chat_id, data.period, bool(data.media))
         await show_options(services, user, lang, owner_chat, data.chat_id, data.period, bool(data.media), progress, notice)
         return

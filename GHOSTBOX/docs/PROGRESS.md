@@ -11,6 +11,9 @@ Where things are:
 - `app/services/auto_answers.py` — when both people in a chat have the bot, their automatic modes must not answer each other.
 - `app/integrations/telegram.py` — retries, limits and the explanation of Telegram errors for people;
   `app/integrations/telegram_session.py` — answers aiogram gives up on (a web page instead of JSON, an update of an unknown kind).
+- The menu: a handler returns a `Screen` (a film, a text, rows of buttons), `app/ui/screen.py` shows it as a rich message and, if that is
+  refused or the person chose /simple, as an ordinary one; `app/ui/rich.py` turns the text into blocks (its docstring lists the marks);
+  the films are in `app/assets/banners`, their sources in `design/banners`.
 - Payments: `app/handlers/pro.py`, `app/services/{pro_service,growth_service,payment_restore}.py`; a failed database — `app/handlers/errors.py`.
 - `tests/crawler.py` presses every button, `tests/test_command_matrix.py` runs every command in every kind of chat.
 - `tests/fake_api.py` runs the whole process against a fake Telegram server (start, stop, crash, backlog).

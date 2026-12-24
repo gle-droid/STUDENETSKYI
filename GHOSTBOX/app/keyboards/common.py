@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
+
+from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n import t
@@ -17,8 +21,9 @@ def btn(text: str, callback_data: str, style: str | None = None) -> InlineKeyboa
     return InlineKeyboardButton(text=text, callback_data=callback_data, style=style)
 
 
-def back_button(lang: str, to: str = "main") -> InlineKeyboardButton:
-    return btn(t(lang, "btn.back"), NavCb(to=to).pack(), DANGER)
+def back_button(lang: str, to: str | CallbackData = "main") -> InlineKeyboardButton:
+    """`to`: the name of a menu section, or the callback data of the screen above this one."""
+    return btn(t(lang, "btn.back"), (NavCb(to=to) if isinstance(to, str) else to).pack(), DANGER)
 
 
 def renew_markup(lang: str) -> InlineKeyboardMarkup:
@@ -26,16 +31,27 @@ def renew_markup(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "pro.btn_renew"), NavCb(to="pro").pack(), SUCCESS)]])
 
 
-def confirm_kb(lang: str, yes_data: str, no_data: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                btn(t(lang, "btn.yes"), yes_data, DANGER),
-                btn(t(lang, "btn.no"), no_data, PRIMARY),
-            ]
-        ]
-    )
+def toggle(label: str, on: object, callback_data: str) -> InlineKeyboardButton:
+    """A switch: green when it is on."""
+    return btn(f"{'✅' if on else '❌'} {label}", callback_data, SUCCESS if on else None)
+
+
+def confirm_row(yes: str, yes_data: str, no: str, no_data: str) -> list[InlineKeyboardButton]:
+    return [btn(yes, yes_data, DANGER), btn(no, no_data)]
 
 
 def rows(buttons: list[InlineKeyboardButton], per_row: int) -> list[list[InlineKeyboardButton]]:
     return [buttons[i : i + per_row] for i in range(0, len(buttons), per_row)]
+
+
+def pager(lang: str, page: int, total: int, per_page: int, to: Callable[[int], CallbackData]) -> list[list[InlineKeyboardButton]]:
+    """◀️ 2/5 ▶️ under a long list, no row at all when everything fits on one page. `to`: the callback data of a page."""
+    pages = math.ceil(total / per_page)
+    if pages < 2:
+        return []
+    row = [btn(f"{page + 1}/{pages}", to(page).pack())]
+    if page > 0:
+        row.insert(0, btn(t(lang, "btn.prev"), to(page - 1).pack()))
+    if page + 1 < pages:
+        row.append(btn(t(lang, "btn.next"), to(page + 1).pack()))
+    return [row]

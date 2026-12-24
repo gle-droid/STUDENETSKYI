@@ -14,11 +14,13 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 from app.commands.parser import looks_like_command
 from app.handlers.states import GhostInput
 from app.i18n import t, telegram_language
+from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import GhostCb, NavCb, SetCb
 from app.utils.recent import RecentDict
 
 if TYPE_CHECKING:
     from app.container import Services
+    from app.database.models import User
 
 # Work without a subscription to the channel: its check, and the right to have one's own data deleted.
 FREE_BUTTONS = {NavCb(to="sub_check").pack(), SetCb(key="wipe").pack(), SetCb(key="wipe", value="yes").pack()}
@@ -138,7 +140,17 @@ class UserContextMiddleware(BaseMiddleware):
         data["user_created"] = created
         data["prefs"] = prefs
         data["lang"] = self.services.settings.resolve_language(prefs, tg_user.language_code)
-        return await handler(event, data)
+        ui = self.services.ui
+        ui.simple[tg_user.id] = bool(prefs.get("ui.simple"))
+        result = await handler(event, data)
+        if ui.sent_rich.pop(tg_user.id, False) and not prefs.get("ui.simple_offered"):
+            await self._offer_simple(user, tg_user.id, data["lang"])
+        return result
+
+    async def _offer_simple(self, user: User, chat_id: int, lang: str) -> None:
+        """An old app shows a rich menu as "not supported". The bot cannot see that, so it tells everybody once."""
+        await self.services.settings.set(user.id, "ui.simple_offered", True)
+        await notify_user(self.services.bot, chat_id, t(lang, "simple.hint"))
 
 
 class ChannelMiddleware(BaseMiddleware):

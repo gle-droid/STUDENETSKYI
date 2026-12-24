@@ -13,6 +13,7 @@ from app.middlewares.context import ThrottleMiddleware
 from app.utils.validators import find_timezone
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
+from tests.screens import last_menu
 from tests.test_business import connect, dm_texts, owner_user_id
 
 
@@ -22,7 +23,7 @@ async def timezone_of(app: App) -> str:
 
 async def open_menu(app: App):  # type: ignore[no-untyped-def]
     await app.owner.send("/menu")
-    return app.owner_dm().messages[-1]
+    return last_menu(app)
 
 
 async def test_timezone_is_chosen_with_a_button_or_by_city(app: App) -> None:
@@ -61,7 +62,7 @@ async def test_leaving_a_question(app: App, question: str, way_out: str) -> None
     else:
         await app.owner.send(way_out)
         if way_out == ".help":
-            assert "СПРАВКА" in dm_texts(app)[-1], "the command works although a question was open"
+            assert dm_texts(app)[-1].startswith("Все команды"), "the command works although a question was open"
     before = await timezone_of(app)
     await app.owner.send("Lisbon")
     assert await timezone_of(app) == before

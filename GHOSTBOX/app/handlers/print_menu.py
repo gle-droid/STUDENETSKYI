@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import math
-
 from aiogram import Router
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message, start_refusal
 from app.i18n import t
-from app.keyboards.callbacks import PrintCb
-from app.keyboards.common import SUCCESS, back_button, btn
+from app.keyboards.callbacks import NavCb, PrintCb
+from app.keyboards.common import SUCCESS, back_button, btn, pager, rows
 from app.services.notify import TaskTarget
 from app.services.task_manager import TooManyTasks
-from app.ui.screen import Screen
+from app.ui.screen import Row, Screen
 from app.utils.formatting import h, truncate
 
 router = Router(name="print_menu")
@@ -28,43 +26,32 @@ async def print_chooser(
 ) -> None:
     max_minutes = services.config.print_max_minutes
     minutes = max(1, min(minutes, max_minutes))
-    info = await services.business.active_for_user(user.id)
-    if info is None:
-        screen = Screen(
-            "automation", t(lang, "dispatch.need_business"), InlineKeyboardMarkup(inline_keyboard=[[back_button(lang, "main")]])
-        )
+    if await services.business.active_for_user(user.id) is None:
+        connect = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
+        screen = Screen("automation", t(lang, "biz.not_connected"), [[connect], [back_button(lang, "main")]])
         await services.ui.show(chat_id, lang, screen, edit=edit)
         return
     chats, total = await services.business.list_chats(user.id, page, PER_PAGE)
-    pages = max(1, math.ceil(total / PER_PAGE))
-    text = t(lang, "print.choose") if chats else t(lang, "print.no_chats")
-    choices = sorted({m for m in MINUTE_CHOICES if m <= max_minutes} | {minutes})
-    buttons = [
-        [
+    buttons: list[Row] = []
+    if chats:
+        choices = [
             btn(("✅ " if m == minutes else "") + t(lang, "print.btn_minutes", minutes=m), PrintCb(chat_id=0, page=page, minutes=m).pack())
-            for m in choices
+            for m in sorted({m for m in MINUTE_CHOICES if m <= max_minutes} | {minutes})
         ]
-    ]
+        buttons += [t(lang, "print.group_minutes"), *rows(choices, 2), t(lang, "print.group_chats")]
     buttons += [
         [
             btn(
-                ("" if chat.is_allowed else "🚫 ") + h(truncate(chat.chat_title or str(chat.chat_id), 40)),
+                ("" if chat.is_allowed else "🚫 ") + truncate(chat.chat_title or str(chat.chat_id), 40),
                 PrintCb(chat_id=chat.chat_id, page=page, minutes=minutes).pack(),
                 SUCCESS if chat.is_allowed else None,
             )
         ]
         for chat in chats
     ]
-    if pages > 1:
-        nav = []
-        if page > 0:
-            nav.append(btn(t(lang, "btn.prev"), PrintCb(chat_id=0, page=page - 1, minutes=minutes).pack()))
-        nav.append(btn(f"{page + 1}/{pages}", PrintCb(chat_id=0, page=page, minutes=minutes).pack()))
-        if page + 1 < pages:
-            nav.append(btn(t(lang, "btn.next"), PrintCb(chat_id=0, page=page + 1, minutes=minutes).pack()))
-        buttons.append(nav)
+    buttons += pager(lang, page, total, PER_PAGE, lambda to: PrintCb(chat_id=0, page=to, minutes=minutes))
     buttons.append([back_button(lang, "main")])
-    await services.ui.show(chat_id, lang, Screen("automation", text, InlineKeyboardMarkup(inline_keyboard=buttons)), edit=edit)
+    await services.ui.show(chat_id, lang, Screen("automation", t(lang, "print.choose" if chats else "print.no_chats"), buttons), edit=edit)
 
 
 @router.callback_query(PrintCb.filter())
@@ -110,10 +97,5 @@ async def on_print(callback: CallbackQuery, callback_data: PrintCb, services: Se
         await answer(callback, t(lang, "spam.too_many_tasks", max=services.config.max_active_tasks_per_user), show_alert=True)
         return
     text = t(lang, "print.switched" if replaced else "print.started", chat=h(title), minutes=minutes)
-    await services.ui.show(
-        callback.from_user.id,
-        lang,
-        Screen("automation", text, InlineKeyboardMarkup(inline_keyboard=[[back_button(lang, "main")]])),
-        edit=edit,
-    )
+    await services.ui.show(callback.from_user.id, lang, Screen("automation", text, [[back_button(lang, "main")]]), edit=edit)
     await answer(callback)

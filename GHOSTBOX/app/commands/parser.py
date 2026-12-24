@@ -9,12 +9,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-# Commands that people also type in Russian. Any other Russian word after a dot is ordinary text.
+# Other names of commands. Any other Russian word after a dot is ordinary text.
 ALIASES = {
     "рифма": "rhyme",
     "анрифма": "unrhyme",
-    "роль": "role",
-    "анроль": "unrole",
+    "роль": "roll",
+    "анроль": "unroll",
+    "role": "roll",
+    "unrole": "unroll",
 }
 COMMAND_RE = re.compile(rf"^\.([A-Za-z][A-Za-z0-9_]{{0,31}}|{'|'.join(ALIASES)})(?=\s|$)(.*)\Z", re.DOTALL | re.IGNORECASE)
 QUOTES = {'"': '"', "«": "»", "“": "”", "„": "“"}
