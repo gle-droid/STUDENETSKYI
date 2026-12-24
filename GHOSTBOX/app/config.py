@@ -8,6 +8,7 @@ with a readable explanation instead of a raw stack trace.
 from __future__ import annotations
 
 import re
+from datetime import date
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -125,6 +126,7 @@ class Settings(BaseSettings):
     pro_price_3m_stars: int = Field(default=269, ge=1, le=100000)  # one payment for 3 months
     pro_price_6m_stars: int = Field(default=499, ge=1, le=100000)
     pro_price_12m_stars: int = Field(default=899, ge=1, le=100000)
+    pro_promo_until: date | None = date(2027, 1, 1)  # 1+1 up to and including this day: twice the time for the same price
     ref_bonus_days: int = Field(default=2, ge=0, le=365)  # referral: days of Pro for both people
     ref_max_rewards: int = Field(default=50, ge=0, le=100000)  # bonus for at most this many invited people
     pro_trial_days: int = Field(default=5, ge=0, le=60)
@@ -218,7 +220,7 @@ class Settings(BaseSettings):
     def _empty_secret(cls, value: object) -> object:
         return None if value in ("", None) else value
 
-    @field_validator("ai_model", "ai_base_url", "redis_url", "webhook_url", "telegram_api_server", mode="before")
+    @field_validator("pro_promo_until", "ai_model", "ai_base_url", "redis_url", "webhook_url", "telegram_api_server", mode="before")
     @classmethod
     def _empty_str(cls, value: object) -> object:
         return None if value in ("", None) else value

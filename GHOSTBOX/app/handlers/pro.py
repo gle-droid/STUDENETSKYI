@@ -20,7 +20,7 @@ from app.integrations.telegram import call_with_retry, notify_user
 from app.keyboards.callbacks import NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, back_button, btn
 from app.services.growth_service import GIFT_PREFIX, share_url
-from app.services.pro_service import Plan, discount, gift_plans, plan_for, plans
+from app.services.pro_service import Plan, discount, gift_plans, on_sale, plan_for, plans, promo_on
 from app.ui.screen import Row, Screen
 
 logger = logging.getLogger(__name__)
@@ -31,14 +31,22 @@ def _date(ts: int) -> str:
     return datetime.fromtimestamp(ts, UTC).strftime("%d.%m.%Y")
 
 
+def _promo_text(services: Services, lang: str) -> str:
+    last = services.config.pro_promo_until
+    return t(lang, "pro.promo", until=last.strftime("%d.%m.%Y") if last else "")
+
+
 async def _plan_button(bot: Bot, services: Services, lang: str, plan: Plan) -> InlineKeyboardButton | None:
-    label = t(lang, "pro.plan", period=count(lang, "month", plan.months), price=number(lang, plan.price))
+    period = count(lang, "month", plan.months)
+    if plan.double:
+        period = f"{plan.months} + {period}"
+    label = t(lang, "pro.plan", period=period, price=number(lang, plan.price))
     if off := discount(services.config, plan):
         label = t(lang, "pro.plan_off", plan=label, off=off)
     link = await invoice_link(
         bot,
-        title=t(lang, "gift.invoice_title" if plan.gift else "pro.invoice_title_n", months=plan.months),
-        description=t(lang, "gift.invoice_desc" if plan.gift else "pro.invoice_desc_n", months=plan.months),
+        title=t(lang, "gift.invoice_title" if plan.gift else "pro.invoice_title_n", months=plan.total_months),
+        description=t(lang, "gift.invoice_desc" if plan.gift else "pro.invoice_desc_n", months=plan.total_months),
         label="Pro",
         payload=plan.payload,
         stars=plan.price,
@@ -64,6 +72,8 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
         t(lang, "pro.body", spam=config.spam_max_count, ai=ai),
         t(lang, "pro.terms"),
     ]
+    if promo_on(config):
+        parts.insert(1, _promo_text(services, lang))
     buttons = await _plan_rows(bot, services, lang, plans(config))
     if not buttons:
         parts.append(t(lang, "pay.unavailable"))
@@ -79,6 +89,8 @@ def _send_gift(lang: str, link: str, months: int, label: str) -> InlineKeyboardB
 async def gift_screen(services: Services, bot: Bot, user: User, lang: str) -> Screen:
     buttons = await _plan_rows(bot, services, lang, gift_plans(services.config))
     text = t(lang, "gift.body")
+    if promo_on(services.config):
+        text += "\n\n" + _promo_text(services, lang)
     if not buttons:
         text += "\n\n" + t(lang, "pay.unavailable")
     # The message with the link may have been lost or deleted, and the gift is paid for.
@@ -134,7 +146,7 @@ async def on_pro(callback: CallbackQuery, bot: Bot, services: Services, user: Us
 
 @router.pre_checkout_query()
 async def on_pre_checkout(query: PreCheckoutQuery, services: Services) -> None:
-    plan = plan_for(services.config, query.invoice_payload)
+    plan = on_sale(services.config, query.invoice_payload)
     price = plan.price if plan else donation_for(query.invoice_payload)
     refusal = None
     if price is None or query.currency != "XTR" or query.total_amount != price:
@@ -162,9 +174,9 @@ async def on_paid(message: Message, bot: Bot, services: Services, user: User, la
             logger.error("payment for an unknown product: %s", payment.invoice_payload)
             return
         elif plan.gift:
-            code = await services.growth.create_gift(user.id, plan.months, plan.days, payment.total_amount, tx)
+            code = await services.growth.create_gift(user.id, plan.total_months, plan.days, payment.total_amount, tx)
         else:
-            details = {"stars": payment.total_amount, "months": plan.months, "recurring": bool(payment.is_recurring), "tx": tx}
+            details = {"stars": payment.total_amount, "months": plan.total_months, "recurring": bool(payment.is_recurring), "tx": tx}
             record = partial(services.audit.log_in, user_id=user.id, action="pro.paid", **details)
             until = await services.pro.paid(user.id, payment.subscription_expiration_date, days=plan.days, record=record)
     if plan is None:
@@ -172,8 +184,8 @@ async def on_paid(message: Message, bot: Bot, services: Services, user: User, la
         return
     if plan.gift:
         link = services.growth.link(GIFT_PREFIX + code)
-        text = t(lang, "gift.ready", period=count(lang, "month", plan.months), link=link)
-        markup = InlineKeyboardMarkup(inline_keyboard=[[_send_gift(lang, link, plan.months, t(lang, "gift.btn_send"))]])
+        text = t(lang, "gift.ready", period=count(lang, "month", plan.total_months), link=link)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[_send_gift(lang, link, plan.total_months, t(lang, "gift.btn_send"))]])
         await notify_user(bot, message.chat.id, text, reply_markup=markup)
         return
     await notify_user(bot, message.chat.id, t(lang, "pro.thanks", until=_date(until)))

@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramServerError
@@ -43,10 +44,20 @@ class Plan:
     price: int
     days: int
     gift: bool = False  # bought for someone else: the buyer gets a link instead of the days
+    double: bool = False  # sold at 1+1: `days` are already twice the time, `months` are the paid ones
+
+    @property
+    def total_months(self) -> int:
+        return self.months * (2 if self.double else 1)
 
 
-def plans(config: Settings) -> list[Plan]:
-    """Every plan is one payment that adds its days, no auto-renewal: the bot reminds to renew."""
+def promo_on(config: Settings) -> bool:
+    """1+1 is on up to the end of its last day; after that the plans go back by themselves."""
+    last = config.pro_promo_until
+    return last is not None and datetime.now(ZoneInfo(config.default_timezone)).date() <= last
+
+
+def _single_plans(config: Settings) -> list[Plan]:
     return [
         Plan(1, PAYLOAD, config.pro_price_stars, 30),
         Plan(3, "ghostbox_pro_3m", config.pro_price_3m_stars, 90),
@@ -56,6 +67,17 @@ def plans(config: Settings) -> list[Plan]:
 
 
 GIFT_PAYLOAD_PREFIX = "gift_"
+DOUBLE_PAYLOAD_SUFFIX = "_x2"
+
+
+def _doubled(plan: Plan) -> Plan:
+    return replace(plan, payload=plan.payload + DOUBLE_PAYLOAD_SUFFIX, days=plan.days * 2, double=True)
+
+
+def plans(config: Settings) -> list[Plan]:
+    """What is on sale now. Every plan is one payment that adds its days, no auto-renewal: the bot reminds to renew."""
+    single = _single_plans(config)
+    return [_doubled(p) for p in single] if promo_on(config) else single
 
 
 def gift_plans(config: Settings) -> list[Plan]:
@@ -63,6 +85,14 @@ def gift_plans(config: Settings) -> list[Plan]:
 
 
 def plan_for(config: Settings, payload: str) -> Plan | None:
+    """What a payment was made for, whether or not the 1+1 promotion is on now: the payload itself tells it."""
+    known = [plan for single in _single_plans(config) for plan in (single, _doubled(single))]
+    known += [replace(p, payload=GIFT_PAYLOAD_PREFIX + p.payload, gift=True) for p in known]
+    return next((p for p in known if p.payload == payload), None)
+
+
+def on_sale(config: Settings, payload: str) -> Plan | None:
+    """The plan if it can be bought now: a button from before the promotion was switched on or off cannot."""
     return next((p for p in plans(config) + gift_plans(config) if p.payload == payload), None)
 
 

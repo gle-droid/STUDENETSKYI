@@ -550,6 +550,7 @@ STRINGS: dict[str, str] = {
     "pro.status_on": "<b>Pro активен до {until}</b>",
     "pro.status_off": "<b>Pro не активен</b>\n\nБез Pro функции бота не работают.",
     "pro.body": "• все функции бота\n• <code>.spam</code> до {spam} сообщений\n• ИИ без своего ключа{ai}\n• <code>.bull</code> не выключается сам",
+    "pro.promo": "🔥 <b>Акция 1+1:</b> платишь за один срок, получаешь два. По {until} включительно.",
     "pro.ai_a_day": ", {requests} в день",
     "pro.terms": "<i>Оплата разовая, без автопродления. Новые дни добавятся к оставшимся.</i>",
     "pro.group_plans": "Выбери срок",

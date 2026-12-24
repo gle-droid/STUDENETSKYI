@@ -88,9 +88,9 @@ class PaymentRestore:
                 action = "donate.paid" if plan is None else "gift.created" if plan.gift else "pro.paid"
                 details: dict[str, str | int] = {"stars": row.amount, "tx": row.id, "restored": True}
                 if plan is not None:
-                    details["months"] = plan.months
+                    details["months"] = plan.total_months
                     if plan.gift:  # the old link is lost with the database: the buyer finds a new one on the gift screen
-                        s.add(new_gift(user.id, plan.months, plan.days, row.amount))
+                        s.add(new_gift(user.id, plan.total_months, plan.days, row.amount))
                         result.gifts += 1
                 s.add(ActionLog(user_id=user.id, action=action, status="ok", details=details, created_at=row.date))
                 result.payments += 1

@@ -142,6 +142,7 @@ def config(tmp_path: Path, new_database: Callable[[str], str], config_overrides:
             "ai_provider": "none",
             "ai_allowed_providers": ["anthropic", "openai", "gemini", "openai_compatible"],
             "required_channel": "",
+            "pro_promo_until": None,  # tests/test_promo.py switches it on
             **config_overrides,
         },
     )
