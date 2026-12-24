@@ -34,6 +34,7 @@ from app.services.moderation_service import ModerationService
 from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
+from app.services.promo_service import PromoNews
 from app.services.rhyme_service import RhymeMode
 from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
@@ -62,6 +63,7 @@ class Services:
     users: UserService
     settings: SettingsService
     pro: ProService
+    promo: PromoNews
     channel: ChannelGate
     growth: GrowthService
     ghost: GhostService
@@ -147,6 +149,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         users=users,
         settings=settings,
         pro=pro,
+        promo=PromoNews(settings, config),
         channel=channel,
         growth=growth,
         ghost=GhostService(bot, modes, business),

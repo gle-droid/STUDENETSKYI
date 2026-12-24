@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import time
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from aiogram.methods import AnswerPreCheckoutQuery
+from aiogram.methods import AnswerPreCheckoutQuery, SendMessage
+from aiogram.types import Message
 
 from app.handlers.pro import gift_screen, pro_screen
 from app.i18n import t
 from app.services.pro_service import discount, gift_plans, plan_for, plans
 from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.crawler import press
+from tests.screens import menu_text
 from tests.test_money import checkout
+from tests.test_outage import Outage
 
 DAY = 86400
 FAR = date(2999, 1, 1)
@@ -85,3 +89,61 @@ def test_the_promotion_ends_by_itself_at_midnight_in_kyiv(app: App, monkeypatch:
     monkeypatch.setattr("app.services.pro_service.datetime", Clock)
     monkeypatch.setattr(app.config, "pro_promo_until", date(2027, 1, 1))
     assert plans(app.config)[0].days == (60 if on else 30)
+
+
+@pytest.fixture
+async def settled(app: App, promo: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two people who came long ago; it is day."""
+    await app.owner.send("/start")
+    await app.partner.send("/start")
+    monkeypatch.setattr("app.services.promo_service.SETTLED", timedelta(days=-1))
+    monkeypatch.setattr("app.services.promo_service.DAYTIME", range(24))
+
+
+def news(app: App, chat_id: int) -> list[Message]:
+    return [message for message in app.env.chat(chat_id).messages if "Акция 1+1 в GHOSTBOX" in (message.text or "")]
+
+
+async def test_everybody_is_told_once(app: App, settled: None) -> None:
+    assert await app.services.promo.tell(app.env.bot) == 2
+    assert await app.services.promo.tell(app.env.bot) == 0
+    (message,) = news(app, PARTNER_ID)
+    assert "01.01.2999" in (message.text or "")
+    await press(app, PARTNER_ID, message, "n:pro")
+    assert "платишь за один срок, получаешь два. По 01.01.2999" in menu_text(app, PARTNER_ID)
+
+
+async def test_no_more_promotions(app: App, settled: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    await app.services.promo.tell(app.env.bot)
+    await press(app, PARTNER_ID, news(app, PARTNER_ID)[0], "n:promo_off")
+    assert t("ru", "promo.off_done") in [message.text for message in app.env.chat(PARTNER_ID).messages]
+    monkeypatch.setattr(app.config, "pro_promo_until", date(2999, 2, 1))  # the next promotion
+    assert await app.services.promo.tell(app.env.bot) == 1
+    assert (len(news(app, OWNER_ID)), len(news(app, PARTNER_ID))) == (2, 0)
+    partner = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    await app.services.settings.reset(partner.id)
+    await app.services.privacy.wipe_user(partner.id)
+    assert await app.services.promo.tell(app.env.bot) == 0, "the choice outlives a reset and a wipe"
+
+
+async def test_nobody_is_told_at_night_too_early_or_without_a_promotion(app: App, settled: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    for target, name, value in (
+        ("app.services.promo_service", "DAYTIME", range(0)),
+        ("app.services.promo_service", "SETTLED", timedelta(days=1)),
+        (None, "pro_promo_until", None),
+    ):
+        with monkeypatch.context() as patched:
+            if target:
+                patched.setattr(f"{target}.{name}", value)
+            else:
+                patched.setattr(app.config, name, value)
+            assert await app.services.promo.tell(app.env.bot) == 0
+
+
+async def test_an_outage_and_a_block_lose_and_repeat_nothing(app: App, settled: None) -> None:
+    outage = Outage(app, "network", lambda method: isinstance(method, SendMessage))
+    assert await app.services.promo.tell(app.env.bot) == 0
+    outage.on = False
+    with app.env.blocked(chat_id=OWNER_ID):
+        assert await app.services.promo.tell(app.env.bot) == 1
+    assert await app.services.promo.tell(app.env.bot) == 0

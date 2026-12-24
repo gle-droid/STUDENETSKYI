@@ -17,7 +17,7 @@ async def test_every_job_waits_for_its_turn_and_is_not_skipped_when_late(app: Ap
     scheduler.start(paused=True)
     try:
         jobs = {job.id: job for job in scheduler.get_jobs()}
-        assert set(jobs) == {"unmute", "retention", "vanish", "disk", "backup", "pro_remind"}
+        assert set(jobs) == {"unmute", "retention", "vanish", "disk", "backup", "pro_remind", "promo_news"}
         for name, job in jobs.items():
             assert (job.coalesce, job.max_instances, job.misfire_grace_time) == (True, 1, 3600), name
             if isinstance(job.trigger, IntervalTrigger):

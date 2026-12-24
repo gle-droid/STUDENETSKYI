@@ -83,7 +83,7 @@ class PrivacyService:
                 fresh = User(telegram_id=telegram_id)
                 s.add(fresh)
                 await s.flush()
-                for key, value in kept.items():
+                for key, value in {**kept, "promo.off": True}.items():  # and no news after "delete my data"
                     await SettingsRepo(s).set(fresh.id, key, value)
                 if usage:
                     counted = {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}

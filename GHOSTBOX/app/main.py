@@ -224,6 +224,7 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk")
     scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup")
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind")
+    scheduler.add_job(services.promo.tell, "interval", minutes=10, args=[services.bot], id="promo_news")
     return scheduler
 
 

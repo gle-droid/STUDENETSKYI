@@ -31,6 +31,16 @@ def renew_markup(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "pro.btn_renew"), NavCb(to="pro").pack(), SUCCESS)]])
 
 
+def promo_markup(lang: str) -> InlineKeyboardMarkup:
+    """Under the news about a promotion: the periods, and the way out of such news."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [btn(t(lang, "promo.btn_open"), NavCb(to="pro").pack(), SUCCESS)],
+            [btn(t(lang, "promo.btn_off"), NavCb(to="promo_off").pack())],
+        ]
+    )
+
+
 def toggle(label: str, on: object, callback_data: str) -> InlineKeyboardButton:
     """A switch: green when it is on."""
     return btn(f"{'✅' if on else '❌'} {label}", callback_data, SUCCESS if on else None)

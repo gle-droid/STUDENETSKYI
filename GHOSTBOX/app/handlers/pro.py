@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, invoice_link, menu_message
+from app.handlers.common import answer, invoice_link, menu_message, replace_text
 from app.handlers.donate import donation_for, thank_donor
 from app.i18n import count, number, t, telegram_language
 from app.integrations.telegram import call_with_retry, notify_user
@@ -130,6 +130,13 @@ async def on_gift(callback: CallbackQuery, bot: Bot, services: Services, user: U
 @router.callback_query(NavCb.filter(F.to == "ref"))
 async def on_ref(callback: CallbackQuery, services: Services, user: User, lang: str) -> None:
     await services.ui.show(callback.from_user.id, lang, await ref_screen(services, user, lang), edit=menu_message(callback))
+    await answer(callback)
+
+
+@router.callback_query(NavCb.filter(F.to == "promo_off"))
+async def on_promo_off(callback: CallbackQuery, services: Services, user: User, lang: str) -> None:
+    await services.settings.set(user.id, "promo.off", True)
+    await replace_text(callback, t(lang, "promo.off_done"), None)
     await answer(callback)
 
 
