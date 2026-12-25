@@ -43,11 +43,11 @@ WINDOW = RATE // FPS
 
 @dataclass(frozen=True)
 class Voice:
-    """How the ghost speaks. A changed voice stays close enough to the real one for friends to know who is talking."""
+    """How the ghost speaks. Every voice is changed: it must not sound like the person, and the words must stay clear."""
 
     look: str
     names: tuple[str, ...]
-    change: str = ""  # ffmpeg filters
+    change: str  # ffmpeg filters
 
 
 def _pitch(k: float) -> str:
@@ -55,15 +55,15 @@ def _pitch(k: float) -> str:
     return f"asetrate={round(48000 * k)},aresample=48000,atempo={1 / k:.4f}"
 
 
-VOICES = (
-    Voice("plain", ()),
-    Voice("squeak", ("писк", "бурундук", "squeak"), _pitch(1.28)),
-    Voice("demon", ("демон", "demon"), f"{_pitch(0.8)},bass=g=5:f=110,aecho=0.9:0.8:55|90:0.2|0.12"),
+VOICES = (  # the treble brings back the consonants, without them the words are hard to make out
+    Voice("plain", (), f"{_pitch(1.32)},vibrato=f=5:d=0.15,treble=g=3:f=3500,aecho=0.9:0.9:70:0.12"),
+    Voice("squeak", ("писк", "бурундук", "squeak"), f"{_pitch(1.6)},treble=g=2:f=4000"),
+    Voice("demon", ("демон", "demon"), f"{_pitch(0.72)},bass=g=4:f=110,treble=g=7:f=2500,aecho=0.9:0.9:45:0.12"),
     Voice(
         "robot",
         ("робот", "robot"),
-        "asplit[own][iron];[iron]afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,"
-        "treble=g=4,volume=1.6[iron];[own][iron]amix=inputs=2:weights=0.5 1:normalize=0",
+        f"{_pitch(0.88)},afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,"
+        "treble=g=6:f=2500,volume=1.6",
     ),
 )
 BY_LOOK = {voice.look: voice for voice in VOICES}
@@ -142,8 +142,7 @@ class SayService:
         if shutil.which("ffmpeg") is None:
             raise SayError("say.no_ffmpeg")
         spoken, film = folder / "voice.m4a", folder / "say.mp4"
-        # The own voice goes into the video as it was recorded; only the changed ones are made evenly loud again.
-        filters = f"aresample=48000,{how.change},dynaudnorm=f=250:g=15:p=0.9" if how.change else "aresample=48000"
+        filters = f"aresample=48000,highpass=f=80,{how.change},dynaudnorm=f=250:g=15:p=0.9:m=6"
         safe = ("-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS)
         heard = await self._ffmpeg(
             *(*safe, "-i", "pipe:0", "-vn", "-filter_complex", f"[0:a]{filters},asplit[a][b]"),

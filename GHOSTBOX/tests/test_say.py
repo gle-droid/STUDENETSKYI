@@ -112,11 +112,11 @@ async def test_only_ones_own_voice(chat: App) -> None:
     voice = Voice(file_id="mine", file_unique_id="u", duration=1)
     await partner.send(None, fields={"voice": voice})
     await chat.owner_in_business_chat().reply(partner.chat.messages[-1], ".say")
-    assert "только твоим голосом" in dm_texts(chat)[-1]
+    assert "только твои голосовые" in dm_texts(chat)[-1]
     await record(chat, forward_origin=MessageOriginHiddenUser(sender_user_name="Кто-то", date=1_700_000_000))
     before = len(dm_texts(chat))
     await reply(chat, ".say")
-    assert "только твоим голосом" in dm_texts(chat)[-1] and len(dm_texts(chat)) == before + 1
+    assert "только твои голосовые" in dm_texts(chat)[-1] and len(dm_texts(chat)) == before + 1
     assert not chat.env.calls.all(SendVideoNote)
 
 
@@ -193,6 +193,23 @@ async def test_in_the_chat_with_the_bot_the_voice_message_stays(chat: App) -> No
     mine = [message for message in chat.owner_dm().messages if message.voice][-1]
     await chat.owner.reply(mine, ".say писк")
     assert chat.env.calls.last(SendVideoNote).chat_id == OWNER_ID
+
+
+@pytest.mark.parametrize("voice", VOICES, ids=lambda voice: voice.look)
+async def test_no_ghost_speaks_with_the_real_voice(app: App, tmp_path: Path, voice: say_service.Voice) -> None:
+    """A steady tone comes out at another height."""
+    tone = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=440:d=2:r=48000", "-c:a", "libopus", "-f", "ogg", "pipe:1"]
+    film, _ = await app.services.say.make(run(*tone), voice, tmp_path)
+    sound = array("h", run("ffmpeg", "-v", "error", "-i", str(film), "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1"))
+    middle = sound[RATE // 2 : RATE + RATE // 2]
+
+    def strength(hertz: float) -> float:
+        wave = [2 * math.pi * hertz * i / RATE for i in range(len(middle))]
+        real = sum(x * math.cos(w) for x, w in zip(middle, wave, strict=True))
+        return math.hypot(real, sum(x * math.sin(w) for x, w in zip(middle, wave, strict=True)))
+
+    whole = math.sqrt(sum(x * x for x in middle) * len(middle) / 2)
+    assert strength(440) < whole * 0.25
 
 
 def test_names() -> None:

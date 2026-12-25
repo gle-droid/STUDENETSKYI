@@ -1,4 +1,4 @@
-""".say: the ghost says your own voice message in a round video."""
+""".say: the ghost says your own voice message, in a voice of its own, in a round video."""
 
 from __future__ import annotations
 
