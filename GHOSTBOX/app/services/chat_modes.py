@@ -27,13 +27,14 @@ STALK = "stalk"  # dossier mode: notify when the partner returns after a silence
 ANTIMAT = "antimat"  # messages with swear words are deleted (the partner's, or everyone's with own=True)
 ANTIGIF = "antigif"  # stickers and GIFs are deleted (the partner's, or everyone's with own=True)
 BAN = "ban"  # partner messages with the owner's forbidden words are deleted
+SAY = "say"  # the owner's voice messages turn into round videos with the talking ghost
 FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature
 
 type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
 type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)
 
 NUMBERS = ("count", "delay", "last", "until")
-TEXTS = ("name", "username", "role")
+TEXTS = ("name", "username", "role", "voice")
 MAX_NUMBER = 2**37  # as a time it is the year 6325: nothing real is bigger, and much bigger ones cannot be shown as a date
 
 

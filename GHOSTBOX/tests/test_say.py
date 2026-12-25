@@ -17,8 +17,8 @@ from aiogram.types import FSInputFile, MessageOriginHiddenUser, Voice
 
 from app.services import say_service
 from app.services.say_service import BY_NAME, FILMS, MOMENTS, MOUTHS, RATE, ROUND, SHUT, SMALL, VOICES, WIDE, mouths
-from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
-from tests.test_business import connect, dm_texts
+from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App, until
+from tests.test_business import connect, dm_texts, owner_user_id
 
 
 def run(*args: str) -> bytes:
@@ -137,15 +137,55 @@ async def test_the_voice_message_stays_when_it_did_not_work(chat: App, reason: s
     await reply(chat, ".say")
     assert ("запретил" if reason == "forbidden" else "не получился") in dm_texts(chat)[-1]
     assert [voice_id] not in [call.message_ids for call in chat.env.calls.all(DeleteBusinessMessages)]
-    await asyncio.sleep(0)
-    assert not chat.services.say._busy, "the next one is not refused"
+    assert not any(turn.locked() for turn in chat.services.say._turns.values()), "the next one is not refused"
 
 
 async def test_one_video_at_a_time(chat: App) -> None:
-    chat.services.say._busy.add((await chat.services.users.get_by_telegram_id(OWNER_ID)).id)  # type: ignore[union-attr]
-    await record(chat)
-    await reply(chat, ".say")
+    turn = asyncio.Lock()
+    chat.services.say._turns[await owner_user_id(chat)] = turn
+    async with turn:
+        await record(chat)
+        await reply(chat, ".say")
     assert "ещё готовится" in dm_texts(chat)[-1] and not chat.env.calls.all(SendVideoNote)
+
+
+async def test_switched_on_it_turns_every_own_voice_message(chat: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    looks: list[str] = []
+    make = say_service.SayService.make
+
+    async def seen(self: say_service.SayService, voice: bytes, how: say_service.Voice, folder: Path) -> tuple[Path, int]:
+        looks.append(how.look)
+        return await make(self, voice, how, folder)
+
+    monkeypatch.setattr(say_service.SayService, "make", seen)
+    owner = chat.owner_in_business_chat()
+    await owner.send(".say демон")
+    assert "каждое твоё голосовое станет кружком" in dm_texts(chat)[-1]
+    voices = []
+    for _ in range(2):  # one right after the other: none is refused
+        await record(chat)
+        voices.append([message for message in owner.chat.messages if message.voice][-1].message_id)
+    await until(lambda: len(chat.env.calls.all(SendVideoNote)) == 2, seconds=30)
+    await until(lambda: [call.message_ids for call in chat.env.calls.all(DeleteBusinessMessages)][-2:] == [[one] for one in voices])
+    assert looks == ["demon", "demon"]
+
+    partner = chat.partner_in_business_chat()
+    await partner.send(None, fields={"voice": Voice(file_id="mine", file_unique_id="u", duration=1)})
+    await record(chat, seconds=61)
+    await record(chat, forward_origin=MessageOriginHiddenUser(sender_user_name="Кто-то", date=1_700_000_000))
+    await owner.send(".unsay")
+    await record(chat)
+    await asyncio.sleep(0.2)
+    assert len(chat.env.calls.all(SendVideoNote)) == 2, "not the other person's, not long, not forwarded, not after .unsay"
+
+
+async def test_switched_on_a_failure_keeps_the_voice_message(chat: App) -> None:
+    await chat.owner_in_business_chat().send(".say")
+    chat.env.world.files["mine"] = b"not a voice at all" * 50
+    deleted = len(chat.env.calls.all(DeleteBusinessMessages))
+    await record(chat)
+    await until(lambda: "не получился" in dm_texts(chat)[-1])
+    assert len(chat.env.calls.all(DeleteBusinessMessages)) == deleted
 
 
 async def test_in_the_chat_with_the_bot_the_voice_message_stays(chat: App) -> None:

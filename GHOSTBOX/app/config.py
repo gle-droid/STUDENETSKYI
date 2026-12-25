@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     pro_price_6m_stars: int = Field(default=499, ge=1, le=100000)
     pro_price_12m_stars: int = Field(default=899, ge=1, le=100000)
     pro_promo_until: date | None = date(2027, 1, 1)  # 1+1 up to and including this day: twice the time for the same price
-    ref_bonus_days: int = Field(default=2, ge=0, le=365)  # referral: days of Pro for both people
+    ref_bonus_days: int = Field(default=1, ge=0, le=365)  # referral: days of Pro for both people
     ref_max_rewards: int = Field(default=5, ge=0, le=100000)  # bonus for at most this many invited people
     pro_trial_days: int = Field(default=5, ge=0, le=60)
     free_ai_daily_requests: int = Field(default=5, ge=0)  # without Pro, on the shared key; 0 = no AI without Pro

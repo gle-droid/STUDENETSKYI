@@ -18,10 +18,11 @@ from array import array
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramEntityTooLarge
-from aiogram.types import FSInputFile, Message
+from aiogram.exceptions import TelegramBadRequest, TelegramEntityTooLarge
+from aiogram.types import FSInputFile, Message, MessageOriginUser, ReplyParameters
 
 from app.integrations.telegram import UPLOAD_TIMEOUT, ChatSender, call_with_retry, download_file
 from app.services.sound_service import AUDIO_FORMATS
@@ -42,6 +43,8 @@ WINDOW = RATE // FPS
 
 @dataclass(frozen=True)
 class Voice:
+    """How the ghost speaks. A changed voice stays close enough to the real one for friends to know who is talking."""
+
     look: str
     names: tuple[str, ...]
     change: str = ""  # ffmpeg filters
@@ -54,14 +57,16 @@ def _pitch(k: float) -> str:
 
 VOICES = (
     Voice("plain", ()),
-    Voice("squeak", ("писк", "бурундук", "squeak"), _pitch(1.5)),
-    Voice("demon", ("демон", "demon"), f"{_pitch(0.7)},bass=g=6:f=110,aecho=0.8:0.7:55|90:0.3|0.2"),
+    Voice("squeak", ("писк", "бурундук", "squeak"), _pitch(1.28)),
+    Voice("demon", ("демон", "demon"), f"{_pitch(0.8)},bass=g=5:f=110,aecho=0.9:0.8:55|90:0.2|0.12"),
     Voice(
         "robot",
         ("робот", "robot"),
-        "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,treble=g=4,volume=1.6",
+        "asplit[own][iron];[iron]afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,"
+        "treble=g=4,volume=1.6[iron];[own][iron]amix=inputs=2:weights=0.5 1:normalize=0",
     ),
 )
+BY_LOOK = {voice.look: voice for voice in VOICES}
 BY_NAME = {name: voice for voice in VOICES for name in voice.names}
 
 
@@ -69,6 +74,14 @@ class SayError(Exception):
     def __init__(self, key: str) -> None:
         super().__init__(key)
         self.key = key
+
+
+def is_own(message: Message, telegram_id: int) -> bool:
+    """Said by this person: not by the other one and not forwarded from somebody else."""
+    origin = message.forward_origin
+    if origin is not None and not (isinstance(origin, MessageOriginUser) and origin.sender_user.id == telegram_id):
+        return False
+    return message.from_user is not None and message.from_user.id == telegram_id
 
 
 def mouths(sound: array[int]) -> list[int]:
@@ -101,7 +114,7 @@ def _split(pictures: bytes) -> list[bytes]:
 class SayService:
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
-        self._busy: set[int] = set()
+        self._turns: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()  # a person's videos come in the order of the voices
         self._slots = asyncio.Semaphore(1)  # a video takes the whole processor for some seconds: the others wait their turn
 
     async def _ffmpeg(self, *args: str, data: bytes | None = None, seconds: float = 90) -> bytes:
@@ -129,11 +142,12 @@ class SayService:
         if shutil.which("ffmpeg") is None:
             raise SayError("say.no_ffmpeg")
         spoken, film = folder / "voice.m4a", folder / "say.mp4"
-        filters = ",".join(part for part in ("aresample=48000", "highpass=f=70", how.change, "dynaudnorm=f=250:g=15:p=0.9") if part)
+        # The own voice goes into the video as it was recorded; only the changed ones are made evenly loud again.
+        filters = f"aresample=48000,{how.change},dynaudnorm=f=250:g=15:p=0.9" if how.change else "aresample=48000"
         safe = ("-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS)
         heard = await self._ffmpeg(
             *(*safe, "-i", "pipe:0", "-vn", "-filter_complex", f"[0:a]{filters},asplit[a][b]"),
-            *("-map", "[a]", "-t", str(MAX_SECONDS), "-ac", "1", "-c:a", "aac", "-b:a", "96k", str(spoken)),
+            *("-map", "[a]", "-t", str(MAX_SECONDS), "-ac", "1", "-c:a", "aac", "-b:a", "128k", str(spoken)),
             *("-map", "[b]", "-t", str(MAX_SECONDS), "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1"),
             data=voice,
         )
@@ -156,17 +170,20 @@ class SayService:
         )
         return film, max(1, min(MAX_SECONDS, round(len(sound) / RATE)))
 
-    async def say(self, user_id: int, sender: ChatSender, message: Message, how: Voice) -> None:
-        """Send the ghost that says this voice message to the chat."""
-        if user_id in self._busy:
+    async def say(self, user_id: int, sender: ChatSender, message: Message, how: Voice, *, wait: bool = False) -> Message:
+        """Send the ghost that says this voice message to the chat. `wait`: after the videos that are being made already."""
+        turn = self._turns.setdefault(user_id, asyncio.Lock())
+        if turn.locked() and not wait:
             raise SayError("say.busy")
-        self._busy.add(user_id)
-        try:
-            await self._say(sender, message, how)
-        finally:
-            self._busy.discard(user_id)
+        async with turn:
+            try:
+                return await self._say(sender, message, how)
+            except TelegramBadRequest as exc:
+                if "VOICE_MESSAGES_FORBIDDEN" in str(exc):
+                    raise SayError("say.forbidden") from None
+                raise
 
-    async def _say(self, sender: ChatSender, message: Message, how: Voice) -> None:
+    async def _say(self, sender: ChatSender, message: Message, how: Voice) -> Message:
         assert message.voice is not None
         try:
             buffer = await download_file(self.bot, message.voice.file_id, max_size=MAX_VOICE)
@@ -174,16 +191,19 @@ class SayService:
             raise SayError("say.too_long") from None
         if buffer is None:
             raise SayError("say.failed")
+        replied = message.reply_to_message
+        answered = ReplyParameters(message_id=replied.message_id, allow_sending_without_reply=True) if replied else None
         with tempfile.TemporaryDirectory(prefix="ghostbox-say-") as folder:
             async with self._slots:
                 film, seconds = await self.make(buffer.read(), how, Path(folder))
             await sender.send_action("upload_video_note")
-            await call_with_retry(
+            return await call_with_retry(
                 lambda: self.bot.send_video_note(
                     chat_id=sender.chat_id,
                     video_note=FSInputFile(film),
                     duration=seconds,
                     length=SIZE,
+                    reply_parameters=answered,
                     business_connection_id=sender.business_connection_id,
                     request_timeout=UPLOAD_TIMEOUT,
                 ),
