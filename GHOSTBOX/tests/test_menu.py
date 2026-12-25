@@ -37,7 +37,8 @@ async def test_the_menu_first_offers_to_connect(app: App) -> None:
         ["n:functions"],
         ["n:pro", "n:ai"],
         ["n:settings", "n:profile"],
-        ["n:help", "n:donate"],
+        ["n:ref", "n:donate"],
+        ["n:help"],
     ]
     assert button_for(menu, "n:business").style == "success" and button_for(menu, "n:functions").style == "primary"
 
@@ -48,6 +49,7 @@ async def test_the_menu_of_a_connected_person_shows_the_state(app: App) -> None:
     menu = last_menu(app)
     lines = text_of(menu).split("\n")
     assert lines[0] == "Бот подключён"
+    assert rows_of(menu)[-2:] == [["n:ref", "n:donate"], ["n:help", "n:business"]]
     assert lines[-2].startswith("Pro: до ") and lines[-1].startswith("ИИ сегодня: 0")
     assert rows_of(menu)[0] == ["n:functions"] and "n:business" in callback_buttons(menu)
     await app.services.settings.set(await owner_user_id(app), "pro.until", 1)

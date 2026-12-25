@@ -582,7 +582,7 @@ STRINGS: dict[str, str] = {
     "gift.used": "Someone has already received this gift.",
     "gift.own": "This is your gift — send the link to a friend.",
     "ref.btn": "🤝 Invite",
-    "ref.body": "<b>Invite a friend — you both get Pro</b>\n\nYour friend opens the bot by your link and joins the channel. Each of you gets +{days} of Pro.\n\n<code>{link}</code>\n\nInvited\t{count}\nDays earned\t{earned}\n\n<i>The bonus is for your first {max} friends.</i>",
+    "ref.body": "<b>Invite a friend — you both get Pro</b>\n\nYour friend opens the bot by your link and joins the channel. Each of you gets +{days} of Pro.\n\n<code>{link}</code>\n\nInvited\t{count}\nDays earned\t{earned}\n\n<i>You get the bonus for your first {max} friends.</i>",
     "ref.btn_share": "📨 Share the link",
     "ref.share_text": "Try GHOSTBOX: rhymes, AI roasts, anti-delete and archives. With my link you get +{days} of Pro:",
     "ref.rewarded": "🎉 {name} joined by your link! +{days} of Pro for you — active until {until}.",

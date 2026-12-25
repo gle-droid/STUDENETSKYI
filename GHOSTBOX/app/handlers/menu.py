@@ -56,6 +56,7 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
     functions = [btn(t(lang, "menu.functions"), NavCb(to="functions").pack(), PRIMARY)]
     settings = btn(t(lang, "menu.settings"), NavCb(to="settings").pack())
     profile = btn(t(lang, "menu.profile"), NavCb(to="profile").pack())
+    invite = btn(t(lang, "ref.btn"), NavCb(to="ref").pack())
     help_ = btn(t(lang, "menu.help"), NavCb(to="help").pack())
     donate = btn(t(lang, "menu.donate"), NavCb(to="donate").pack())
     if connected:
@@ -65,11 +66,11 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
         ]
         text = t(lang, "start.connected") + "\n\n" + "\n".join(table)
         business = btn(t(lang, "menu.business_on"), NavCb(to="business").pack())
-        buttons = [functions, [pro, ai], [settings, profile], [help_, donate], [business]]
+        buttons = [functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
     else:
         text = t(lang, "start.connect")
         business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
-        buttons = [[business], functions, [pro, ai], [settings, profile], [help_, donate]]
+        buttons = [[business], functions, [pro, ai], [settings, profile], [invite, donate], [help_]]
     if user.telegram_id in services.config.admin_ids:
         buttons.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack())])
     return Screen("main", text, buttons)
@@ -152,7 +153,8 @@ async def profile_screen(services: Services, user: User, lang: str, prefs: Prefs
         tg_id=user.telegram_id,
     )
     pro = btn(t(lang, "pro.btn_renew" if until else "menu.pro"), NavCb(to="pro").pack(), SUCCESS)
-    return Screen("profile", text, [[pro], [back_button(lang, "main")]])
+    invite = btn(t(lang, "ref.btn"), NavCb(to="ref").pack())
+    return Screen("profile", text, [[pro], [invite], [back_button(lang, "main")]])
 
 
 # ---------------------------------------------------------------------- callbacks

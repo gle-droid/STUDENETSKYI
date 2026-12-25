@@ -1,5 +1,6 @@
 import time
 
+import pytest
 from aiogram.methods import SendMessage
 
 from app.i18n import t
@@ -139,6 +140,22 @@ async def test_referral_link_gives_both_people_pro_days(app: App) -> None:
     # Opening the link again changes nothing.
     await app.partner.send(f"/start ref_{owner.id}")
     assert await app.services.pro.until(owner.id) - before == days * 86400
+
+
+@pytest.mark.parametrize(("already", "paid"), [(4, True), (5, False)])
+async def test_the_inviter_gets_days_for_the_first_five_friends(app: App, already: int, paid: bool) -> None:
+    from tests.conftest import PARTNER_ID
+
+    await app.owner.send("/start")
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    await app.services.settings.set(owner.id, "ref.count", already)
+    before = await app.services.pro.until(owner.id)
+    await app.partner.send(f"/start ref_{owner.id}")
+    days = app.config.ref_bonus_days
+    assert await app.services.pro.until(owner.id) - before == (days * 86400 if paid else 0)
+    friend = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    own = (app.config.pro_trial_days + days - 1) * 86400
+    assert await app.services.pro.until(friend.id) - time.time() > own, "the friend gets the days in any case"
 
 
 async def test_gift_link_works_once_and_not_for_the_buyer(app: App) -> None:
