@@ -6,8 +6,8 @@ import contextlib
 
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
-from app.commands.implementations.automation import ALL
-from app.commands.implementations.common import no_args
+from app.commands.implementations.automation import ALL, PERSONAL
+from app.commands.implementations.common import here, no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
 from app.integrations.telegram import SEND_ERRORS
@@ -28,11 +28,11 @@ def parse_mic(parsed: ParsedCommand) -> Effect:
 async def mic(ctx: CommandContext, effect: Effect) -> None:
     replied = ctx.message.reply_to_message
     can_delete = ctx.connection is not None and ctx.connection.can("can_delete_all_messages")
-    if replied is None and ctx.kind is ChatKind.BUSINESS:  # from now on every round video of the owner in this chat
-        if not can_delete:
+    if replied is None and ctx.kind is not ChatKind.GROUP:  # from now on every round video of the owner in this chat
+        if ctx.kind is ChatKind.BUSINESS and not can_delete:
             raise CommandError("mic.no_rights")
         await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MIC, True, {"name": effect.name})
-        await ctx.reply_dm(ctx.t("mic.on", chat=h(ctx.chat_title), effect=ctx.t(f"mic.effect_{effect.name}")))
+        await ctx.reply_dm(ctx.t(here(ctx, "mic.on"), chat=h(ctx.chat_title), effect=ctx.t(f"mic.effect_{effect.name}")))
         return
     if replied is None or replied.video_note is None:
         raise CommandError("mic.reply_to_video")
@@ -52,11 +52,10 @@ async def mic(ctx: CommandContext, effect: Effect) -> None:
 
 async def unmic(ctx: CommandContext, _: None) -> None:
     enabled, _config = await ctx.services.modes.change(ctx.user.id, ctx.chat_id, MIC, lambda *_: (False, {}))
-    await ctx.reply_dm(ctx.t("mic.off" if enabled else "mic.already_off", chat=h(ctx.chat_title)))
+    await ctx.reply_dm(ctx.t(here(ctx, "mic.off" if enabled else "mic.already_off"), chat=h(ctx.chat_title)))
 
 
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("mic", Category.HUMOR, "🎙", ("mic", "unmic"), order=6))
     registry.add(CommandSpec("mic", "mic", mic, ALL, parse=parse_mic, sends_to_chat=True))
-    business = frozenset({ChatKind.BUSINESS})
-    registry.add(CommandSpec("unmic", "mic", unmic, business, parse=no_args, toggleable=False, turns_off=True))
+    registry.add(CommandSpec("unmic", "mic", unmic, PERSONAL, parse=no_args, toggleable=False, turns_off=True))

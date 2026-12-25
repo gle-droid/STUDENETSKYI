@@ -1,7 +1,7 @@
-"""Everything else typed in the DM with the bot: dot-commands and echo/Socrates test mode.
+"""Everything else typed in the DM with the bot: dot-commands and the test mode of echo, Socrates, `.say` and `.mic`.
 
-`.echo` and `.sokrat` sent to the bot itself turn on a test mode: the bot then repeats or
-answers your own messages here, so you can try a feature before using it with people.
+These commands sent to the bot itself turn on a test mode: the bot then repeats, answers or
+remakes your own messages here, so you can try a feature before using it with people.
 """
 
 from __future__ import annotations
@@ -17,11 +17,12 @@ from app.commands.registry import ChatKind
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, replace_text, start_refusal
+from app.handlers.recordings import remake
 from app.handlers.states import GhostInput
 from app.i18n import t
 from app.integrations.telegram import ChatSender
 from app.keyboards.callbacks import GhostCb, SoundCb
-from app.services.chat_modes import ECHO, GHOST, SOKRAT
+from app.services.chat_modes import ECHO, GHOST, MIC, SAY, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
 from app.services.notify import TaskTarget
@@ -72,16 +73,20 @@ async def on_private_message(
         return
 
     handled = False
+    if message.voice or message.video_note:
+        refusal = await start_refusal(services, user, lang, SAY if message.voice else MIC)
+        sender = ChatSender(bot, message.chat.id, max_flood_wait=30)
+        handled = refusal is None and await remake(services, user, message, sender, lang)
     if await services.modes.is_active(user.id, message.chat.id, ECHO):
         await services.echo.handle_incoming(user.id, ChatSender(bot, message.chat.id), message)
         handled = True
     text = message_text(message)
     if text and await services.modes.is_active(user.id, message.chat.id, SOKRAT):
-        sender = message.from_user
+        author = message.from_user
         cached = CachedMessage(
             message_id=message.message_id,
-            sender_id=sender.id if sender else None,
-            sender_name=display_name(sender.first_name, sender.last_name, sender.username) if sender else "?",
+            sender_id=author.id if author else None,
+            sender_name=display_name(author.first_name, author.last_name, author.username) if author else "?",
             is_owner=False,  # in test mode the user plays the other person
             text=text,
             ts=time.time(),

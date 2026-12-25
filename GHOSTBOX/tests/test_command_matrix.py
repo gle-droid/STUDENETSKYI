@@ -64,12 +64,13 @@ PERSONAL_CASES = [
     (".antidelete выкл", "antidelete.off"), (".antichat x", usage("antichat")),
 ]  # fmt: skip
 PRIVATE_CASES = [
-    *COMMON_WRONG, *PERSONAL_CASES, (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_video"),
-    (".print", "print.no_chats"), (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
+    *COMMON_WRONG, *PERSONAL_CASES, (".unsay", "say.already_off_here"), (".say", "say.on_here"), (".unsay", "say.off_here"),
+    (".unmic", "mic.already_off_here"), (".mic рация", "mic.on_here"), (".unmic", "mic.off_here"), (".print", "print.no_chats"),
+    (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic",
+        "rhyme", "unrhyme", "roll", "unroll",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip

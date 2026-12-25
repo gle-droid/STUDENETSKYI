@@ -114,3 +114,25 @@ async def test_what_it_refuses(chat: App) -> None:
 
 def test_words() -> None:
     assert {BY_WORD[word].name for word in ("микрофон", "рация", "аппарат", "микроволновка")} == {effect.name for effect in EFFECTS}
+
+
+async def test_in_the_chat_with_the_bot_it_starts_with_the_command(chat: App) -> None:
+    async def record_here(**fields: object) -> None:
+        note = VideoNote(file_id="mine", file_unique_id="u", duration=1, length=384)
+        await chat.owner.send(None, fields={"video_note": note, **fields})
+
+    def sent() -> list[SendVideoNote]:
+        return chat.env.calls.all(SendVideoNote)
+
+    await chat.owner.send(".mic рация")
+    assert "рация" in dm_texts(chat)[-1] and "ответь" not in dm_texts(chat)[-1].lower()
+    await record_here()
+    await until(lambda: len(sent()) == 1, seconds=20)
+    assert sent()[0].business_connection_id is None and not deleted(chat)
+    await record_here(forward_origin=MessageOriginHiddenUser(sender_user_name="Кто-то", date=1_700_000_000))
+    chat.env.world.files["mine"] = b"not a video" * 50
+    await record_here()
+    await until(lambda: "Кружок на месте" in dm_texts(chat)[-1], seconds=20)
+    await chat.owner.send(".unmic")
+    await record_here()
+    assert len(sent()) == 1

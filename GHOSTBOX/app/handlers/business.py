@@ -9,11 +9,9 @@ never answered (loop protection; for a partner who uses GHOSTBOX too see `auto_a
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import random
 import time
-from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot, Router
@@ -27,22 +25,20 @@ from app.commands.parser import parse_command
 from app.commands.registry import ChatKind, CommandSpec
 from app.container import Services
 from app.database.models import User
+from app.handlers.recordings import remake
 from app.handlers.stop_word import stop_spam_on_request
 from app.i18n import t
-from app.integrations.telegram import SEND_ERRORS, ChatSender, FloodWaitTooLong, call_with_retry, notify_user
+from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, MIC, RHYME, ROAST, ROLE, SAY, SOKRAT
-from app.services.clips import MAX_SECONDS, ClipError, is_own
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT
 from app.services.context_cache import CachedMessage
-from app.services.mic_service import BY_NAME, EFFECTS
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
 from app.services.profanity import has_profanity
-from app.services.say_service import Order
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.services.update_order import Turn
@@ -172,7 +168,6 @@ _bull_last: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 _told_not_deleted: RecentDict[tuple[int, int], float] = RecentDict(10_000)
 NOT_DELETED_NOTICE = 600.0
 _bull_tasks: set[asyncio.Task[None]] = set()
-_replace_tasks: set[asyncio.Task[None]] = set()
 
 
 async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_id: int, chat_id: int, prefs: Prefs) -> None:
@@ -301,54 +296,22 @@ async def _keep(services: Services, info: ConnectionInfo, message: Message, outg
         logger.exception("message not saved")
 
 
-type Making = tuple[str, Callable[[ChatSender], Awaitable[Message]]]  # the feature and how it sends what takes the place
-
-
-async def _instead(services: Services, user: User, message: Message) -> Making | None:
-    """`.say` or `.mic` is on: what must come instead of this recording of the owner."""
-    recorded = message.voice or message.video_note
-    if recorded is None or recorded.duration > MAX_SECONDS or not is_own(message, user.telegram_id):
-        return None
-    feature = SAY if message.voice else MIC
-    enabled, config = await services.modes.active(user.id, message.chat.id, feature)
-    if not enabled:
-        return None
-    if feature == SAY:
-        order = Order.saved(config)
-        return SAY, lambda sender: services.say.say(user.id, sender, message, order, wait=True)
-    effect = BY_NAME.get(str(config.get("name")), EFFECTS[0])
-    return MIC, lambda sender: services.mic.change(user.id, sender, message, effect, wait=True)
-
-
 async def _replace(services: Services, bot: Bot, info: ConnectionInfo, user: User, message: Message, prefs: Prefs, lang: str) -> bool:
     """True = something else is being made of this message, and it goes when that is sent."""
     if not info.can("can_reply") or not info.can("can_delete_all_messages"):
         return False
-    making = await _instead(services, user, message)
-    if making is None:
-        return False
-    feature, make = making
     sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
 
-    async def replace() -> None:
-        try:
-            with contextlib.suppress(*SEND_ERRORS):  # only a hint that something is coming
-                await sender.send_action("record_video_note" if message.video_note else "record_voice")
-            sent = await make(sender)
-        except (ClipError, TelegramAPIError, FloodWaitTooLong) as exc:
-            logger.warning(".%s: the message stays: %s", feature, exc)
-            if prefs.keeps_messages:
-                await _keep(services, info, message, True, with_media=bool(prefs.get("storage.media")))
-            await services.ghost.schedule_vanish(user.id, info, message)
-            await notify_user(bot, user.telegram_id, t(lang, f"{feature}.{exc.reason if isinstance(exc, ClipError) else 'failed'}"))
-            return
+    async def done(sent: Message) -> None:
         await sender.delete([message.message_id])
         await services.ghost.schedule_vanish(user.id, info, sent)
 
-    task = asyncio.create_task(replace())
-    _replace_tasks.add(task)
-    task.add_done_callback(_replace_tasks.discard)
-    return True
+    async def failed() -> None:
+        if prefs.keeps_messages:
+            await _keep(services, info, message, True, with_media=bool(prefs.get("storage.media")))
+        await services.ghost.schedule_vanish(user.id, info, message)
+
+    return await remake(services, user, message, sender, lang, done=done, failed=failed)
 
 
 @router.business_message()

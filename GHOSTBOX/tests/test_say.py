@@ -230,3 +230,11 @@ async def test_no_ghost_speaks_with_the_real_voice(app: App, tmp_path: Path, voi
 
 def test_names() -> None:
     assert set(BY_NAME) == {"писк", "бурундук", "squeak", "демон", "demon", "робот", "robot"}
+
+
+async def test_in_the_chat_with_the_bot_it_starts_with_the_command(chat: App) -> None:
+    await chat.owner.send(".say демон")
+    voice = Voice(file_id="mine", file_unique_id="u", duration=1)
+    await chat.owner.send(None, fields={"voice": voice})
+    await until(lambda: len(chat.env.calls.all(SendVideoNote)) == 1, seconds=20)
+    assert chat.env.calls.last(SendVideoNote).business_connection_id is None
