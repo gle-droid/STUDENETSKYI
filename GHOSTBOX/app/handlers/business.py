@@ -13,6 +13,7 @@ import contextlib
 import logging
 import random
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot, Router
@@ -34,12 +35,14 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SAY, SOKRAT
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, MIC, RHYME, ROAST, ROLE, SAY, SOKRAT
+from app.services.clips import MAX_SECONDS, ClipError, is_own
 from app.services.context_cache import CachedMessage
+from app.services.mic_service import BY_NAME, EFFECTS
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
 from app.services.profanity import has_profanity
-from app.services.say_service import MAX_SECONDS, Order, SayError, is_own
+from app.services.say_service import Order
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.services.update_order import Turn
@@ -169,7 +172,7 @@ _bull_last: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 _told_not_deleted: RecentDict[tuple[int, int], float] = RecentDict(10_000)
 NOT_DELETED_NOTICE = 600.0
 _bull_tasks: set[asyncio.Task[None]] = set()
-_say_tasks: set[asyncio.Task[None]] = set()
+_replace_tasks: set[asyncio.Task[None]] = set()
 
 
 async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_id: int, chat_id: int, prefs: Prefs) -> None:
@@ -298,39 +301,54 @@ async def _keep(services: Services, info: ConnectionInfo, message: Message, outg
         logger.exception("message not saved")
 
 
-async def _say_instead(services: Services, bot: Bot, info: ConnectionInfo, user: User, message: Message, prefs: Prefs, lang: str) -> bool:
-    """`.say` is on: the ghost says this voice message of the owner. True = a video is being made, the voice goes when it is sent."""
-    if message.voice is None or message.voice.duration > MAX_SECONDS or not is_own(message, user.telegram_id):
+type Making = tuple[str, Callable[[ChatSender], Awaitable[Message]]]  # the feature and how it sends what takes the place
+
+
+async def _instead(services: Services, user: User, message: Message) -> Making | None:
+    """`.say` or `.mic` is on: what must come instead of this recording of the owner."""
+    recorded = message.voice or message.video_note
+    if recorded is None or recorded.duration > MAX_SECONDS or not is_own(message, user.telegram_id):
+        return None
+    feature = SAY if message.voice else MIC
+    enabled, config = await services.modes.active(user.id, message.chat.id, feature)
+    if not enabled:
+        return None
+    if feature == SAY:
+        order = Order.saved(config)
+        return SAY, lambda sender: services.say.say(user.id, sender, message, order, wait=True)
+    effect = BY_NAME.get(str(config.get("name")), EFFECTS[0])
+    return MIC, lambda sender: services.mic.change(user.id, sender, message, effect, wait=True)
+
+
+async def _replace(services: Services, bot: Bot, info: ConnectionInfo, user: User, message: Message, prefs: Prefs, lang: str) -> bool:
+    """True = something else is being made of this message, and it goes when that is sent."""
+    if not info.can("can_reply") or not info.can("can_delete_all_messages"):
         return False
-    enabled, config = await services.modes.active(user.id, message.chat.id, SAY)
-    if not enabled or not info.can("can_reply") or not info.can("can_delete_all_messages"):
+    making = await _instead(services, user, message)
+    if making is None:
         return False
+    feature, make = making
     sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
-    order = Order.saved(config)
 
     async def replace() -> None:
         try:
-            await _hint(sender, order)
-            sent = await services.say.say(user.id, sender, message, order, wait=True)
-        except (SayError, TelegramAPIError, FloodWaitTooLong) as exc:
-            logger.warning(".say: the voice message stays: %s", exc)
+            with contextlib.suppress(*SEND_ERRORS):  # only a hint that something is coming
+                await sender.send_action("record_video_note" if message.video_note else "record_voice")
+            sent = await make(sender)
+        except (ClipError, TelegramAPIError, FloodWaitTooLong) as exc:
+            logger.warning(".%s: the message stays: %s", feature, exc)
             if prefs.keeps_messages:
                 await _keep(services, info, message, True, with_media=bool(prefs.get("storage.media")))
             await services.ghost.schedule_vanish(user.id, info, message)
-            await notify_user(bot, user.telegram_id, t(lang, exc.key if isinstance(exc, SayError) else "say.failed"))
+            await notify_user(bot, user.telegram_id, t(lang, f"{feature}.{exc.reason if isinstance(exc, ClipError) else 'failed'}"))
             return
         await sender.delete([message.message_id])
         await services.ghost.schedule_vanish(user.id, info, sent)
 
     task = asyncio.create_task(replace())
-    _say_tasks.add(task)
-    task.add_done_callback(_say_tasks.discard)
+    _replace_tasks.add(task)
+    task.add_done_callback(_replace_tasks.discard)
     return True
-
-
-async def _hint(sender: ChatSender, order: Order) -> None:
-    with contextlib.suppress(*SEND_ERRORS):
-        await sender.send_action("record_voice" if order.sound_only else "record_video_note")
 
 
 @router.business_message()
@@ -366,9 +384,9 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         return
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
-    if by_hand and await _say_instead(services, bot, info, user, message, prefs, lang):
+    if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
         services.role_mode.forget(user.id, message.chat.id)
-        return  # not saved: the video takes its place
+        return  # not saved: something else takes its place
     if prefs.keeps_messages:
         await _keep(services, info, message, outgoing, with_media=bool(prefs.get("storage.media")))
     turn.done()  # saved: from here on everything talks to Telegram and may take its time

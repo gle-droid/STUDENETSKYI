@@ -153,12 +153,12 @@ async def test_the_voice_message_stays_when_it_did_not_work(chat: App, reason: s
     await reply(chat, ".say")
     assert ("запретил" if reason == "forbidden" else "Не получилось") in dm_texts(chat)[-1]
     assert [voice_id] not in [call.message_ids for call in chat.env.calls.all(DeleteBusinessMessages)]
-    assert not any(turn.locked() for turn in chat.services.say._turns.values()), "the next one is not refused"
+    assert not any(turn.locked() for turn in chat.services.say.clips.turns.values()), "the next one is not refused"
 
 
 async def test_one_video_at_a_time(chat: App) -> None:
     turn = asyncio.Lock()
-    chat.services.say._turns[await owner_user_id(chat)] = turn
+    chat.services.say.clips.turns[await owner_user_id(chat)] = turn
     async with turn:
         await record(chat)
         await reply(chat, ".say")

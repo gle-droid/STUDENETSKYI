@@ -20,6 +20,7 @@ from app.services.bull_service import BullService
 from app.services.business_service import BusinessService
 from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
+from app.services.clips import ClipMaker
 from app.services.context_cache import ContextCache
 from app.services.disk import Disk
 from app.services.echo_service import EchoService
@@ -30,6 +31,7 @@ from app.services.maintenance import MaintenanceService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
+from app.services.mic_service import MicService
 from app.services.moderation_service import ModerationService
 from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
@@ -72,6 +74,7 @@ class Services:
     role_mode: RoleMode
     sound: SoundService
     say: SayService
+    mic: MicService
     business: BusinessService
     modes: ChatModes
     switch: FeatureSwitch
@@ -141,6 +144,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     role_mode = RoleMode(bot, ai, modes, cache, config, audit, answers)
     switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode), audit)
     banners = BannerStore()
+    clips = ClipMaker(bot)
     services = Services(
         config=config,
         db=db,
@@ -158,7 +162,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         sound=SoundService(bot, settings),
-        say=SayService(bot),
+        say=SayService(clips),
+        mic=MicService(clips),
         business=business,
         modes=modes,
         switch=switch,

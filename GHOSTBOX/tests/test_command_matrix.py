@@ -47,6 +47,7 @@ COMMON_WRONG = [
     (".unspam", "spam.none"), (".unspam all", "spam.none"), (".unspam все", "spam.none"),
     (".bull 0", usage("bull")), (".bull 7", usage("bull")), (".bull ²", usage("bull")), (".bull del", usage("bull")),
     (".bull del ²", usage("bull")), (".bull del 99", usage("bull")), (".bull add", usage("bull")), (".bull list", "bull.list_empty"),
+    (".mic кот", usage("mic")), (".mic рация мик", usage("mic")),
     (".say эльф", usage("say")), (".say писк робот", usage("say")), (".say гс кружок", usage("say")),
     (".sound", "sound.empty"), (".sound list", "sound.empty"), (".sound clear", "sound.empty"), (".sound нет такого", "sound.empty"),
     (".sound add", usage("sound")), (".sound add тест", "sound.add_how"), (".sound add тест https://evil.example/x.mp3", "sound.bad_link"),
@@ -63,12 +64,12 @@ PERSONAL_CASES = [
     (".antidelete выкл", "antidelete.off"), (".antichat x", usage("antichat")),
 ]  # fmt: skip
 PRIVATE_CASES = [
-    *COMMON_WRONG, *PERSONAL_CASES, (".say", "say.reply_to_voice"),
+    *COMMON_WRONG, *PERSONAL_CASES, (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_video"),
     (".print", "print.no_chats"), (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "rhyme", "unrhyme", "roll", "unroll", "unsay",
+        "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
@@ -83,6 +84,7 @@ BUSINESS_CASES = [
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
     (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif он", "antigif.on"), (".antigif", "antigif.on_all"),
     (".unantigif", "antigif.off"),
+    (".unmic", "mic.already_off"), (".mic рация", "mic.on"), (".mic", "mic.on"), (".unmic", "mic.off"),
     (".unsay", "say.already_off"), (".say демон", "say.on"), (".say гс робот", "say.on"), (".say", "say.on"), (".unsay", "say.off"),
     (".unantimat", "antimat.off"), (".ban", "ban.empty"), (".unban спам", "ban.empty"), (f".ban {'я' * 200}", usage("ban")),
     (".ban *", usage("ban")), (".ban займ*", "ban.added"), (".ban займ*", "ban.exists"), (".ban", "ban.list"),
@@ -95,9 +97,9 @@ GROUP_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull", "antidelete", "antichat",
         "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
-        "rhyme", "unrhyme", "roll", "unroll", "unsay",
+        "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic",
     )],
-    (".say", "say.reply_to_voice"),
+    (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_video"),
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),
     (".mute @oleg 1h", "mute.cannot_self"), (".mute @petya 1h спам", "mute.done_reason"), (".unmute @petya", "mute.unmuted"),
     (".mute 3003 1h", "mute.done"), (".unmute @petya", "mute.unmuted"), (".unmute", "usage.target"),

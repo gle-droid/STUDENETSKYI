@@ -10,7 +10,8 @@ from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
 from app.integrations.telegram import SEND_ERRORS
 from app.services.chat_modes import SAY
-from app.services.say_service import BY_NAME, MAX_SECONDS, VOICES, Order, SayError, Voice, is_own
+from app.services.clips import MAX_SECONDS, ClipError, is_own
+from app.services.say_service import BY_NAME, VOICES, Order, Voice
 from app.utils.formatting import h
 
 SOUND_WORDS = {"гс", "голосовое", "voice"}
@@ -70,8 +71,8 @@ async def say(ctx: CommandContext, order: Order) -> None:
         pass  # only a hint that something is coming
     try:
         await ctx.services.say.say(ctx.user.id, ctx.sender, replied, order)
-    except SayError as exc:
-        raise CommandError(exc.key) from None
+    except ClipError as exc:
+        raise CommandError(f"say.{exc.reason}") from None
     # The ghost has said it: the voice message itself is not needed any more. In the chat with the bot it stays, to try other voices.
     if ctx.kind is ChatKind.BUSINESS and ctx.connection is not None and ctx.connection.can("can_delete_all_messages"):
         await ctx.sender.delete([replied.message_id])
