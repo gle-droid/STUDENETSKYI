@@ -44,7 +44,7 @@ bad = 0.05 * hiss(5, 300, 9000) + 0.022 * np.sin(2 * np.pi * 50 * t) + 0.016 * n
 for start, loud in [(0.9, 0.3), (2.35, 0.2), (2.47, 0.34), (4.2, 0.24)]:
     after = np.clip(t - start, 0, None)
     bad += (t >= start) * loud * np.exp(-after * 45) * np.sin(2 * np.pi * 75 * after)
-save("broken", bad)
+save("broken", 2.4 * bad)
 
 save("radio", 0.05 * hiss(5, 500, 3000) * (1 + 0.5 * np.sin(2 * np.pi * t * 0.6)) + 0.02 * np.sin(2 * np.pi * 600 * t) * 0.3)
 s = seconds(0.16)
@@ -64,7 +64,13 @@ breath += np.sin(np.pi * s).clip(0) ** 0.8 * (1 - 0.6 * s) * hiss(5, 220, 1300) 
 save("life", life + breath)
 
 # Microwave: 50 Hz with its overtones and the fan; the ring is a small bell.
-hum = sum(a * np.sin(2 * np.pi * f * t + p) for f, a, p in [(50, 0.5, 0), (100, 1, 1), (150, 0.25, 2), (200, 0.4, 0.5), (300, 0.2, 3), (400, 0.1, 1)])
+hum = sum(
+    a * np.sin(2 * np.pi * f * t + p)
+    for f, a, p in [(50, 0.5, 0), (100, 1, 1), (150, 0.25, 2), (200, 0.4, 0.5), (300, 0.2, 3), (400, 0.1, 1)]
+)
 save("oven", 0.075 * hum * (1 + 0.12 * np.sin(2 * np.pi * t * 0.8)) + 0.05 * hiss(5, 150, 1800))
 s = seconds(1.1)
-save("oven_ding", sum(a * np.sin(2 * np.pi * f * s) * np.exp(-s * d) for f, a, d in [(2093, 0.5, 4), (4186, 0.2, 7), (5650, 0.12, 9), (8900, 0.06, 14)]))
+save(
+    "oven_ding",
+    sum(a * np.sin(2 * np.pi * f * s) * np.exp(-s * d) for f, a, d in [(2093, 0.5, 4), (4186, 0.2, 7), (5650, 0.12, 9), (8900, 0.06, 14)]),
+)

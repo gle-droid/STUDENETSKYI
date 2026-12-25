@@ -32,25 +32,26 @@ EFFECTS = (
     Effect(
         "broken",
         ("микрофон", "мик", "broken"),
-        "highpass=f=110,equalizer=f=220:t=q:w=1:g=5,equalizer=f=1300:t=q:w=1:g=6,equalizer=f=3200:t=q:w=1.2:g=6,"
-        "volume=13dB,asoftclip=type=hard,acrusher=bits=9:mix=0.3:samples=4,lowpass=f=6500,volume=0.62",
+        # as loud as a file can be: twice over the edge, and the harsh middle is pushed up in between
+        "highpass=f=110,equalizer=f=220:t=q:w=1:g=6,equalizer=f=1500:t=q:w=1:g=6,volume=24dB,asoftclip=type=hard,"
+        "acrusher=bits=6:mix=0.45:samples=5,equalizer=f=2800:t=q:w=0.9:g=10,volume=10dB,asoftclip=type=hard,lowpass=f=9000,volume=0.95",
     ),
     Effect(
         "radio",
         ("рация", "рацию", "radio"),
-        "highpass=f=320,highpass=f=320,lowpass=f=3500,lowpass=f=3500,volume=2.4,asoftclip=type=tanh,volume=0.8",
+        "highpass=f=320,highpass=f=320,lowpass=f=3500,lowpass=f=3500,volume=2.4,asoftclip=type=tanh,volume=1.25",
         first="radio_on",
         last=("radio_off", 0.42),
     ),
     Effect(
         "life",
         ("аппарат", "жизнь", "life"),
-        "highpass=f=140,lowpass=f=3600,aecho=0.85:0.8:19:0.28,volume=1.2",
+        "highpass=f=140,lowpass=f=3600,aecho=0.85:0.8:19:0.28,volume=1.9",
     ),
     Effect(
         "oven",
         ("микроволновка", "микроволновку", "микро", "microwave"),
-        "highpass=f=160,lowpass=f=4500,aecho=0.85:0.8:11|23:0.35|0.2,tremolo=f=1:d=0.18,volume=1.2",
+        "highpass=f=160,lowpass=f=4500,aecho=0.85:0.8:11|23:0.35|0.2,tremolo=f=1:d=0.18,volume=1.9",
         last=("oven_ding", 1.0),
     ),
 )
