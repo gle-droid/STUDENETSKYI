@@ -47,6 +47,7 @@ COMMON_WRONG = [
     (".unspam", "spam.none"), (".unspam all", "spam.none"), (".unspam все", "spam.none"),
     (".bull 0", usage("bull")), (".bull 7", usage("bull")), (".bull ²", usage("bull")), (".bull del", usage("bull")),
     (".bull del ²", usage("bull")), (".bull del 99", usage("bull")), (".bull add", usage("bull")), (".bull list", "bull.list_empty"),
+    (".say", "say.reply_to_voice"), (".say эльф", usage("say")), (".say писк робот", usage("say")),
     (".sound", "sound.empty"), (".sound list", "sound.empty"), (".sound clear", "sound.empty"), (".sound нет такого", "sound.empty"),
     (".sound add", usage("sound")), (".sound add тест", "sound.add_how"), (".sound add тест https://evil.example/x.mp3", "sound.bad_link"),
     (".art list", "art.list"), (".art привет", usage("art")), (".art 🍕", usage("art")), (".art 💀 да", usage("art")),

@@ -324,6 +324,7 @@ function mouth(c, f) {
     o = clamp(f.say ?? 1);
   c.save();
   c.translate(f.mouthX ?? 0, 0.3 + (f.mouthY ?? 0));
+  c.scale(f.mouthS ?? 1, f.mouthS ?? 1);
   c.strokeStyle = c.fillStyle = INK;
   c.lineCap = c.lineJoin = 'round';
   c.lineWidth = 0.044;

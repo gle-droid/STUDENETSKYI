@@ -1,0 +1,191 @@
+"""`.say`: the ghost says the owner's voice message in a round video.
+
+The ghost is drawn beforehand (design/banners/src/say.js): app/assets/say/<look>.mp4 holds five seconds of its movement as many times
+as there are mouths. The bot listens to how loud and how high the voice is 25 times a second, takes the picture with the right mouth
+for each moment, and joins the pictures with the voice. No AI: only ffmpeg.
+
+The voice lives in a temporary folder until the video is ready and is not kept.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import shutil
+import sys
+import tempfile
+from array import array
+from dataclasses import dataclass
+from itertools import pairwise
+from pathlib import Path
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramEntityTooLarge
+from aiogram.types import FSInputFile, Message
+
+from app.integrations.telegram import UPLOAD_TIMEOUT, ChatSender, call_with_retry, download_file
+from app.services.sound_service import AUDIO_FORMATS
+
+logger = logging.getLogger(__name__)
+
+FILMS = Path(__file__).parent.parent / "assets" / "say"
+MAX_SECONDS = 60  # Telegram: a video message is up to a minute long
+MAX_VOICE = 5 * 1024 * 1024
+SIZE = 480
+FPS = 25
+MOMENTS = 5 * FPS  # pictures of the movement; it goes in a circle
+SHUT, SMALL, MIDDLE, WIDE, SMALL_ROUND, ROUND = range(6)  # the mouths, in the order of the film
+MOUTHS = 6
+RATE = 8000  # Hz: enough to follow the mouth
+WINDOW = RATE // FPS
+
+
+@dataclass(frozen=True)
+class Voice:
+    look: str
+    names: tuple[str, ...]
+    change: str = ""  # ffmpeg filters
+
+
+def _pitch(k: float) -> str:
+    """Higher or lower, but just as long."""
+    return f"asetrate={round(48000 * k)},aresample=48000,atempo={1 / k:.4f}"
+
+
+VOICES = (
+    Voice("plain", ()),
+    Voice("squeak", ("писк", "бурундук", "squeak"), _pitch(1.5)),
+    Voice("demon", ("демон", "demon"), f"{_pitch(0.7)},bass=g=6:f=110,aecho=0.8:0.7:55|90:0.3|0.2"),
+    Voice(
+        "robot",
+        ("робот", "robot"),
+        "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,treble=g=4,volume=1.6",
+    ),
+)
+BY_NAME = {name: voice for voice in VOICES for name in voice.names}
+
+
+class SayError(Exception):
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+def mouths(sound: array[int]) -> list[int]:
+    """Which mouth the ghost has at each moment: the louder, the wider; a deep sound ("o", "u") makes it round."""
+    windows = [sound[i : i + WINDOW] for i in range(0, len(sound), WINDOW)]
+    loud = [(sum(x * x for x in part) / len(part)) ** 0.5 for part in windows]
+    peak = max(sorted(loud)[int(len(loud) * 0.95)], 300.0) if loud else 300.0  # a quiet voice opens the mouth too, noise does not
+    result: list[int] = []
+    for part, level in zip(windows, loud, strict=True):
+        share = level / peak
+        if share < 0.12:
+            result.append(SHUT)
+            continue
+        turns = sum((a < 0) != (b < 0) for a, b in pairwise(part)) * FPS / 2  # about its pitch, Hz
+        if turns < 480 and share > 0.3:
+            result.append(ROUND if share > 0.6 else SMALL_ROUND)
+        else:
+            result.append(SMALL if share < 0.35 else MIDDLE if share < 0.7 else WIDE)
+    for i in range(1, len(result) - 1):  # one picture of silence between two sounds is a twitch, not a pause
+        if result[i] == SHUT and SHUT not in (result[i - 1], result[i + 1]):
+            result[i] = SMALL
+    return result
+
+
+def _split(pictures: bytes) -> list[bytes]:
+    """JPEGs that ffmpeg wrote one after another."""
+    return [b"\xff\xd8\xff" + part for part in pictures.split(b"\xff\xd8\xff")[1:]]
+
+
+class SayService:
+    def __init__(self, bot: Bot) -> None:
+        self.bot = bot
+        self._busy: set[int] = set()
+        self._slots = asyncio.Semaphore(1)  # a video takes the whole processor for some seconds: the others wait their turn
+
+    async def _ffmpeg(self, *args: str, data: bytes | None = None, seconds: float = 90) -> bytes:
+        process = await asyncio.create_subprocess_exec(
+            *("ffmpeg", "-v", "error", "-y", *args),
+            stdin=asyncio.subprocess.PIPE if data is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            out, err = await asyncio.wait_for(process.communicate(data), timeout=seconds)
+        except TimeoutError:
+            raise SayError("say.failed") from None
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+        if process.returncode != 0:
+            logger.warning(".say: ffmpeg failed: %s", err[-200:].decode(errors="replace"))
+            raise SayError("say.failed")
+        return out
+
+    async def make(self, voice: bytes, how: Voice, folder: Path) -> tuple[Path, int]:
+        """The round video and how many seconds it lasts."""
+        if shutil.which("ffmpeg") is None:
+            raise SayError("say.no_ffmpeg")
+        spoken, film = folder / "voice.m4a", folder / "say.mp4"
+        filters = ",".join(part for part in ("aresample=48000", "highpass=f=70", how.change, "dynaudnorm=f=250:g=15:p=0.9") if part)
+        safe = ("-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS)
+        heard = await self._ffmpeg(
+            *(*safe, "-i", "pipe:0", "-vn", "-filter_complex", f"[0:a]{filters},asplit[a][b]"),
+            *("-map", "[a]", "-t", str(MAX_SECONDS), "-ac", "1", "-c:a", "aac", "-b:a", "96k", str(spoken)),
+            *("-map", "[b]", "-t", str(MAX_SECONDS), "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1"),
+            data=voice,
+        )
+        sound = array("h", heard[: len(heard) // 2 * 2])
+        if sys.byteorder == "big":
+            sound.byteswap()
+        if len(sound) < WINDOW * 5:
+            raise SayError("say.failed")
+        chosen = await asyncio.to_thread(mouths, sound)
+        source = str(FILMS / f"{how.look}.mp4")
+        pictures = _split(await self._ffmpeg("-threads", "1", "-i", source, "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"))
+        if len(pictures) != MOMENTS * MOUTHS:
+            logger.error(".say: %s has %s pictures", source, len(pictures))
+            raise SayError("say.failed")
+        await self._ffmpeg(
+            *("-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "pipe:0", "-i", str(spoken)),
+            *("-map", "0:v", "-map", "1:a", "-c:a", "copy", "-shortest", "-vf", "scale=out_range=tv,format=yuv420p"),
+            *("-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-movflags", "+faststart", str(film)),
+            data=b"".join(pictures[mouth * MOMENTS + i % MOMENTS] for i, mouth in enumerate(chosen)),
+        )
+        return film, max(1, min(MAX_SECONDS, round(len(sound) / RATE)))
+
+    async def say(self, user_id: int, sender: ChatSender, message: Message, how: Voice) -> None:
+        """Send the ghost that says this voice message to the chat."""
+        if user_id in self._busy:
+            raise SayError("say.busy")
+        self._busy.add(user_id)
+        try:
+            await self._say(sender, message, how)
+        finally:
+            self._busy.discard(user_id)
+
+    async def _say(self, sender: ChatSender, message: Message, how: Voice) -> None:
+        assert message.voice is not None
+        try:
+            buffer = await download_file(self.bot, message.voice.file_id, max_size=MAX_VOICE)
+        except TelegramEntityTooLarge:
+            raise SayError("say.too_long") from None
+        if buffer is None:
+            raise SayError("say.failed")
+        with tempfile.TemporaryDirectory(prefix="ghostbox-say-") as folder:
+            async with self._slots:
+                film, seconds = await self.make(buffer.read(), how, Path(folder))
+            await sender.send_action("upload_video_note")
+            await call_with_retry(
+                lambda: self.bot.send_video_note(
+                    chat_id=sender.chat_id,
+                    video_note=FSInputFile(film),
+                    duration=seconds,
+                    length=SIZE,
+                    business_connection_id=sender.business_connection_id,
+                    request_timeout=UPLOAD_TIMEOUT,
+                ),
+                max_flood_wait=sender.max_flood_wait,
+            )

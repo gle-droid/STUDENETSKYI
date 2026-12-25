@@ -39,6 +39,7 @@ from app.services.rhyme_service import RhymeMode
 from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
 from app.services.role_mode import RoleMode
+from app.services.say_service import SayService
 from app.services.settings_service import SettingsService
 from app.services.sokrat_service import SokratService
 from app.services.sound_service import SoundService
@@ -70,6 +71,7 @@ class Services:
     rhyme_mode: RhymeMode
     role_mode: RoleMode
     sound: SoundService
+    say: SayService
     business: BusinessService
     modes: ChatModes
     switch: FeatureSwitch
@@ -156,6 +158,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         sound=SoundService(bot, settings),
+        say=SayService(bot),
         business=business,
         modes=modes,
         switch=switch,

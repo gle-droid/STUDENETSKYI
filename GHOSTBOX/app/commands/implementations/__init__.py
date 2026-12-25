@@ -13,6 +13,7 @@ from app.commands.implementations import (
     groups,
     humor,
     messages,
+    say,
     sound,
     stalk,
     tools,
@@ -28,6 +29,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     ai.register(registry)
     troll.register(registry)
     humor.register(registry)
+    say.register(registry)
     sound.register(registry)
     art.register(registry)
     messages.register(registry)
