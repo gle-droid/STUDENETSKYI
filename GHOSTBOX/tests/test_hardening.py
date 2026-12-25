@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from app.database.models import ActionLog, AIUsage, StoredMessage
 from app.database.repositories import AIUsageRepo
 from app.integrations.ai_provider import AIQuotaExceeded, AIResponse
+from app.integrations.telegram import notify_user
 from app.middlewares.context import ThrottleMiddleware
 from app.services.chat_modes import ECHO, VANISH
 from app.services.sound_service import SoundError, SoundService, to_voice
@@ -259,3 +260,41 @@ async def test_sql_errors_do_not_show_personal_data(app: App) -> None:
         async with app.services.db.session() as s:
             await s.execute(text("INSERT INTO nowhere VALUES (:name)"), {"name": "Марина"})
     assert "Марина" not in str(error.value)
+
+
+async def test_coming_back_gives_no_second_trial_and_no_second_referral_bonus(app: App) -> None:
+    """Blocks the bot, deletes the data, starts again by an invite link, again and again: nothing is given twice."""
+    await app.partner.send("/start")
+    friend = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    assert friend is not None
+    await app.owner.send(f"/start ref_{friend.id}")
+    mine, theirs = await app.services.pro.until((await _owner(app)).id), await app.services.pro.until(friend.id)
+    for wipe in (False, True, True):
+        user = await _owner(app)
+        if wipe:
+            await app.services.privacy.wipe_user(user.id)
+        else:
+            with app.env.blocked(chat_id=OWNER_ID):
+                await notify_user(app.env.bot, OWNER_ID, "ты тут?")
+        for start in ("/start", f"/start ref_{friend.id}"):
+            await app.owner.send(start)
+        assert await app.services.pro.until((await _owner(app)).id) == mine
+        assert await app.services.pro.until(friend.id) == theirs
+    assert (await app.services.settings.prefs(friend.id)).get("ref.count") == 1
+
+    # When the days are over, starting again does not bring them back either.
+    user = await _owner(app)
+    await app.services.settings.set(user.id, "pro.until", 1)
+    await app.services.privacy.wipe_user(user.id)
+    await app.owner.send(f"/start ref_{friend.id}")
+    assert not await app.services.pro.has_access((await _owner(app)).id, OWNER_ID)
+
+
+async def test_a_new_inviter_record_does_not_open_five_more_bonuses(app: App) -> None:
+    await app.owner.send("/start")
+    await app.services.settings.set((await _owner(app)).id, "ref.count", app.config.ref_max_rewards)
+    await app.services.privacy.wipe_user((await _owner(app)).id)
+    owner = await _owner(app)
+    before = await app.services.pro.until(owner.id)
+    await app.partner.send(f"/start ref_{owner.id}")
+    assert await app.services.pro.until(owner.id) == before
