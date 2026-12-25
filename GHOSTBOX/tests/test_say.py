@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import DeleteBusinessMessages, SendVideoNote
+from aiogram.methods import DeleteBusinessMessages, SendVideoNote, SendVoice
 from aiogram.types import FSInputFile, MessageOriginHiddenUser, Voice
 
 from app.services import say_service
@@ -54,8 +54,8 @@ def films(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
     sent: list[bytes] = []
     make = say_service.SayService.make
 
-    async def remember(self: say_service.SayService, voice: bytes, how: say_service.Voice, folder: Path) -> tuple[Path, int]:
-        film, seconds = await make(self, voice, how, folder)
+    async def remember(self: say_service.SayService, voice: bytes, how: say_service.Voice, folder: Path, **kind: bool) -> tuple[Path, int]:
+        film, seconds = await make(self, voice, how, folder, **kind)
         sent.append(film.read_bytes())
         return film, seconds
 
@@ -107,6 +107,22 @@ async def test_the_voice_message_becomes_a_round_video(chat: App, films: list[by
     assert codecs == ["h264", "aac"] and 1.0 < seconds < 1.5
 
 
+@pytest.mark.parametrize("always", [False, True])
+async def test_it_can_stay_a_voice_message(chat: App, films: list[bytes], always: bool) -> None:
+    owner = chat.owner_in_business_chat()
+    if always:
+        await owner.send(".say гс демон")
+        assert "станет голосовым с другим голосом, голос «демон»" in dm_texts(chat)[-1]
+    await record(chat)
+    voice_id = [message for message in owner.chat.messages if message.voice][-1].message_id
+    if not always:
+        await reply(chat, ".say демон гс")
+    await until(lambda: [voice_id] in [call.message_ids for call in chat.env.calls.all(DeleteBusinessMessages)], seconds=20)
+    (sent,) = chat.env.calls.all(SendVoice)  # and the bot does not change its own voice message again
+    assert (sent.chat_id, sent.business_connection_id, sent.duration) == (PARTNER_ID, CONNECTION_ID, 1)
+    assert films[0].startswith(b"OggS") and not chat.env.calls.all(SendVideoNote)
+
+
 async def test_only_ones_own_voice(chat: App) -> None:
     partner = chat.partner_in_business_chat()
     voice = Voice(file_id="mine", file_unique_id="u", duration=1)
@@ -123,7 +139,7 @@ async def test_only_ones_own_voice(chat: App) -> None:
 async def test_longer_than_a_minute(chat: App) -> None:
     await record(chat, seconds=61)
     await reply(chat, ".say")
-    assert "не длиннее минуты" in dm_texts(chat)[-1] and not chat.env.calls.all(SendVideoNote)
+    assert "Не длиннее минуты" in dm_texts(chat)[-1] and not chat.env.calls.all(SendVideoNote)
 
 
 @pytest.mark.parametrize("reason", ["forbidden", "not sound"])
@@ -135,7 +151,7 @@ async def test_the_voice_message_stays_when_it_did_not_work(chat: App, reason: s
     await record(chat)
     voice_id = chat.owner_in_business_chat().chat.messages[-1].message_id
     await reply(chat, ".say")
-    assert ("запретил" if reason == "forbidden" else "не получился") in dm_texts(chat)[-1]
+    assert ("запретил" if reason == "forbidden" else "Не получилось") in dm_texts(chat)[-1]
     assert [voice_id] not in [call.message_ids for call in chat.env.calls.all(DeleteBusinessMessages)]
     assert not any(turn.locked() for turn in chat.services.say._turns.values()), "the next one is not refused"
 
@@ -153,9 +169,9 @@ async def test_switched_on_it_turns_every_own_voice_message(chat: App, monkeypat
     looks: list[str] = []
     make = say_service.SayService.make
 
-    async def seen(self: say_service.SayService, voice: bytes, how: say_service.Voice, folder: Path) -> tuple[Path, int]:
+    async def seen(self: say_service.SayService, voice: bytes, how: say_service.Voice, folder: Path, **kind: bool) -> tuple[Path, int]:
         looks.append(how.look)
-        return await make(self, voice, how, folder)
+        return await make(self, voice, how, folder, **kind)
 
     monkeypatch.setattr(say_service.SayService, "make", seen)
     owner = chat.owner_in_business_chat()
@@ -184,7 +200,7 @@ async def test_switched_on_a_failure_keeps_the_voice_message(chat: App) -> None:
     chat.env.world.files["mine"] = b"not a voice at all" * 50
     deleted = len(chat.env.calls.all(DeleteBusinessMessages))
     await record(chat)
-    await until(lambda: "не получился" in dm_texts(chat)[-1])
+    await until(lambda: "Не получилось" in dm_texts(chat)[-1])
     assert len(chat.env.calls.all(DeleteBusinessMessages)) == deleted
 
 

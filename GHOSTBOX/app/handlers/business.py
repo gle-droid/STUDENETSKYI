@@ -39,7 +39,7 @@ from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
 from app.services.profanity import has_profanity
-from app.services.say_service import BY_LOOK, MAX_SECONDS, VOICES, SayError, is_own
+from app.services.say_service import MAX_SECONDS, Order, SayError, is_own
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.services.update_order import Turn
@@ -306,12 +306,12 @@ async def _say_instead(services: Services, bot: Bot, info: ConnectionInfo, user:
     if not enabled or not info.can("can_reply") or not info.can("can_delete_all_messages"):
         return False
     sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
-    how = BY_LOOK.get(str(config.get("voice")), VOICES[0])
+    order = Order.saved(config)
 
     async def replace() -> None:
         try:
-            await _hint(sender)
-            sent = await services.say.say(user.id, sender, message, how, wait=True)
+            await _hint(sender, order)
+            sent = await services.say.say(user.id, sender, message, order, wait=True)
         except (SayError, TelegramAPIError, FloodWaitTooLong) as exc:
             logger.warning(".say: the voice message stays: %s", exc)
             if prefs.keeps_messages:
@@ -328,9 +328,9 @@ async def _say_instead(services: Services, bot: Bot, info: ConnectionInfo, user:
     return True
 
 
-async def _hint(sender: ChatSender) -> None:
+async def _hint(sender: ChatSender, order: Order) -> None:
     with contextlib.suppress(*SEND_ERRORS):
-        await sender.send_action("record_video_note")
+        await sender.send_action("record_voice" if order.sound_only else "record_video_note")
 
 
 @router.business_message()

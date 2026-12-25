@@ -10,25 +10,42 @@ from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
 from app.integrations.telegram import SEND_ERRORS
 from app.services.chat_modes import SAY
-from app.services.say_service import BY_NAME, MAX_SECONDS, VOICES, SayError, Voice, is_own
+from app.services.say_service import BY_NAME, MAX_SECONDS, VOICES, Order, SayError, Voice, is_own
 from app.utils.formatting import h
 
+SOUND_WORDS = {"гс", "голосовое", "voice"}
+VIDEO_WORDS = {"кружок", "circle"}
 
-def parse_say(parsed: ParsedCommand) -> Voice:
-    values = [token.value.lower() for token in parsed.tokens]
-    if not values:
-        return VOICES[0]
-    if len(values) > 1 or values[0] not in BY_NAME:
+
+def parse_say(parsed: ParsedCommand) -> Order:
+    """A voice and what must come, in any order, each at most once: `.say демон гс`."""
+    voices: list[Voice] = []
+    kinds: list[bool] = []
+    for value in (token.value.lower() for token in parsed.tokens):
+        if value in BY_NAME:
+            voices.append(BY_NAME[value])
+        elif value in SOUND_WORDS | VIDEO_WORDS:
+            kinds.append(value in SOUND_WORDS)
+        else:
+            raise UsageError("usage.say")
+    if len(voices) > 1 or len(kinds) > 1:
         raise UsageError("usage.say")
-    return BY_NAME[values[0]]
+    return Order(voices[0] if voices else VOICES[0], bool(kinds and kinds[0]))
 
 
-async def _switch_on(ctx: CommandContext, how: Voice) -> None:
-    """From now on every voice message of the owner in this chat turns into a round video."""
+async def _switch_on(ctx: CommandContext, order: Order) -> None:
+    """From now on every voice message of the owner in this chat turns into a round video or a voice message of the ghost."""
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
         raise CommandError("say.no_rights")  # the voice messages would stay next to the videos
-    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, SAY, True, {"voice": how.look})
-    await ctx.reply_dm(ctx.t("say.on", chat=h(ctx.chat_title), voice=ctx.t(f"say.voice_{how.look}")))
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, SAY, True, order.to_save())
+    await ctx.reply_dm(
+        ctx.t(
+            "say.on",
+            chat=h(ctx.chat_title),
+            kind=ctx.t("say.as_sound" if order.sound_only else "say.as_video"),
+            voice=ctx.t(f"say.voice_{order.voice.look}"),
+        )
+    )
 
 
 async def unsay(ctx: CommandContext, _: None) -> None:
@@ -36,10 +53,10 @@ async def unsay(ctx: CommandContext, _: None) -> None:
     await ctx.reply_dm(ctx.t("say.off" if enabled else "say.already_off", chat=h(ctx.chat_title)))
 
 
-async def say(ctx: CommandContext, how: Voice) -> None:
+async def say(ctx: CommandContext, order: Order) -> None:
     replied = ctx.message.reply_to_message
     if replied is None and ctx.kind is ChatKind.BUSINESS:
-        await _switch_on(ctx, how)
+        await _switch_on(ctx, order)
         return
     if replied is None or replied.voice is None:
         raise CommandError("say.reply_to_voice")
@@ -48,11 +65,11 @@ async def say(ctx: CommandContext, how: Voice) -> None:
     if replied.voice.duration > MAX_SECONDS:
         raise CommandError("say.too_long")
     try:
-        await ctx.sender.send_action("record_video_note")
+        await ctx.sender.send_action("record_voice" if order.sound_only else "record_video_note")
     except SEND_ERRORS:
         pass  # only a hint that something is coming
     try:
-        await ctx.services.say.say(ctx.user.id, ctx.sender, replied, how)
+        await ctx.services.say.say(ctx.user.id, ctx.sender, replied, order)
     except SayError as exc:
         raise CommandError(exc.key) from None
     # The ghost has said it: the voice message itself is not needed any more. In the chat with the bot it stays, to try other voices.

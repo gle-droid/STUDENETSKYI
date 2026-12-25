@@ -18,6 +18,7 @@ from array import array
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 from weakref import WeakValueDictionary
 
 from aiogram import Bot
@@ -68,6 +69,21 @@ VOICES = (  # the treble brings back the consonants, without them the words are 
 )
 BY_LOOK = {voice.look: voice for voice in VOICES}
 BY_NAME = {name: voice for voice in VOICES for name in voice.names}
+
+
+@dataclass(frozen=True)
+class Order:
+    """What must come instead of the voice message."""
+
+    voice: Voice = VOICES[0]
+    sound_only: bool = False  # a voice message again, not a round video
+
+    @classmethod
+    def saved(cls, config: dict[str, Any]) -> Order:
+        return cls(BY_LOOK.get(str(config.get("voice")), VOICES[0]), config.get("sound_only") is True)
+
+    def to_save(self) -> dict[str, Any]:
+        return {"voice": self.voice.look, "sound_only": self.sound_only}
 
 
 class SayError(Exception):
@@ -137,16 +153,17 @@ class SayService:
             raise SayError("say.failed")
         return out
 
-    async def make(self, voice: bytes, how: Voice, folder: Path) -> tuple[Path, int]:
-        """The round video and how many seconds it lasts."""
+    async def make(self, voice: bytes, how: Voice, folder: Path, *, sound_only: bool = False) -> tuple[Path, int]:
+        """The round video, or only the changed voice, and how many seconds it lasts."""
         if shutil.which("ffmpeg") is None:
             raise SayError("say.no_ffmpeg")
-        spoken, film = folder / "voice.m4a", folder / "say.mp4"
+        spoken, film = folder / ("voice.ogg" if sound_only else "voice.m4a"), folder / "say.mp4"
+        codec = ("-c:a", "libopus", "-b:a", "48k") if sound_only else ("-c:a", "aac", "-b:a", "128k")
         filters = f"aresample=48000,highpass=f=80,{how.change},dynaudnorm=f=250:g=15:p=0.9:m=6"
         safe = ("-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS)
         heard = await self._ffmpeg(
             *(*safe, "-i", "pipe:0", "-vn", "-filter_complex", f"[0:a]{filters},asplit[a][b]"),
-            *("-map", "[a]", "-t", str(MAX_SECONDS), "-ac", "1", "-c:a", "aac", "-b:a", "128k", str(spoken)),
+            *("-map", "[a]", "-t", str(MAX_SECONDS), "-ac", "1", *codec, str(spoken)),
             *("-map", "[b]", "-t", str(MAX_SECONDS), "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1"),
             data=voice,
         )
@@ -155,6 +172,9 @@ class SayService:
             sound.byteswap()
         if len(sound) < WINDOW * 5:
             raise SayError("say.failed")
+        seconds = max(1, min(MAX_SECONDS, round(len(sound) / RATE)))
+        if sound_only:
+            return spoken, seconds
         chosen = await asyncio.to_thread(mouths, sound)
         source = str(FILMS / f"{how.look}.mp4")
         pictures = _split(await self._ffmpeg("-threads", "1", "-i", source, "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"))
@@ -167,22 +187,22 @@ class SayService:
             *("-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2", "-movflags", "+faststart", str(film)),
             data=b"".join(pictures[mouth * MOMENTS + i % MOMENTS] for i, mouth in enumerate(chosen)),
         )
-        return film, max(1, min(MAX_SECONDS, round(len(sound) / RATE)))
+        return film, seconds
 
-    async def say(self, user_id: int, sender: ChatSender, message: Message, how: Voice, *, wait: bool = False) -> Message:
+    async def say(self, user_id: int, sender: ChatSender, message: Message, order: Order, *, wait: bool = False) -> Message:
         """Send the ghost that says this voice message to the chat. `wait`: after the videos that are being made already."""
         turn = self._turns.setdefault(user_id, asyncio.Lock())
         if turn.locked() and not wait:
             raise SayError("say.busy")
         async with turn:
             try:
-                return await self._say(sender, message, how)
+                return await self._say(sender, message, order)
             except TelegramBadRequest as exc:
                 if "VOICE_MESSAGES_FORBIDDEN" in str(exc):
                     raise SayError("say.forbidden") from None
                 raise
 
-    async def _say(self, sender: ChatSender, message: Message, how: Voice) -> Message:
+    async def _say(self, sender: ChatSender, message: Message, order: Order) -> Message:
         assert message.voice is not None
         try:
             buffer = await download_file(self.bot, message.voice.file_id, max_size=MAX_VOICE)
@@ -194,7 +214,19 @@ class SayService:
         answered = ReplyParameters(message_id=replied.message_id, allow_sending_without_reply=True) if replied else None
         with tempfile.TemporaryDirectory(prefix="ghostbox-say-") as folder:
             async with self._slots:
-                film, seconds = await self.make(buffer.read(), how, Path(folder))
+                film, seconds = await self.make(buffer.read(), order.voice, Path(folder), sound_only=order.sound_only)
+            if order.sound_only:
+                return await call_with_retry(
+                    lambda: self.bot.send_voice(
+                        chat_id=sender.chat_id,
+                        voice=FSInputFile(film),
+                        duration=seconds,
+                        reply_parameters=answered,
+                        business_connection_id=sender.business_connection_id,
+                        request_timeout=UPLOAD_TIMEOUT,
+                    ),
+                    max_flood_wait=sender.max_flood_wait,
+                )
             await sender.send_action("upload_video_note")
             return await call_with_retry(
                 lambda: self.bot.send_video_note(
