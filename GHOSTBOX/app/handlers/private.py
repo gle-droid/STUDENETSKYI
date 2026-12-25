@@ -22,7 +22,7 @@ from app.handlers.states import GhostInput
 from app.i18n import t
 from app.integrations.telegram import ChatSender
 from app.keyboards.callbacks import GhostCb, SoundCb
-from app.services.chat_modes import ECHO, GHOST, MIC, SAY, SOKRAT
+from app.services.chat_modes import ECHO, GHOST, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
 from app.services.notify import TaskTarget
@@ -73,10 +73,8 @@ async def on_private_message(
         return
 
     handled = False
-    if message.voice or message.video_note:
-        refusal = await start_refusal(services, user, lang, SAY if message.voice else MIC)
-        sender = ChatSender(bot, message.chat.id, max_flood_wait=30)
-        handled = refusal is None and await remake(services, user, message, sender, lang)
+    if (message.voice or message.video_note) and await services.pro.has_access(user.id, user.telegram_id):
+        handled = await remake(services, user, message, ChatSender(bot, message.chat.id, max_flood_wait=30), lang)
     if await services.modes.is_active(user.id, message.chat.id, ECHO):
         await services.echo.handle_incoming(user.id, ChatSender(bot, message.chat.id), message)
         handled = True

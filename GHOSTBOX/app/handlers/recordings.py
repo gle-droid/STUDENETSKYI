@@ -28,13 +28,14 @@ async def _maker(services: Services, user: User, message: Message) -> tuple[str,
     recorded = message.voice or message.video_note
     if recorded is None or recorded.duration > MAX_SECONDS or not is_own(message, user.telegram_id):
         return None
-    feature = SAY if message.voice else MIC
-    enabled, config = await services.modes.active(user.id, message.chat.id, feature)
+    if message.voice:
+        enabled, config = await services.modes.active(user.id, message.chat.id, SAY)
+        if enabled:
+            order = Order.saved(config)
+            return SAY, lambda sender: services.say.say(user.id, sender, message, order, wait=True)
+    enabled, config = await services.modes.active(user.id, message.chat.id, MIC)
     if not enabled:
         return None
-    if feature == SAY:
-        order = Order.saved(config)
-        return SAY, lambda sender: services.say.say(user.id, sender, message, order, wait=True)
     effect = BY_NAME.get(str(config.get("name")), EFFECTS[0])
     return MIC, lambda sender: services.mic.change(user.id, sender, message, effect, wait=True)
 
@@ -67,6 +68,7 @@ async def remake(
             reason = exc.reason if isinstance(exc, ClipError) else "failed"
             await notify_user(sender.bot, user.telegram_id, t(lang, f"{feature}.{reason}"))
             return
+        logger.info(".%s: sent instead of a %s", feature, message.content_type)
         if done is not None:
             await done(sent)
 

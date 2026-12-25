@@ -100,7 +100,7 @@ GROUP_CASES = [
         "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
         "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic",
     )],
-    (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_video"),
+    (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),
     (".mute @oleg 1h", "mute.cannot_self"), (".mute @petya 1h спам", "mute.done_reason"), (".unmute @petya", "mute.unmuted"),
     (".mute 3003 1h", "mute.done"), (".unmute @petya", "mute.unmuted"), (".unmute", "usage.target"),

@@ -1,4 +1,4 @@
-"""`.mic`: the owner's own round video with another sound: a terrible microphone, a walkie-talkie, life support or a microwave.
+"""`.mic`: the owner's own recording with another sound: a terrible microphone, a walkie-talkie, life support or a microwave.
 
 The picture is copied as it is. The sounds next to the voice are made beforehand (design/mic) and lie in app/assets/mic.
 """
@@ -13,10 +13,11 @@ from pathlib import Path
 from aiogram.types import Message
 
 from app.integrations.telegram import ChatSender
-from app.services.clips import MAX_SECONDS, ClipError, ClipMaker
+from app.services.clips import MAX_SECONDS, SIZE, ClipError, ClipMaker
+from app.services.sound_service import AUDIO_FORMATS
 
 ASSETS = Path(__file__).parent.parent / "assets" / "mic"
-MAX_VIDEO = 20 * 1024 * 1024  # what a bot may download
+MAX_FILE = 20 * 1024 * 1024  # what a bot may download
 
 
 @dataclass(frozen=True)
@@ -63,25 +64,27 @@ class MicService:
     def __init__(self, clips: ClipMaker) -> None:
         self.clips = clips
 
-    async def make(self, video: bytes, effect: Effect, folder: Path) -> tuple[Path, int]:
-        """The round video with the new sound and how many seconds it lasts."""
-        source, film = folder / "source.mp4", folder / "mic.mp4"
-        source.write_bytes(video)
-        safe = ("-protocol_whitelist", "file", "-format_whitelist", "mov")
+    async def make(self, recording: bytes, effect: Effect, folder: Path, *, sound_only: bool = False) -> tuple[Path, int]:
+        """The round video or the voice message with the new sound and how many seconds it lasts."""
+        source, result = folder / "source", folder / ("mic.ogg" if sound_only else "mic.mp4")
+        source.write_bytes(recording)
+        safe = ("-protocol_whitelist", "file", "-format_whitelist", AUDIO_FORMATS if sound_only else "mov")
         shown = ("-show_entries", "format=duration:stream=codec_type", "-of", "json")
         found = json.loads(await self.clips.run("ffprobe", *safe, *shown, str(source), seconds=20))
         kinds = [stream.get("codec_type") for stream in found.get("streams", [])]
         length = min(float(MAX_SECONDS), float(found.get("format", {}).get("duration") or 0))
-        if "video" not in kinds or length < 0.3:
+        if ("video" not in kinds and not sound_only) or length < 0.3:
             raise ClipError("failed")
         if "audio" not in kinds:
             raise ClipError("silent")
         inputs, graph = self._sound(effect, length)
+        picture = () if sound_only else ("-map", "0:v:0", "-c:v", "copy", "-movflags", "+faststart")
+        codec = ("-c:a", "libopus", "-b:a", "64k") if sound_only else ("-c:a", "aac", "-b:a", "96k")
         await self.clips.run(
-            *("ffmpeg", "-y", *safe, "-i", str(source), *inputs, "-filter_complex", graph, "-map", "0:v:0", "-map", "[sound]"),
-            *("-t", f"{length:.3f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-ac", "1", "-movflags", "+faststart", str(film)),
+            *("ffmpeg", "-y", *safe, "-i", str(source), *inputs, "-filter_complex", graph, *picture, "-map", "[sound]"),
+            *("-t", f"{length:.3f}", *codec, "-ac", "1", str(result)),
         )
-        return film, max(1, round(length))
+        return result, max(1, round(length))
 
     @staticmethod
     def _sound(effect: Effect, length: float) -> tuple[list[str], str]:
@@ -105,11 +108,14 @@ class MicService:
         return inputs, ";".join(steps)
 
     async def change(self, user_id: int, sender: ChatSender, message: Message, effect: Effect, *, wait: bool = False) -> Message:
-        """Send this round video with the new sound to the chat."""
-        assert message.video_note is not None
+        """Send this round video or voice message with the new sound to the chat."""
+        recorded = message.video_note or message.voice
+        assert recorded is not None
+        sound_only = message.video_note is None
         async with self.clips.turn(user_id, wait=wait):
-            video = await self.clips.download(message.video_note.file_id, MAX_VIDEO)
+            recording = await self.clips.download(recorded.file_id, MAX_FILE)
             with tempfile.TemporaryDirectory(prefix="ghostbox-mic-") as folder:
                 async with self.clips.slot:
-                    film, seconds = await self.make(video, effect, Path(folder))
-                return await self.clips.send(sender, message, film, seconds, size=message.video_note.length)
+                    result, seconds = await self.make(recording, effect, Path(folder), sound_only=sound_only)
+                size = message.video_note.length if message.video_note else SIZE
+                return await self.clips.send(sender, message, result, seconds, sound_only=sound_only, size=size)

@@ -9,7 +9,7 @@ from app.commands.implementations.common import here, no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature
 from app.integrations.telegram import SEND_ERRORS
-from app.services.chat_modes import SAY
+from app.services.chat_modes import MIC, SAY
 from app.services.clips import MAX_SECONDS, ClipError, is_own
 from app.services.say_service import BY_NAME, VOICES, Order, Voice
 from app.utils.formatting import h
@@ -38,6 +38,7 @@ async def _switch_on(ctx: CommandContext, order: Order) -> None:
     """From now on every voice message of the owner in this chat turns into a round video or a voice message of the ghost."""
     if ctx.kind is ChatKind.BUSINESS and (ctx.connection is None or not ctx.connection.can("can_delete_all_messages")):
         raise CommandError("say.no_rights")  # the voice messages would stay next to the videos
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MIC, False)  # both want the voice messages: the last command wins
     await ctx.services.modes.set(ctx.user.id, ctx.chat_id, SAY, True, order.to_save())
     await ctx.reply_dm(
         ctx.t(
