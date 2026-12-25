@@ -39,18 +39,12 @@ def save(name: str, sound: np.ndarray) -> None:
 
 
 t = seconds(5)
-# Broken microphone: the voice goes away at these moments, and there it crackles.
-CUTS = [(0.62, 0.88), (1.55, 1.68), (1.76, 1.9), (2.7, 3.1), (3.95, 4.06), (4.14, 4.42)]
-gate, crackle = np.ones(len(t)), 0.012 * hiss(5, 200, 9000)
-for start, end in CUTS:
-    inside = (t >= start) & (t < end)
-    gate[inside] = 0
-    crackle[inside] += 0.3 * hiss(5, 300, 11000)[inside] * (noise.random(len(t))[inside] > 0.55)
-    for edge in (start, end):
-        after = np.clip(t - edge, 0, None)
-        crackle += (t >= edge) * 0.75 * np.exp(-after * 260) * np.sin(2 * np.pi * 95 * after + 1)
-save("broken_gate", np.convolve(gate, np.ones(48) / 48, "same"))
-save("broken", crackle)
+# A terrible microphone: it hisses, hums from the socket, and somebody keeps knocking against it.
+bad = 0.05 * hiss(5, 300, 9000) + 0.022 * np.sin(2 * np.pi * 50 * t) + 0.016 * np.sign(np.sin(2 * np.pi * 100 * t))
+for start, loud in [(0.9, 0.3), (2.35, 0.2), (2.47, 0.34), (4.2, 0.24)]:
+    after = np.clip(t - start, 0, None)
+    bad += (t >= start) * loud * np.exp(-after * 45) * np.sin(2 * np.pi * 75 * after)
+save("broken", bad)
 
 save("radio", 0.05 * hiss(5, 500, 3000) * (1 + 0.5 * np.sin(2 * np.pi * t * 0.6)) + 0.02 * np.sin(2 * np.pi * 600 * t) * 0.3)
 s = seconds(0.16)

@@ -1,4 +1,4 @@
-"""`.mic`: the owner's own round video with another sound: a broken microphone, a walkie-talkie, life support or a microwave.
+"""`.mic`: the owner's own round video with another sound: a terrible microphone, a walkie-talkie, life support or a microwave.
 
 The picture is copied as it is. The sounds next to the voice are made beforehand (design/mic) and lie in app/assets/mic.
 """
@@ -23,35 +23,34 @@ MAX_VIDEO = 20 * 1024 * 1024  # what a bot may download
 class Effect:
     name: str
     words: tuple[str, ...]
-    voice: str  # ffmpeg filters
+    voice: str  # ffmpeg filters; never its height: it must stay the voice of the person
     first: str = ""  # a sound at the beginning
     last: tuple[str, float] | None = None  # a sound at the end and how many seconds it needs
-    gate: str = ""  # where the voice breaks off
 
 
 EFFECTS = (
     Effect(
         "broken",
         ("микрофон", "мик", "broken"),
-        "highpass=f=180,lowpass=f=5200,acrusher=bits=7:mix=0.45:samples=3,volume=1.3",
-        gate="broken_gate",
+        "highpass=f=110,equalizer=f=220:t=q:w=1:g=5,equalizer=f=1300:t=q:w=1:g=6,equalizer=f=3200:t=q:w=1.2:g=6,"
+        "volume=13dB,asoftclip=type=hard,acrusher=bits=9:mix=0.3:samples=4,lowpass=f=6500,volume=0.62",
     ),
     Effect(
         "radio",
         ("рация", "рацию", "radio"),
-        "highpass=f=420,highpass=f=420,lowpass=f=2900,lowpass=f=2900,volume=3,asoftclip=type=tanh,volume=0.75",
+        "highpass=f=320,highpass=f=320,lowpass=f=3500,lowpass=f=3500,volume=2.4,asoftclip=type=tanh,volume=0.8",
         first="radio_on",
         last=("radio_off", 0.42),
     ),
     Effect(
         "life",
         ("аппарат", "жизнь", "life"),
-        "highpass=f=140,lowpass=f=2300,aecho=0.8:0.75:19:0.38,volume=1.25",
+        "highpass=f=140,lowpass=f=3600,aecho=0.85:0.8:19:0.28,volume=1.2",
     ),
     Effect(
         "oven",
         ("микроволновка", "микроволновку", "микро", "microwave"),
-        "highpass=f=160,lowpass=f=3000,aecho=0.8:0.8:11|23:0.45|0.3,tremolo=f=1:d=0.25,volume=1.2",
+        "highpass=f=160,lowpass=f=4500,aecho=0.85:0.8:11|23:0.35|0.2,tremolo=f=1:d=0.18,volume=1.2",
         last=("oven_ding", 1.0),
     ),
 )
@@ -94,11 +93,7 @@ class MicService:
 
         loop = ("-stream_loop", "-1")
         steps = [f"[0:a]aresample=48000,aformat=channel_layouts=mono,highpass=f=80,dynaudnorm=f=250:g=15:p=0.9:m=6,{effect.voice}[voice]"]
-        together = ["[voice]"]
-        if effect.gate:
-            steps.append(f"[voice]{add(effect.gate, *loop)}amultiply[cut]")
-            together = ["[cut]"]
-        together.append(add(effect.name, *loop))
+        together = ["[voice]", add(effect.name, *loop)]
         if effect.first:
             together.append(add(effect.first))
         if effect.last:
