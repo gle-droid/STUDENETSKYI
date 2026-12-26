@@ -171,7 +171,7 @@ async def test_a_made_up_referral_link_only_opens_the_menu(app: App, errors_logg
     user = await app.services.users.get_by_telegram_id(PARTNER_ID)
     assert user is not None
     assert (await app.services.settings.prefs(user.id)).get("ref.by") == 0
-    assert t("ru", "menu.settings") in [b.text for b in buttons_of(last_menu(app, PARTNER_ID))], "the menu is shown"
+    assert t("ru", "menu.functions") in [b.text for b in buttons_of(last_menu(app, PARTNER_ID))], "the menu is shown"
     assert not errors_logged
 
 

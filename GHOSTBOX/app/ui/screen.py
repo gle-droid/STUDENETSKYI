@@ -31,6 +31,8 @@ from aiogram.types import (
     InputRichMessage,
     Message,
     RichBlockAnimation,
+    RichBlockButtons,
+    RichTextUnion,
 )
 
 from app.i18n import t
@@ -133,8 +135,7 @@ class ScreenPresenter:
     async def show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None = None) -> Message | None:
         """Show the screen in place of the menu `edit`, or as a new message. None: the person has blocked the bot."""
         async with self._changing.of(chat_id):
-            if waking := self._waking.pop(chat_id, None):
-                waking.cancel()
+            self._stop_waking(chat_id)
             return await self._show(chat_id, lang, screen, edit)
 
     async def _show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None) -> Message | None:
@@ -147,6 +148,7 @@ class ScreenPresenter:
         if not self.simple.get(chat_id):
             kinds.insert(0, self._rich)
         has_icons = _has_icons(screen.blocks(lang, self.icons))
+        shown: Message | None = None  # a menu that has come out without any emoji
         for kind in kinds:
             for icons in (self.icons, None) if has_icons else (None,):
                 try:
@@ -156,10 +158,16 @@ class ScreenPresenter:
                 except (TelegramBadRequest, TelegramNotFound) as exc:
                     logger.warning("menu %r: Telegram refused %s: %s", screen.banner, kind.__name__, exc)
                     continue
-                if has_icons and (icons is None or (message is not edit and _lost_icons(message))):
+                if icons is not None and message is not edit and _lost_icons(message, screen, icons):
+                    logger.warning("menu %r: Telegram has left our emoji out of %s", screen.banner, kind.__name__)
+                    icons.refused()
+                    self._stop_waking(chat_id)
+                    edit = shown = message  # the same menu again, with the ordinary emoji
+                    continue
+                if has_icons and icons is None and shown is None:
                     self.icons.refused()
                 return message
-        return None
+        return shown
 
     # -------------------------------------------------------------- kinds of menu
     async def _rich(
@@ -264,6 +272,10 @@ class ScreenPresenter:
         if pauses:
             self._waking[chat_id] = asyncio.create_task(wake(), name=f"film:{chat_id}")
 
+    def _stop_waking(self, chat_id: int) -> None:
+        if waking := self._waking.pop(chat_id, None):
+            waking.cancel()
+
     async def shutdown(self) -> None:
         for waking in self._waking.values():
             waking.cancel()
@@ -308,13 +320,21 @@ def _has_icons(blocks: list[InputRichBlockUnion]) -> bool:
     return any('"custom_emoji_id"' in block.model_dump_json() for block in blocks)
 
 
-def _lost_icons(message: Message) -> bool:
-    """Telegram has taken an ordinary menu but left our emoji out, and the buttons have none at all.
-
-    A rich menu does not need this: there the ordinary emoji goes along with ours.
-    """
+def _lost_icons(message: Message, screen: Screen, icons: IconStore) -> bool:
+    """Telegram has taken the menu but left our emoji out without a word: a button has only its text, and no emoji at all."""
+    bare = {icon.rest for row in screen.rows if not isinstance(row, str) for button in row if (icon := icons.split(button.text))}
+    if message.rich_message:
+        rows = [block.buttons for block in message.rich_message.blocks if isinstance(block, RichBlockButtons)]
+        return any(_words(button.text) in bare for row in rows for button in row)
     markup = message.reply_markup
-    return markup is not None and not any(button.icon_custom_emoji_id for row in markup.inline_keyboard for button in row)
+    return markup is not None and any(b.text in bare and not b.icon_custom_emoji_id for row in markup.inline_keyboard for b in row)
+
+
+def _words(text: RichTextUnion) -> str:
+    """The text of a button. An emoji of ours counts as a sign, whatever stands for it."""
+    if isinstance(text, list):
+        return "".join(map(_words, text)).strip()
+    return text if isinstance(text, str) else "*"
 
 
 def _key(message: Message) -> tuple[int, int]:

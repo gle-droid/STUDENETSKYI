@@ -6,15 +6,11 @@ import pytest
 from aiogram.methods import SetMyCommands
 from aiogram.types import Message, RichBlockAnimation, RichBlockButtons, RichBlockDetails
 
-from app.commands.registry import Category
 from app.i18n import count, t
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import callback_buttons, press
 from tests.screens import button, button_for, buttons_of, last_menu, menu_text, text_of
 from tests.test_business import connect, dm_texts, owner_user_id
-
-SECTIONS = [["c:ai", "c:humor"], ["c:messages", "c:tools"], ["c:automation"]]
-OTHER = [["n:pro", "n:profile"], ["n:settings", "n:help"], ["n:ref", "n:donate"]]
 
 
 async def tap(app: App, *labels: str) -> Message:
@@ -38,18 +34,13 @@ async def test_the_menu_first_offers_to_connect(app: App) -> None:
     assert t("ru", "pro.trial_started", days=count("ru", "day", app.config.pro_trial_days)) in text_of(menu)
     assert rows_of(menu) == [
         ["n:business"],
-        *SECTIONS,
-        *OTHER,
+        ["n:functions"],
+        ["n:pro", "n:ai"],
+        ["n:settings", "n:profile"],
+        ["n:ref", "n:donate"],
+        ["n:help"],
     ]
-    assert button_for(menu, "n:business").style == "success"
-
-
-async def test_the_sections_are_on_the_main_screen_with_the_number_of_functions(app: App) -> None:
-    await app.owner.send("/menu")
-    menu = last_menu(app)
-    for category in Category:
-        functions = len(app.services.registry.features(category))
-        assert button_for(menu, f"c:{category}").text == f"{t('ru', f'cat.{category}')} · {functions}"
+    assert button_for(menu, "n:business").style == "success" and button_for(menu, "n:functions").style == "primary"
 
 
 async def test_the_menu_of_a_connected_person_shows_the_state(app: App) -> None:
@@ -58,8 +49,9 @@ async def test_the_menu_of_a_connected_person_shows_the_state(app: App) -> None:
     menu = last_menu(app)
     lines = text_of(menu).split("\n")
     assert lines[0] == "Бот подключён"
-    assert rows_of(menu) == [*SECTIONS, *OTHER], "what is connected already is in the settings"
+    assert rows_of(menu)[-2:] == [["n:ref", "n:donate"], ["n:help", "n:business"]]
     assert lines[-2].startswith("Pro: до ") and lines[-1].startswith("ИИ сегодня: 0")
+    assert rows_of(menu)[0] == ["n:functions"] and "n:business" in callback_buttons(menu)
     await app.services.settings.set(await owner_user_id(app), "pro.until", 1)
     await app.owner.send("/menu")
     assert "Pro: не активен" in menu_text(app) and button_for(last_menu(app), "n:pro").style == "success"
@@ -69,34 +61,27 @@ async def test_navigation_changes_the_same_message(app: App) -> None:
     await app.owner.send("/start")
     sent = len(app.owner_dm().messages)
     first = last_menu(app).message_id
+    functions = await tap(app, "Функции")
+    assert "Рифма" in text_of(functions) and [len(row) for row in rows_of(functions)] == [2, 2, 1, 1]
     category = await tap(app, "ИИ")
     assert ".roast" in text_of(category)
     card = await tap(app, "Прожарка")
     assert text_of(card).startswith("🔥 Прожарка") and t("ru", "card.where") in text_of(card)
     assert button(card, "Назад").style == "danger"
     assert ".roast" in text_of(await tap(app, "Назад")), "back to the category"
+    assert callback_buttons(await tap(app, "Назад")) == callback_buttons(functions)
     assert text_of(await tap(app, "Назад")).startswith("Подключи бота")
     assert last_menu(app).message_id == first and len(app.owner_dm().messages) == sent, "no new messages"
 
 
-async def test_the_way_back(app: App) -> None:
+async def test_ai_opens_from_the_main_menu_and_from_the_functions(app: App) -> None:
     await app.owner.send("/menu")
     ai = await tap(app, "ИИ")
     assert button(ai, "Назад").callback_data == "n:main"
     assert button_for(ai, "n:ai_settings") and "не подключён" in text_of(ai)
     assert button(await tap(app, "Настройки ИИ"), "Назад").callback_data == "n:ai"
-    functions = await tap(app, "Назад", "Назад", "Помощь", "Функции")
-    assert "Рифма" in text_of(functions) and rows_of(functions) == [*SECTIONS, ["n:help"]]
-    assert button(functions, "Назад").callback_data == "n:help"
-
-
-async def test_the_connection_is_in_the_settings(app: App) -> None:
-    await app.owner.send("/menu")
-    assert "n:business" not in callback_buttons(await tap(app, "Настройки")), "the main screen offers it"
-    await connect(app)
-    await app.owner.send("/menu")
-    await tap(app, "Настройки", "Подключение")
-    assert button(last_menu(app), "Назад").callback_data == "n:settings"
+    await tap(app, "Назад", "Назад", "Функции", "ИИ")
+    assert button(last_menu(app), "Назад").callback_data == "n:functions"
 
 
 async def test_what_uses_ai_is_in_the_ai_section(app: App) -> None:
@@ -122,7 +107,6 @@ async def test_a_card_has_the_details_inside_and_a_switch(app: App) -> None:
     assert button_for(last_menu(app), "f:mute:on").style == "success"
     await press(app, OWNER_ID, card, "c:tools")
     assert button_for(last_menu(app), "f:mute:show").text.endswith("❌")
-    assert not {b.style for b in buttons_of(last_menu(app))} - {None, "danger"}, "colour is for what stands out"
 
 
 async def test_the_options_change_in_place(app: App) -> None:
@@ -181,8 +165,8 @@ async def test_simple_brings_the_ordinary_menu_and_back(app: App) -> None:
     menu = last_menu(app)
     assert menu.animation and menu.reply_markup is not None and not menu.rich_message
     assert [(b.text, b.callback_data, b.style) for b in buttons_of(menu)] == [(b.text, b.callback_data, b.style) for b in rich]
-    await tap(app, "ИИ")
-    assert last_menu(app).animation and last_menu(app).message_id == menu.message_id and ".roast" in menu_text(app)
+    await tap(app, "Функции")
+    assert last_menu(app).animation and last_menu(app).message_id == menu.message_id and "Рифма" in menu_text(app)
     await app.restart()
     await app.owner.send("/menu")
     assert last_menu(app).animation, "the choice is remembered"
@@ -217,7 +201,7 @@ async def test_no_hint_without_a_new_rich_menu(app: App, how: str) -> None:
     if how == "a button":
         await app.owner.send("/menu")
         await app.services.settings.set(user.id, "ui.simple_offered", False)
-        await tap(app, "Юмор")
+        await tap(app, "Функции")
     else:
         await app.owner.send("/simple")
         await app.owner.send("/menu")

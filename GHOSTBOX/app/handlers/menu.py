@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton
+from aiogram.types import CallbackQuery
 
 from app.commands.registry import CATEGORY_ORDER, Category
 from app.container import Services
@@ -52,6 +52,8 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
     connected = await services.business.active_for_user(user.id) is not None
     until = await pro_until(services, user, lang)
     pro = btn(t(lang, "menu.pro"), NavCb(to="pro").pack(), None if until else SUCCESS)
+    ai = btn(t(lang, "menu.ai"), NavCb(to="ai").pack())
+    functions = [btn(t(lang, "menu.functions"), NavCb(to="functions").pack(), PRIMARY)]
     settings = btn(t(lang, "menu.settings"), NavCb(to="settings").pack())
     profile = btn(t(lang, "menu.profile"), NavCb(to="profile").pack())
     invite = btn(t(lang, "ref.btn"), NavCb(to="ref").pack())
@@ -63,39 +65,36 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
             t(lang, "row.ai", value=requests_today(lang, await services.ai.view(user.id))),
         ]
         text = t(lang, "start.connected") + "\n\n" + "\n".join(table)
-        buttons = []  # the connection is in the settings now
+        business = btn(t(lang, "menu.business_on"), NavCb(to="business").pack())
+        buttons = [functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
     else:
         text = t(lang, "start.connect")
         business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
-        buttons = [[business]]
-    buttons += [*section_rows(services, lang), [pro, profile], [settings, help_], [invite, donate]]
+        buttons = [[business], functions, [pro, ai], [settings, profile], [invite, donate], [help_]]
     if user.telegram_id in services.config.admin_ids:
         buttons.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack())])
     return Screen("main", text, buttons)
 
 
-def section_rows(services: Services, lang: str) -> list[list[InlineKeyboardButton]]:
-    """The sections with the number of functions in each."""
-    counts = {c: len(services.registry.features(c)) for c in CATEGORY_ORDER}
-    return rows([btn(f"{t(lang, f'cat.{c.value}')} · {n}", CatCb(cat=c.value).pack()) for c, n in counts.items()], 2)
-
-
 def functions_screen(services: Services, lang: str) -> Screen:
-    return Screen("functions", functions_text(lang, services.registry), [*section_rows(services, lang), [back_button(lang, "help")]])
+    sections = [btn(t(lang, f"cat.{c.value}"), CatCb(cat=c.value).pack()) for c in CATEGORY_ORDER]
+    sections[0].style = PRIMARY
+    return Screen("functions", functions_text(lang, services.registry), [*rows(sections, 2), [back_button(lang, "main")]])
 
 
-async def category_screen(services: Services, user: User, lang: str, category: Category, prefs: Prefs) -> Screen:
+async def category_screen(services: Services, user: User, lang: str, category: Category, prefs: Prefs, back: str = "functions") -> Screen:
     text = category_text(lang, services.registry, category)
     buttons = []
     for feature in services.registry.features(category):
-        label = feature_title(lang, feature) + ("" if feature_enabled(prefs, feature) else " ❌")
-        buttons.append(btn(label, FeatCb(key=feature.key).pack()))
+        enabled = feature_enabled(prefs, feature)
+        label = feature_title(lang, feature) + ("" if enabled else " ❌")
+        buttons.append(btn(label, FeatCb(key=feature.key).pack(), SUCCESS if enabled else None))
     layout = rows(buttons, 2)
     if category is Category.AI:
         view = await services.ai.view(user.id)
         text += "\n\n" + (t(lang, "ai.note", used=requests_today(lang, view)) if view.available else t(lang, "ai.not_configured"))
         layout.append([btn(t(lang, "ai.btn_settings"), NavCb(to="ai_settings").pack())])
-    return Screen(category.value, text, [*layout, [back_button(lang, "main")]])
+    return Screen(category.value, text, [*layout, [back_button(lang, back)]])
 
 
 def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, details: bool) -> Screen | None:
@@ -167,7 +166,7 @@ async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Servic
         case "functions":
             screen = functions_screen(services, lang)
         case "ai":
-            screen = await category_screen(services, user, lang, Category.AI, prefs)
+            screen = await category_screen(services, user, lang, Category.AI, prefs, back="main")
         case "help":
             screen = help_screen(lang)
         case "commands":

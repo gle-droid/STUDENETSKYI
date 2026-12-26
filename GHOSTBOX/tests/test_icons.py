@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Callable
 
+import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.methods import CreateNewStickerSet, GetStickerSet, SendAnimation, SendRichMessage
-from aiogram.types import FSInputFile, InlineKeyboardButton, InputSticker, RichMessageButton, RichTextCustomEmoji, Sticker, StickerSet
+from aiogram.types import (
+    FSInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputSticker,
+    Message,
+    RichMessageButton,
+    RichTextCustomEmoji,
+    Sticker,
+    StickerSet,
+)
 
 from app.i18n import LANGUAGES
 from app.keyboards.common import btn
@@ -189,19 +201,34 @@ async def test_another_error_is_not_blamed_on_the_emoji(app: App) -> None:
     assert menu is not None and menu.animation and app.services.icons.split("👻 Функции")
 
 
-async def test_if_telegram_drops_the_icons_of_an_ordinary_menu_the_emoji_return(app: App) -> None:
+def without_icons(menu: Message) -> Message:
+    """The same menu as Telegram returns it when the owner of the bot has no Premium: no error, and no emoji of ours."""
+    if menu.rich_message:
+        text = menu.model_dump_json()
+        return Message.model_validate_json(re.sub(r'\{"type":"custom_emoji"[^}]*\}', '""', text))
+    assert menu.reply_markup is not None
+    rows = [[button.model_copy(update={"icon_custom_emoji_id": None}) for button in row] for row in menu.reply_markup.inline_keyboard]
+    return menu.model_copy(update={"reply_markup": InlineKeyboardMarkup(inline_keyboard=rows)})
+
+
+@pytest.mark.parametrize("simple", [False, True])
+async def test_nobody_is_left_with_a_menu_without_any_emoji(app: App, simple: bool) -> None:
     app.services.icons.use(IDS)
-    app.services.ui.simple[OWNER_ID] = True
-    without = await app.services.ui.show(OWNER_ID, "ru", Screen("main", "Привет", [[btn("Помощь", "n:help")]]))
-    app.env.on(SendAnimation).returns(without)
+    app.services.ui.simple[OWNER_ID] = simple
+    menu = await app.services.ui.show(OWNER_ID, "ru", SCREEN)
+    assert menu is not None
+    app.env.on(SendAnimation if simple else SendRichMessage).returns(without_icons(menu), times=1)
     await app.services.ui.show(OWNER_ID, "ru", SCREEN)
+    shown = app.env.chat(OWNER_ID).messages
+    assert len(shown) == 1 and buttons_of(shown[0])[0].text == "📖 Помощь", "the menu is corrected in place at once"
     assert app.services.icons.split("👻 Функции") is None
 
 
-async def test_a_rich_menu_may_come_back_without_our_emoji(app: App) -> None:
-    """The text of such a button holds the ordinary emoji too, so nothing is lost and nothing has to be switched off."""
+async def test_a_rich_menu_with_the_ordinary_emoji_in_place_of_ours_is_good(app: App) -> None:
     app.services.icons.use(IDS)
-    without = await app.services.ui.show(OWNER_ID, "ru", Screen("main", "Привет", [[btn("Помощь", "n:help")]]))
-    app.env.on(SendRichMessage).returns(without)
+    menu = await app.services.ui.show(OWNER_ID, "ru", SCREEN)
+    assert menu is not None
+    text = re.sub(r'\{"type":"custom_emoji"[^}]*"alternative_text":("[^"]*")\}', r"\1", menu.model_dump_json())
+    app.env.on(SendRichMessage).returns(Message.model_validate_json(text))
     await app.services.ui.show(OWNER_ID, "ru", SCREEN)
     assert app.services.icons.split("👻 Функции")

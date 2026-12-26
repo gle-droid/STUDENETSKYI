@@ -64,9 +64,6 @@ def _switch(lang: str, label: str, on: object, key: str) -> InlineKeyboardButton
 async def settings_screen(services: Services, user: User, lang: str, prefs: Prefs) -> Screen:
     zone = str(prefs.get("timezone"))
     city = t(lang, f"tz.{zone}") if zone in TIMEZONES else zone.split("/")[-1].replace("_", " ")
-    privacy = [btn(t(lang, "settings.btn_privacy"), NavCb(to="privacy").pack())]
-    if await services.business.active_for_user(user.id) is not None:  # until then it is on the main screen
-        privacy.insert(0, btn(t(lang, "menu.business_on"), NavCb(to="business").pack()))
     buttons = [
         t(lang, "settings.group_common"),
         [
@@ -81,7 +78,7 @@ async def settings_screen(services: Services, user: User, lang: str, prefs: Pref
             btn(t(lang, "settings.btn_chats"), NavCb(to="chats").pack()),
             btn(t(lang, "settings.btn_tasks", count=len(services.tasks.find(user.id))), NavCb(to="tasks").pack()),
         ],
-        privacy,
+        [btn(t(lang, "settings.btn_privacy"), NavCb(to="privacy").pack())],
         [btn(t(lang, "settings.btn_reset"), SetCb(key="reset").pack())],
         [back_button(lang, "main")],
     ]
