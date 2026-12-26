@@ -32,6 +32,18 @@ npm run say -- out                  # plain.mp4, squeak.mp4, demon.mp4, robot.mp
 npm run avatar -- out 1280 avatar newyear   # ещё есть призрак-посылка: box boxsly boxnewyear
 ```
 
+## Эмодзи
+
+Значки кнопок: `src/icons.js`, по две секунды по кругу, 100×100, прозрачный фон, не больше 64 КБ. Готовые лежат в `app/assets/icons`; `icons.json` говорит, какой обычный эмодзи каждый заменяет.
+
+```bash
+npm run icons -- ../../app/assets/icons            # все, несколько минут
+npm run icons -- ../../app/assets/icons ghost pro  # только эти
+DRAFT=1 npm run icons -- draft                     # по одной картинке
+```
+
+Новый значок бот сам добавит в набор. Если изменилась картинка старого, смени номер в `SET_NAME` (`app/ui/icons.py`): бот создаст новый набор.
+
 ## Правила
 
 - Длина у всех одна, пять секунд (`LOOP` в `src/motion.js`). Столько же ждёт бот, прежде чем второй раз незаметно обновить меню, чтобы ролик пошёл на айфоне (`WAKE_AFTER` в `app/ui/screen.py`). Тест сверяет эти числа.

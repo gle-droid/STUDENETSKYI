@@ -51,6 +51,7 @@ from app.services.typing_service import TypingService
 from app.services.update_order import MessageOrder
 from app.services.user_service import UserService
 from app.ui.banners import BannerStore
+from app.ui.icons import IconStore
 from app.ui.screen import ScreenPresenter
 from app.utils.crypto import SecretBox
 
@@ -102,6 +103,7 @@ class Services:
     admin_stats: AdminStats
     dispatcher: CommandDispatcher
     banners: BannerStore
+    icons: IconStore
     ui: ScreenPresenter
 
     async def close(self) -> None:
@@ -144,6 +146,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     role_mode = RoleMode(bot, ai, modes, cache, config, audit, answers)
     switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode), audit)
     banners = BannerStore()
+    icons = IconStore()
     clips = ClipMaker(bot)
     services = Services(
         config=config,
@@ -191,7 +194,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         admin_stats=AdminStats(db, config.default_timezone),
         dispatcher=None,  # type: ignore[arg-type]  # set below (needs the container itself)
         banners=banners,
-        ui=ScreenPresenter(bot, banners),
+        icons=icons,
+        ui=ScreenPresenter(bot, banners, icons),
     )
     services.dispatcher = CommandDispatcher(registry, services)
     return services

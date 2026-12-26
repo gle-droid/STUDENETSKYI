@@ -9,7 +9,7 @@ import shutil
 import signal
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 
 from aiogram import Bot, Dispatcher
@@ -278,6 +278,9 @@ async def run(config: Settings) -> None:
         await check_bot_settings(config, bot, me)
         await set_commands(bot)
         await restore_state(services)
+        if config.admin_ids and me.username:
+            owner = [bot, config.admin_ids[0], me.username]  # once an hour until every emoji is there
+            scheduler.add_job(services.icons.load, "interval", hours=1, next_run_time=datetime.now(UTC), args=owner, id="icons")
         scheduler.start()
         await services.maintenance.disk.refresh()
         disk = shutil.disk_usage(config.storage_dir)

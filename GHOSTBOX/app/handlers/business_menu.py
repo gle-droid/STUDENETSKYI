@@ -68,7 +68,8 @@ async def business_screen(services: Services, user: User, lang: str, prefs: Pref
             ]
         parts.append(await howto_text(services, lang))
         buttons = [[btn(t(lang, "biz.btn_check"), NavCb(to="biz_check").pack(), SUCCESS)]]
-    return Screen("business", "\n\n".join(parts), [*buttons, [back_button(lang, "main")]])
+    back = "settings" if row is not None and row.is_enabled else "main"  # where the button of this screen is
+    return Screen("business", "\n\n".join(parts), [*buttons, [back_button(lang, back)]])
 
 
 async def howto_screen(services: Services, lang: str) -> Screen:

@@ -248,6 +248,6 @@ async def test_nothing_answers_at_all_and_then_everything_works_again(app: App, 
     outage.on = False
     app.services.dispatcher._last_use.clear()
     await app.owner.send("/start")
-    assert t("ru", "menu.functions") in [b.text for b in buttons_of(last_menu(app))], "the menu is back"
+    assert t("ru", "menu.settings") in [b.text for b in buttons_of(last_menu(app))], "the menu is back"
     await chat.send('.spam "эй" 2')
     await until(lambda: len([m for m in chat.chat.messages if m.text == "эй"]) == 2)

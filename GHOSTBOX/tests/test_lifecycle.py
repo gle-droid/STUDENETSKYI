@@ -16,7 +16,7 @@ import pytest
 from app.config import ConfigError, load_settings
 from app.database.database import Database
 from tests import fake_api
-from tests.fake_api import TOKEN, BotProcess, FakeApi, business_update, message_update
+from tests.fake_api import OWNER_ID, TOKEN, BotProcess, FakeApi, business_update, message_update
 
 Start = Callable[..., Awaitable[BotProcess]]
 WEBHOOK_SECRET = "a-long-enough-secret_1"
@@ -67,6 +67,17 @@ async def test_a_stop_finishes_the_work_and_nothing_is_done_twice(api: FakeApi, 
     await api.wait_for("getUpdates", len(api.of("getUpdates")) + 3)
     assert (await bot.stop())[0] == 0
     assert len(api.of("sendRichMessage")) == before, "after the restart the same message is not answered again"
+
+
+async def test_the_bot_makes_its_emoji_by_itself(api: FakeApi, start: Start) -> None:
+    api.failures["getStickerSet"] = [(400, {"description": "Bad Request: STICKERSET_INVALID"})]
+    api.failures["createNewStickerSet"] = [(400, {"description": "Bad Request: PEER_ID_INVALID"})]
+    bot = await start(ADMIN_IDS=str(OWNER_ID))
+    call = await api.wait_for("createNewStickerSet")
+    assert (call.data["user_id"], call.data["name"]) == (str(OWNER_ID), "ghostbox1_by_ghostbox_test_bot")
+    await api.wait_for("getUpdates")
+    code, log = await bot.stop()
+    assert code == 0 and "Traceback" not in log, "a refusal does not disturb the bot"
 
 
 async def test_an_update_that_came_during_the_stop_waits_for_the_next_start(api: FakeApi, start: Start) -> None:

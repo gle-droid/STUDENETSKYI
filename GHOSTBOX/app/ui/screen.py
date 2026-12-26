@@ -36,6 +36,7 @@ from aiogram.types import (
 from app.i18n import t
 from app.keyboards.common import PRIMARY, btn
 from app.ui.banners import HEIGHT, WIDTH, BannerStore
+from app.ui.icons import IconStore
 from app.ui.rich import HEADING_SIZE, buttons_block, text_blocks
 from app.utils.locks import KeyedLock
 from app.utils.recent import RecentDict
@@ -90,13 +91,13 @@ class Screen:
     rows: Sequence[Row] = ()
     fold: Fold | None = None
 
-    def blocks(self, lang: str) -> list[InputRichBlockUnion]:
-        blocks = text_blocks(self.text)
+    def blocks(self, lang: str, icons: IconStore | None = None) -> list[InputRichBlockUnion]:
+        blocks = text_blocks(icons.heading(self.text) if icons else self.text)
         if self.fold is not None:
             summary, more = t(lang, "card.btn_details"), text_blocks(self.fold.text, HEADING_SIZE)
             blocks.append(InputRichBlockDetails(summary=summary, blocks=more, is_open=self.fold.is_open or None))
         for row in self.rows:
-            blocks.append(InputRichBlockFooter(text=row) if isinstance(row, str) else buttons_block(row))
+            blocks.append(InputRichBlockFooter(text=row) if isinstance(row, str) else buttons_block(row, icons.label if icons else str))
         return blocks
 
     @property
@@ -106,18 +107,21 @@ class Screen:
             text = text.split("\n", 1)[0] + "\n\n" + self.fold.text
         return "\n".join(_as_text(line) for line in text.split("\n"))
 
-    def keyboard(self, lang: str) -> InlineKeyboardMarkup | None:
+    def keyboard(self, lang: str, icons: IconStore | None = None) -> InlineKeyboardMarkup | None:
         rows = [list(row) for row in self.rows if not isinstance(row, str)]
         if self.fold is not None:
             label, data = ("card.btn_short", self.fold.less) if self.fold.is_open else ("card.btn_details", self.fold.more)
             rows.insert(0, [btn(t(lang, label), data, PRIMARY)])
+        if icons:
+            rows = [[icons.button(button) for button in row] for row in rows]
         return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 
 class ScreenPresenter:
-    def __init__(self, bot: Bot, banners: BannerStore) -> None:
+    def __init__(self, bot: Bot, banners: BannerStore, icons: IconStore) -> None:
         self.bot = bot
         self.banners = banners
+        self.icons = icons
         self.simple: RecentDict[int, bool] = RecentDict(50_000)  # who has chosen the ordinary menu (the middleware keeps it up to date)
         self.sent_rich: RecentDict[int, bool] = RecentDict(50_000)  # who has just got a new rich menu (the middleware takes them out)
         self._ordinary_menus: RecentDict[tuple[int, int], Path | None] = RecentDict(50_000)  # the ordinary menus and the film in each
@@ -142,18 +146,26 @@ class ScreenPresenter:
             kinds.insert(0, self._ordinary)
         if not self.simple.get(chat_id):
             kinds.insert(0, self._rich)
+        has_icons = _has_icons(screen.blocks(lang, self.icons))
         for kind in kinds:
-            try:
-                return await kind(chat_id, lang, screen, edit, film)
-            except TelegramForbiddenError:
-                return None
-            except (TelegramBadRequest, TelegramNotFound) as exc:
-                logger.warning("menu %r: Telegram refused %s: %s", screen.banner, kind.__name__, exc)
+            for icons in (self.icons, None) if has_icons else (None,):
+                try:
+                    message = await kind(chat_id, lang, screen, edit, film, icons)
+                except TelegramForbiddenError:
+                    return None
+                except (TelegramBadRequest, TelegramNotFound) as exc:
+                    logger.warning("menu %r: Telegram refused %s: %s", screen.banner, kind.__name__, exc)
+                    continue
+                if has_icons and (icons is None or (message is not edit and _lost_icons(message))):
+                    self.icons.refused()
+                return message
         return None
 
     # -------------------------------------------------------------- kinds of menu
-    async def _rich(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
-        blocks = screen.blocks(lang)
+    async def _rich(
+        self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None, icons: IconStore | None
+    ) -> Message:
+        blocks = screen.blocks(lang, icons)
 
         def content(media: InputMediaAnimation | None, turn: int = 0) -> InputRichMessage:
             if media is None:
@@ -180,8 +192,10 @@ class ScreenPresenter:
             )
         return message
 
-    async def _ordinary(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
-        caption, markup = screen.caption, screen.keyboard(lang)
+    async def _ordinary(
+        self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None, icons: IconStore | None
+    ) -> Message:
+        caption, markup = icons.heading(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
 
         def captioned(media: InputMediaAnimation | None) -> InputMediaAnimation:
             assert media is not None
@@ -206,9 +220,11 @@ class ScreenPresenter:
         self._ordinary_menus[_key(message)] = film
         return message
 
-    async def _text(self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None) -> Message:
+    async def _text(
+        self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None, icons: IconStore | None
+    ) -> Message:
         """A text that does not fit under a film."""
-        text, markup = screen.caption, screen.keyboard(lang)
+        text, markup = icons.heading(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
 
         def change(menu: Message) -> Answer:
             return self.bot.edit_message_text(chat_id=menu.chat.id, message_id=menu.message_id, text=text, reply_markup=markup)
@@ -285,6 +301,20 @@ class ScreenPresenter:
         if isinstance(result, Message) and (file_id := _film_id(result)):
             self.banners.remember(film, file_id)
         return result
+
+
+def _has_icons(blocks: list[InputRichBlockUnion]) -> bool:
+    """Is there an emoji of ours on a button or in a text?"""
+    return any('"custom_emoji_id"' in block.model_dump_json() for block in blocks)
+
+
+def _lost_icons(message: Message) -> bool:
+    """Telegram has taken an ordinary menu but left our emoji out, and the buttons have none at all.
+
+    A rich menu does not need this: there the ordinary emoji goes along with ours.
+    """
+    markup = message.reply_markup
+    return markup is not None and not any(button.icon_custom_emoji_id for row in markup.inline_keyboard for button in row)
 
 
 def _key(message: Message) -> tuple[int, int]:

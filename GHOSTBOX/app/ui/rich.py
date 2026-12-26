@@ -32,6 +32,7 @@ from aiogram.types import (
     RichMessageButton,
     RichTextBold,
     RichTextCode,
+    RichTextCustomEmoji,
     RichTextItalic,
     RichTextStrikethrough,
     RichTextUnderline,
@@ -61,7 +62,7 @@ class _Runs(HTMLParser):
         self.runs: list[Run] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.tags.append((tag, dict(attrs).get("href") or ""))
+        self.tags.append((tag, dict(attrs).get("emoji-id" if tag == "tg-emoji" else "href") or ""))
 
     def handle_endtag(self, tag: str) -> None:
         for i in reversed(range(len(self.tags))):
@@ -105,6 +106,8 @@ def _rich(line: Line, without: str = "") -> RichTextUnion:
         for name, link in reversed(tags):
             if name == "a" and link:
                 value = RichTextUrl(text=value, url=link)
+            elif name == "tg-emoji":
+                value = RichTextCustomEmoji(custom_emoji_id=link, alternative_text=text)
             elif name in STYLES and name != without:
                 value = STYLES[name](text=value)
         parts.append(value)
@@ -168,9 +171,10 @@ def text_blocks(text: str, size: int = TITLE_SIZE) -> list[InputRichBlockUnion]:
     return blocks
 
 
-def buttons_block(row: Iterable[InlineKeyboardButton]) -> InputRichBlockButtons:
-    return InputRichBlockButtons(
-        buttons=[
-            RichMessageButton(text=b.text, style=b.style, callback_data=b.callback_data, url=b.url, copy_text=b.copy_text) for b in row
-        ]
-    )
+def buttons_block(row: Iterable[InlineKeyboardButton], label: Callable[[str], RichTextUnion] = str) -> InputRichBlockButtons:
+    """`label` makes the text of a button."""
+
+    def rich(b: InlineKeyboardButton) -> RichMessageButton:
+        return RichMessageButton(text=label(b.text), style=b.style, callback_data=b.callback_data, url=b.url, copy_text=b.copy_text)
+
+    return InputRichBlockButtons(buttons=[rich(b) for b in row])

@@ -63,7 +63,7 @@ async def test_required_channel_gate(app: App) -> None:
     members.add(OWNER_ID)
     await app.owner.click(check, message=screen)
     menu = app.owner_dm().require_message(screen.message_id)
-    assert t("ru", "menu.functions") in [b.text for b in buttons_of(menu)], "the menu takes its place"
+    assert t("ru", "menu.settings") in [b.text for b in buttons_of(menu)], "the menu takes its place"
     await app.owner_in_business_chat().send(".bull")
     texts = [c.text or "" for c in app.env.calls.all(SendMessage) if c.chat_id == OWNER_ID]
     assert "t.me/ghostboxassist" not in texts[-1]
