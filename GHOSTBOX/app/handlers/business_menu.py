@@ -20,7 +20,7 @@ from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb, NavCb, SetCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, confirm_row, pager, toggle
 from app.services.business_service import USED_RIGHTS
-from app.services.chat_modes import ECHO, FEATURE_OF_MODE, GHOST, SOKRAT, VANISH
+from app.services.chat_modes import BURN, ECHO, FEATURE_OF_MODE, GHOST, SOKRAT, VANISH
 from app.services.ghost_service import REPLY_TTL, ghost_markup, ghost_prompt_markup
 from app.services.one_mode_tip import answering_modes, tip
 from app.services.settings_service import Prefs
@@ -108,6 +108,8 @@ def active_modes(services: Services, lang: str, prefs: Prefs, modes: dict[str, d
     """What is on in a chat, as rows of a table: "🔇 Мут", "до 12:30"."""
     lines = []
     for mode, config in modes.items():
+        if mode == BURN:
+            continue  # single messages, nothing to switch off
         until = config.get("until")
         if isinstance(until, (int, float)) and until <= time.time():
             continue  # over: the row is cleaned up with the next message

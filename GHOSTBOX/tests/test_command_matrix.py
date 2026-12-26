@@ -69,7 +69,7 @@ PRIVATE_CASES = [
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "ban", "unban",
+        "antigif", "unantigif", "ban", "unban", "burn",
         "rhyme", "unrhyme", "roll", "unroll",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
@@ -91,13 +91,14 @@ BUSINESS_CASES = [
     (".ban *", usage("ban")), (".ban займ*", "ban.added"), (".ban займ*", "ban.exists"), (".ban", "ban.list"),
     (".unrhyme", "rhyme.already_off"), (".rhyme", "rhyme.enabled"), (".анрифма", "rhyme.disabled"), (".roll", "usage.role"),
     (".unroll", "role.already_off"), (".role космонавт", "usage.role"), (".roll Бабка", "role.enabled"), (".unroll", "role.disabled"),
+    (".burn", usage("burn")), (".burn 30 sec", usage("burn")), (".burn 3 days эй", usage("burn")), (".burn 1s эй", usage("burn")),
     (".unban нет", "ban.not_found"), (".unban займ*", "ban.removed"), (".ban раз", "ban.added"), (".unban все", "ban.cleared"),
 ]  # fmt: skip
 GROUP_CASES = [
     *COMMON_WRONG,
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull", "antidelete", "antichat",
-        "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
+        "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban", "burn",
         "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),

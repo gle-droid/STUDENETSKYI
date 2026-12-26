@@ -17,6 +17,7 @@ from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
 from app.services.auto_answers import AutoAnswers
 from app.services.bull_service import BullService
+from app.services.burn_service import BurnService
 from app.services.business_service import BusinessService
 from app.services.channel_gate import ChannelGate
 from app.services.chat_modes import ChatModes
@@ -71,6 +72,7 @@ class Services:
     channel: ChannelGate
     growth: GrowthService
     ghost: GhostService
+    burn: BurnService
     rhyme_mode: RhymeMode
     role_mode: RoleMode
     sound: SoundService
@@ -113,6 +115,7 @@ class Services:
         await self.meme_mode.shutdown()
         await self.rhyme_mode.shutdown()
         await self.role_mode.shutdown()
+        await self.burn.shutdown()
         await self.antidelete.shutdown()
         await self.tasks.shutdown()
         await self.store.stop_workers()
@@ -162,6 +165,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         channel=channel,
         growth=growth,
         ghost=GhostService(bot, modes, business),
+        burn=BurnService(bot, modes),
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         sound=SoundService(bot, settings),

@@ -9,6 +9,7 @@ from app.commands.implementations import (
     art,
     automation,
     banwords,
+    burn,
     ghost,
     groups,
     humor,
@@ -37,6 +38,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     messages.register(registry)
     stalk.register(registry)
     ghost.register(registry)
+    burn.register(registry)
     groups.register(registry)
     antimat.register(registry)
     antigif.register(registry)

@@ -210,10 +210,11 @@ async def set_commands(bot: Bot) -> None:
 
 async def restore_state(services: Services) -> None:
     resumed = await services.tasks.restore({"spam": services.spam.resume, "print": services.typing.resume})
+    burning = await services.burn.resume()
     services.store.start_workers()
     requeued = await services.store.requeue_pending()
     removed = await services.archive.purge_tmp(timedelta(0))
-    logger.info("restored tasks=%s media_requeued=%s tmp_removed=%s", resumed, requeued, removed)
+    logger.info("restored tasks=%s burning=%s media_requeued=%s tmp_removed=%s", resumed, burning, requeued, removed)
 
 
 def build_scheduler(services: Services) -> AsyncIOScheduler:
