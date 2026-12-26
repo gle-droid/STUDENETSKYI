@@ -32,6 +32,7 @@ from app.integrations.telegram import FloodWaitTooLong, download_file
 from app.services.disk import STOP_MEDIA_PERCENT, STOP_MESSAGES_PERCENT, Disk
 from app.utils.formatting import display_name
 from app.utils.media import MediaInfo, extension_for, extract_media, message_text, message_type
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ class MessageStore:
         self._workers: list[asyncio.Task[None]] = []
         self._quota_lock = asyncio.Lock()
         self.disk = disk
+        self._own_deletions: RecentDict[tuple[int, int, int], float] = RecentDict(100_000)
 
     # ------------------------------------------------------------------ paths
     def absolute(self, relative: str) -> Path | None:
@@ -130,6 +132,16 @@ class MessageStore:
         if media_id is not None:
             self.enqueue(media_id)
         return True
+
+    def note_own_deletions(self, user_id: int, chat_id: int, message_ids: list[int]) -> None:
+        """Remember that GHOSTBOX itself deleted these, so antidelete does not report them as the partner's doing."""
+        now = time.time()
+        for message_id in message_ids:
+            self._own_deletions[(user_id, chat_id, message_id)] = now
+
+    def take_own_deletion(self, user_id: int, chat_id: int, message_id: int) -> bool:
+        """True once, if this deletion was ours."""
+        return self._own_deletions.pop((user_id, chat_id, message_id), None) is not None
 
     async def record_edit(self, user_id: int, message: Message) -> EditResult | None:
         new_text = message_text(message)

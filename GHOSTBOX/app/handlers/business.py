@@ -460,6 +460,7 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     if not prefs.keeps_messages or not await services.business.is_chat_allowed(user.id, event.chat.id):
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
+    rows = [r for r in rows if not services.store.take_own_deletion(user.id, event.chat.id, r.message_id)]
     if rows and prefs.antidelete_on:
         await services.antidelete.deleted(
             user_id=user.id,
