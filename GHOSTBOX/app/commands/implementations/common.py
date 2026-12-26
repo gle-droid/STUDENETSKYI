@@ -16,6 +16,15 @@ def no_args(parsed: ParsedCommand) -> None:
         raise UsageError("usage.too_many_args")
 
 
+def text_or_replied(ctx: CommandContext, typed: str, limit: int) -> str:
+    """The text after the command, or of the message it replies to."""
+    replied = ctx.message.reply_to_message
+    text = typed or ((replied.text or replied.caption or "") if replied else "")
+    if not text.strip() or len(text) > limit:
+        raise UsageError("usage.text", max=limit)
+    return text.strip()
+
+
 def here(ctx: CommandContext, key: str) -> str:
     """In the chat with the bot itself the text is another one: it has no name of a chat."""
     return f"{key}_here" if ctx.kind is ChatKind.PRIVATE else key

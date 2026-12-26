@@ -113,7 +113,7 @@ class CommandDispatcher:
         if problem is not None:
             await ctx.reply(problem)
             return
-        if parsed.error:
+        if parsed.error and not spec.any_text:
             await self._usage(ctx, spec, UsageError(f"usage.{parsed.error}"))
             return
         try:

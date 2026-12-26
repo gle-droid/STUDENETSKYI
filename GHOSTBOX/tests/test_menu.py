@@ -63,7 +63,7 @@ async def test_navigation_changes_the_same_message(app: App) -> None:
     sent = len(app.owner_dm().messages)
     first = last_menu(app).message_id
     functions = await tap(app, "Функции")
-    assert "Рифма" in text_of(functions) and [len(row) for row in rows_of(functions)] == [1, 2, 2, 2, 1, 1]
+    assert "Рифма" in text_of(functions) and [len(row) for row in rows_of(functions)] == [1, 2, 2, 2, 2, 1]
     category = await tap(app, "ИИ")
     assert ".roast" in text_of(category)
     card = await tap(app, "Прожарка")
@@ -90,11 +90,11 @@ async def test_the_sections_are_leafed_through_in_a_circle(app: App) -> None:
     first = last_menu(app).message_id
     section = await tap(app, "Функции", "ИИ")
     names = [category.value for category in CATEGORY_ORDER]
-    assert len(names) == 8
+    assert len(names) == 9
     seen = []
     for number, _ in enumerate(names, 1):
         pager = rows_of(section)[-2]
-        assert [button_for(section, data).text for data in pager] == ["‹ Назад", f"{number} / 8", "Вперёд ›"]
+        assert [button_for(section, data).text for data in pager] == ["‹ Назад", f"{number} / 9", "Вперёд ›"]
         seen.append(pager[1])
         section = await tap(app, "Вперёд")
     assert seen == [f"c:{name}" for name in names]
@@ -107,6 +107,7 @@ async def test_every_function_is_in_a_section(app: App) -> None:
     registry = app.services.registry
     assert all(registry.features(category) for category in CATEGORY_ORDER) and set(CATEGORY_ORDER) == set(Category)
     assert sum(len(registry.features(category)) for category in CATEGORY_ORDER) == len(registry.features())
+    assert [feature.key for feature in registry.features(Category.FONTS)] == ["font", "flip", "zalgo", "morze"]
     assert [feature.key for feature in registry.features(Category.VOICE)] == ["say", "mic", "sound"]
     assert [feature.key for feature in registry.features(Category.SECRET)] == ["ghost", "stalk", "burn"]
 

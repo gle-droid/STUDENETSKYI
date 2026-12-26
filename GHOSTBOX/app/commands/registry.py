@@ -28,6 +28,7 @@ class Category(StrEnum):
     AI = "ai"
     VOICE = "voice"
     HUMOR = "humor"
+    FONTS = "fonts"
     MESSAGES = "messages"
     SECRET = "secret"
     TOOLS = "tools"
@@ -65,6 +66,7 @@ class CommandSpec:
     handler: CommandHandler
     contexts: frozenset[ChatKind]
     parse: ArgParser | None = None
+    any_text: bool = False  # what follows is just a text: a quote without a pair is not a mistake
     requirements: frozenset[Requirement] = frozenset()
     group_requirements: frozenset[Requirement] = frozenset()
     sends_to_chat: bool = False  # in business chats needs the can_reply right

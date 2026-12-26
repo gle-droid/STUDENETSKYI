@@ -84,7 +84,7 @@ def functions_screen(services: Services, lang: str) -> Screen:
 
 
 def section_pager(lang: str, category: Category) -> Row:
-    """ "‹ Back · 3 / 8 · Next ›": the sections stand in a circle, so there is always one to go on to."""
+    """ "‹ Back · 3 / 9 · Next ›": the sections stand in a circle, so there is always one to go on to."""
     here, total = CATEGORY_ORDER.index(category), len(CATEGORY_ORDER)
     before, after = CATEGORY_ORDER[here - 1], CATEGORY_ORDER[(here + 1) % total]
     return [

@@ -5,6 +5,7 @@ import archive from './scenes/archive.js';
 import automation from './scenes/automation.js';
 import business from './scenes/business.js';
 import donate from './scenes/donate.js';
+import fonts from './scenes/fonts.js';
 import functions from './scenes/functions.js';
 import help from './scenes/help.js';
 import humor from './scenes/humor.js';
@@ -25,6 +26,7 @@ export const SCENES = {
   automation,
   ai,
   humor,
+  fonts,
   messages,
   tools,
   secret,

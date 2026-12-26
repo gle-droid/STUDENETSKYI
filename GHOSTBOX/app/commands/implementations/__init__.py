@@ -15,6 +15,7 @@ from app.commands.implementations import (
     ghost,
     groups,
     humor,
+    letters,
     messages,
     mic,
     say,
@@ -47,6 +48,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     antigif.register(registry)
     banwords.register(registry)
     geo.register(registry)
+    letters.register(registry)
     tools.register(registry)
     registry.validate()
     return registry

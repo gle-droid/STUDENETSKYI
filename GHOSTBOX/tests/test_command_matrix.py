@@ -47,6 +47,8 @@ COMMON_WRONG = [
     (".unspam", "spam.none"), (".unspam all", "spam.none"), (".unspam все", "spam.none"),
     (".bull 0", usage("bull")), (".bull 7", usage("bull")), (".bull ²", usage("bull")), (".bull del", usage("bull")),
     (".bull del ²", usage("bull")), (".bull del 99", usage("bull")), (".bull add", usage("bull")), (".bull list", "bull.list_empty"),
+    (".flip", usage("flip")), (".zalgo", usage("zalgo")), (".morze", usage("morze")), (".morze 👻", "morze.nothing"),
+    (".font", "font.list"), (".font мини", usage("font")), (".font комик", usage("font")), (".font готика да", "font.latin_only"),
     (".geo", usage("geo")), (f".geo {'я' * 201}", usage("geo")),
     (".mic кот", usage("mic")), (".mic рация мик", usage("mic")),
     (".say эльф", usage("say")), (".say писк робот", usage("say")), (".say гс кружок", usage("say")),
