@@ -350,6 +350,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
         services.role_mode.forget(user.id, message.chat.id)
         return  # not saved: something else takes its place
+    services.context_cache.note_id(user.id, message.chat.id, message.message_id)
     if prefs.keeps_messages:
         await _keep(services, info, message, outgoing, with_media=bool(prefs.get("storage.media")))
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
@@ -455,6 +456,7 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     if context is None:
         return
     user, prefs, lang = context
+    services.context_cache.forget_ids(user.id, event.chat.id, event.message_ids)
     if not await services.pro.has_access(user.id, user.telegram_id):
         return
     if not prefs.keeps_messages or not await services.business.is_chat_allowed(user.id, event.chat.id):

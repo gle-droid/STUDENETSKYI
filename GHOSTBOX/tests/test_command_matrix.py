@@ -92,7 +92,7 @@ BUSINESS_CASES = [
     (".unrhyme", "rhyme.already_off"), (".rhyme", "rhyme.enabled"), (".анрифма", "rhyme.disabled"), (".roll", "usage.role"),
     (".unroll", "role.already_off"), (".role космонавт", "usage.role"), (".roll Бабка", "role.enabled"), (".unroll", "role.disabled"),
     (".burn", usage("burn")), (".burn 30 sec", usage("burn")), (".burn 3 days эй", usage("burn")), (".burn 1s эй", usage("burn")),
-    (".del", usage("del")), (".del 0", usage("del")), (".del 101", usage("del")), (".del x", usage("del")), (".del 1", "del.done"),
+    (".del", usage("del")), (".del 0", usage("del")), (".del 101", usage("del")), (".del x", usage("del")), (".del 1", "del.nothing"),
     (".unban нет", "ban.not_found"), (".unban займ*", "ban.removed"), (".ban раз", "ban.added"), (".unban все", "ban.cleared"),
 ]  # fmt: skip
 GROUP_CASES = [

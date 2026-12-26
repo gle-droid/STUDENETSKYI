@@ -10,7 +10,7 @@ from app.commands.errors import UsageError
 from app.commands.implementations.del_messages import parse_del
 from app.commands.parser import parse_command
 from tests.conftest import CONNECTION_ID, App
-from tests.test_business import connect, dm_texts
+from tests.test_business import connect, dm_texts, owner_user_id
 
 
 @pytest.mark.parametrize(("command", "count"), [(".del 1", 1), (".del 10", 10), (".del 100", 100)])
@@ -85,3 +85,57 @@ async def test_falls_back_to_one_by_one_when_a_batch_is_rejected(app: App) -> No
     await chat.send("три")
     await chat.send(".del 2")
     assert in_chat(app) == ["раз"], f"the batch was rejected, so each id must be deleted on its own: {in_chat(app)}"
+
+
+async def test_messages_of_other_chats_are_never_touched(app: App) -> None:
+    """Message ids are numbered per account, not per chat: the ids in between belong to other chats."""
+    await connect(app)
+    asked: list[int] = []
+    app.env.on(DeleteBusinessMessages).where(lambda call: bool(asked.extend(call.message_ids))).raises(TelegramBadRequest, "never")
+    chat, partner = app.owner_in_business_chat(), app.partner_in_business_chat()
+    other = app.env.user(3003).in_(3003, business=CONNECTION_ID)
+    await chat.send("раз")
+    await partner.send("два")
+    await other.send("чужой чат 1")
+    await other.send("чужой чат 2")
+    await partner.send("три")
+    foreign = {m.message_id for m in other.chat.messages}
+    await other.send("чужой чат 3")
+    foreign |= {m.message_id for m in other.chat.messages}
+    await chat.send(".del 2")
+    assert not foreign & set(asked), "an id of another chat was sent for deletion"
+    assert in_chat(app) == ["раз"]
+
+
+async def test_the_answer_tells_how_many_were_really_deleted(app: App) -> None:
+    await connect(app)
+    partner = app.partner_in_business_chat()
+    await partner.send("старое")
+    await partner.send("новое")
+    old = app.owner_in_business_chat().chat.messages[0].message_id
+    app.env.on(DeleteBusinessMessages).where(lambda call: old in call.message_ids).raises(
+        TelegramBadRequest, "Bad Request: message can't be deleted"
+    )
+    await app.owner_in_business_chat().send(".del 2")
+    assert in_chat(app) == ["старое"]
+    assert "1 из 2" in dm_texts(app)[-1]
+
+
+async def test_nothing_known_means_nothing_deleted(app: App) -> None:
+    """After a restart without the archive the bot knows no messages: it says so and does not guess."""
+    await connect(app)
+    await app.partner_in_business_chat().send("до перезапуска")
+    app.services.context_cache.clear_owner(await owner_user_id(app))
+    await app.owner_in_business_chat().send(".del 5")
+    assert in_chat(app) == ["до перезапуска"]
+    assert "Ничего не удалил" in dm_texts(app)[-1]
+
+
+async def test_the_archive_helps_after_a_restart(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".antidelete")
+    await app.partner_in_business_chat().send("раз")
+    await app.partner_in_business_chat().send("два")
+    app.services.context_cache.clear_owner(await owner_user_id(app))
+    await app.owner_in_business_chat().send(".del 1")
+    assert in_chat(app) == ["раз"]
