@@ -1,4 +1,4 @@
-// The avatar of the bot: a sheet over a parcel, a ghost and a box at once.
+// The avatar of the bot: the ghost of the banners; there is also one with a sheet over a parcel, a ghost and a box at once.
 // window.shot(name, size) -> a square picture; Telegram cuts a circle out of it.
 import * as S from './stage.js';
 import { Ghost, SheetGeometry } from './ghost.js';
@@ -6,10 +6,30 @@ import { Ghost, SheetGeometry } from './ghost.js';
 const { THREE } = S;
 const VIOLET = '#7a4dff';
 const LOOKS = {
-  avatar: {},
-  sly: { face: { lid: 0.2, lookX: 1 } },
-  newyear: { hat: true, snow: true, tapeEnd: 0.6, pose: { x: -0.07, y: -0.37, scale: 0.83 }, face: { faceY: 0.15 } },
+  // the round ghost of the banners
+  avatar: { round: true, pose: { x: 0, y: 0.04, scale: 1.0 } },
+  newyear: { round: true, hat: true, snow: true, pose: { x: -0.05, y: -0.33, scale: 0.9 }, face: { eyeSize: 1.5, faceY: 0.1 } },
+  // the same sheet over a parcel
+  box: {},
+  boxsly: { face: { lid: 0.2, lookX: 1 } },
+  boxnewyear: { hat: true, snow: true, tapeEnd: 0.6, pose: { x: -0.07, y: -0.37, scale: 0.83 }, face: { faceY: 0.15 } },
 };
+
+// no seam where the crown meets the sides: the light changes there slowly
+function smooth(geo) {
+  const P = geo.attributes.position.array,
+    N = geo.attributes.normal.array,
+    w = geo.nu + 1;
+  const row = w * 3,
+    near = (y) => Math.max(0, 1 - Math.abs(y - 0.3) / 0.32);
+  for (let n = 0; n < 90; n++) {
+    const was = N.slice();
+    for (let i = row; i < N.length - row; i++) {
+      const k = 0.5 * near(P[i - (i % 3) + 1]);
+      if (k) N[i] = was[i] * (1 - k) + ((was[i - row] + was[i + row]) / 2) * k;
+    }
+  }
+}
 
 // the sheet pulled over a cube: the crown and the sides lose their roundness, the hem stays
 function boxy(geo, n = 4.2) {
@@ -46,16 +66,7 @@ function boxy(geo, n = 4.2) {
           b = a + geo.nu * 3;
         N[a] = N[b] = (N[a] + N[b]) / 2;
       }
-  // no seam where the crown meets the sides: the light changes there slowly
-  const row = w * 3,
-    near = (y) => Math.max(0, 1 - Math.abs(y - 0.3) / 0.32);
-  for (let n = 0; n < 90; n++) {
-    const was = N.slice();
-    for (let i = row; i < N.length - row; i++) {
-      const k = 0.5 * near(P[i - (i % 3) + 1]);
-      if (k) N[i] = was[i] * (1 - k) + ((was[i - row] + was[i + row]) / 2) * k;
-    }
-  }
+  smooth(geo);
 }
 
 // parcel tape over the top of the cube: the thing under the sheet is a box
@@ -161,9 +172,8 @@ function pompon(r, ...p) {
   return m;
 }
 // made to measure: the hat of a square head, down to the forehead; the end of the tape looks out from under the fur
-function santaHat() {
+function santaHat(n) {
   const g = new THREE.Group(),
-    n = 5,
     square = (a) => (Math.abs(Math.cos(a)) ** n + Math.abs(Math.sin(a)) ** n) ** (-1 / n),
     ring = Array.from({ length: 48 }, (_, i) => {
       const a = (i / 48) * Math.PI * 2,
@@ -197,7 +207,8 @@ function santaHat() {
     ),
     pompon(0.23, 1.18, -0.36, 0.7),
   );
-  g.position.set(0, 0.98, 0);
+  g.position.set(0, n === 2 ? 0.88 : 0.98, 0);
+  if (n === 2) g.scale.set(0.97, 0.86, 0.97);
   return g;
 }
 // flat round flakes, big ones near; none on the face of the ghost
@@ -210,12 +221,11 @@ function snow(c, size) {
     [0.3, 0.09, 8],
     [0.9, 0.44, 11],
     [0.87, 0.68, 8],
-    [0.77, 0.9, 12],
-    [0.25, 0.915, 8],
+    [0.85, 0.8, 11],
+    [0.19, 0.83, 8],
     [0.07, 0.56, 6],
     [0.93, 0.57, 6],
     [0.38, 0.955, 6],
-    [0.8, 0.19, 7],
   ]) {
     c.beginPath();
     c.arc(x * size, y * size, (r * size) / 1000, 0, Math.PI * 2);
@@ -223,7 +233,7 @@ function snow(c, size) {
   }
 }
 
-function dress(set, ghost, { face = {}, pose = {}, hat, tapeEnd = 0.82 }) {
+function dress(set, ghost, { face = {}, pose = {}, hat, round, tapeEnd = 0.82 }) {
   // finer than in the films: a still is looked at closely
   ghost.bodyGeo = ghost.body.geometry = ghost.inner.geometry = new SheetGeometry(640, 220, 0, Math.PI * 2, 0, 1);
   // the side of the box is lavender: darker than the front, but still far from the background
@@ -235,15 +245,36 @@ function dress(set, ghost, { face = {}, pose = {}, hat, tapeEnd = 0.82 }) {
   ghost.body.receiveShadow = false;
   ghost.dye.value = 0;
   ghost.rim.value = 0.3;
-  ghost.css = '#12101c'; // plain black eyes: a colour in them is only dirt at 40 px
-  ghost.pose(
-    { y: 0.03, scale: 0.98, turn: -0.5, tilt: -0.05, squash: 0.88, hideL: true, hideR: true, wave: 0.6, ...pose },
-    { eye: 'open', eyeSize: 1.68, gap: 0.37, lookX: 0.5, faceX: 0.02, faceY: 0.03, mouth: 'none', blush: 0, ...face },
-  );
-  tape(ghost.skin, '#ffa800', tapeEnd);
-  boxy(ghost.bodyGeo, 7);
-  boxy(ghost.faceGeo, 7);
-  if (hat) ghost.turn.add(santaHat());
+  if (round) {
+    // the ghost of the banners as it is there
+    ghost.pose(
+      { turn: -0.14, tilt: -0.05, squash: 0.9, hideL: true, hideR: true, wave: 0.6, ...pose },
+      {
+        eye: 'open',
+        eyeSize: 1.45,
+        gap: 0.36,
+        lookX: 0.4,
+        faceY: 0.02,
+        mouth: 'open',
+        say: 0.55,
+        mouthS: 1.35,
+        mouthY: 0.05,
+        blush: 1.4,
+        ...face,
+      },
+    );
+    smooth(ghost.bodyGeo);
+  } else {
+    ghost.css = '#12101c'; // plain black eyes: a colour in them is only dirt at 40 px
+    ghost.pose(
+      { y: 0.03, scale: 0.98, turn: -0.5, tilt: -0.05, squash: 0.88, hideL: true, hideR: true, wave: 0.6, ...pose },
+      { eye: 'open', eyeSize: 1.68, gap: 0.37, lookX: 0.5, faceX: 0.02, faceY: 0.03, mouth: 'none', blush: 0, ...face },
+    );
+    tape(ghost.skin, '#ffa800', tapeEnd);
+    boxy(ghost.bodyGeo, 7);
+    boxy(ghost.faceGeo, 7);
+  }
+  if (hat) ghost.turn.add(santaHat(round ? 2 : 5));
 }
 
 window.shot = (name, size) => {

@@ -26,10 +26,10 @@ npm run say -- out                  # plain.mp4, squeak.mp4, demon.mp4, robot.mp
 
 ## Аватарка бота
 
-Простыня, накинутая на посылку: и призрак, и коробка. `src/avatar.js`, готовая картинка — `avatar.png`. Telegram вырезает из неё круг.
+Круглый призрак из баннеров: `avatar.png`, на Новый год `avatar.newyear.png`. Исходник `src/avatar.js`. Telegram вырезает из картинки круг.
 
 ```bash
-npm run avatar -- out 1280          # avatar.png; другие: npm run avatar -- out 1280 sly newyear
+npm run avatar -- out 1280 avatar newyear   # ещё есть призрак-посылка: box boxsly boxnewyear
 ```
 
 ## Правила
