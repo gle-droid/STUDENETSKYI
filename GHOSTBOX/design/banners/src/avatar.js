@@ -8,7 +8,7 @@ const VIOLET = '#7a4dff';
 const LOOKS = {
   avatar: {},
   sly: { face: { lid: 0.2, lookX: 1 } },
-  newyear: { hat: true, snow: true, pose: { x: -0.05, y: -0.3, scale: 0.86 } },
+  newyear: { hat: true, snow: true, tapeEnd: 0.6, pose: { x: -0.07, y: -0.37, scale: 0.83 }, face: { faceY: 0.15 } },
 };
 
 // the sheet pulled over a cube: the crown and the sides lose their roundness, the hem stays
@@ -160,30 +160,44 @@ function pompon(r, ...p) {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-// put on one corner, so that the tape is seen
+// made to measure: the hat of a square head, down to the forehead; the end of the tape looks out from under the fur
 function santaHat() {
   const g = new THREE.Group(),
-    ring = Array.from({ length: 12 }, (_, i) => [0.6 * Math.cos((i / 12) * Math.PI * 2), 0, 0.6 * Math.sin((i / 12) * Math.PI * 2)]);
+    n = 5,
+    square = (a) => (Math.abs(Math.cos(a)) ** n + Math.abs(Math.sin(a)) ** n) ** (-1 / n),
+    ring = Array.from({ length: 48 }, (_, i) => {
+      const a = (i / 48) * Math.PI * 2,
+        r = 0.95 * square(a);
+      return [r * Math.cos(a), 0, r * Math.sin(a)];
+    });
   g.add(
-    tube(ring, () => 0.17, fur, { closed: true, tufts: 0.03, rings: 700, sides: 160 }),
+    tube(ring, () => 0.17, fur, { closed: true, tufts: 0.022, rings: 1100, sides: 160 }),
     tube(
       [
         [0, -0.05, 0],
-        [0, 0.2, 0],
-        [0.06, 0.42, 0.02],
-        [0.3, 0.58, 0.14],
-        [0.62, 0.47, 0.34],
-        [0.8, 0.16, 0.5],
-        [0.84, -0.08, 0.55],
+        [0, 0.14, 0],
+        [0.05, 0.28, 0.02],
+        [0.38, 0.42, 0.16],
+        [0.86, 0.32, 0.42],
+        [1.12, 0.02, 0.62],
+        [1.17, -0.22, 0.68],
       ],
-      (k, a) => 0.6 * (1 - k) ** 0.62 * (1 + 0.03 * Math.sin(k * 20 + Math.cos(a))) + 0.06,
+      (k, a) => 0.95 * (1 - k) ** 0.78 * (1 + (square(a) - 1) * (1 - k) ** 3) * (1 + 0.025 * Math.sin(k * 20 + Math.cos(a))) + 0.07,
       felt,
     ),
-    pompon(0.22, 0.85, -0.2, 0.57),
+    // the crown of the head under the fold is covered too
+    tube(
+      [
+        [0, -0.02, 0],
+        [0, 0.2, 0],
+        [0, 0.38, 0],
+      ],
+      (k, a) => 0.99 * (1 - k ** 4) ** 0.25 * square(a),
+      felt,
+    ),
+    pompon(0.23, 1.18, -0.36, 0.7),
   );
-  g.position.set(0.3, 1.12, -0.12);
-  g.rotation.set(0.03, 0.4, -0.12);
-  g.scale.setScalar(0.85);
+  g.position.set(0, 0.98, 0);
   return g;
 }
 // flat round flakes, big ones near; none on the face of the ghost
@@ -193,15 +207,14 @@ function snow(c, size) {
     [0.2, 0.2, 13],
     [0.1, 0.42, 9],
     [0.16, 0.68, 12],
-    [0.33, 0.1, 8],
+    [0.3, 0.09, 8],
     [0.9, 0.44, 11],
     [0.87, 0.68, 8],
     [0.77, 0.9, 12],
     [0.25, 0.915, 8],
-    [0.45, 0.06, 9],
     [0.07, 0.56, 6],
     [0.93, 0.57, 6],
-    [0.5, 0.955, 6],
+    [0.38, 0.955, 6],
     [0.8, 0.19, 7],
   ]) {
     c.beginPath();
@@ -210,7 +223,7 @@ function snow(c, size) {
   }
 }
 
-function dress(set, ghost, { face = {}, pose = {}, hat }) {
+function dress(set, ghost, { face = {}, pose = {}, hat, tapeEnd = 0.82 }) {
   // finer than in the films: a still is looked at closely
   ghost.bodyGeo = ghost.body.geometry = ghost.inner.geometry = new SheetGeometry(640, 220, 0, Math.PI * 2, 0, 1);
   // the side of the box is lavender: darker than the front, but still far from the background
@@ -227,7 +240,7 @@ function dress(set, ghost, { face = {}, pose = {}, hat }) {
     { y: 0.03, scale: 0.98, turn: -0.5, tilt: -0.05, squash: 0.88, hideL: true, hideR: true, wave: 0.6, ...pose },
     { eye: 'open', eyeSize: 1.68, gap: 0.37, lookX: 0.5, faceX: 0.02, faceY: 0.03, mouth: 'none', blush: 0, ...face },
   );
-  tape(ghost.skin, '#ffa800', 0.82);
+  tape(ghost.skin, '#ffa800', tapeEnd);
   boxy(ghost.bodyGeo, 7);
   boxy(ghost.faceGeo, 7);
   if (hat) ghost.turn.add(santaHat());
