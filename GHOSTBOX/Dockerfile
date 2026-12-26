@@ -4,10 +4,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# ffmpeg turns .sound clips into voice messages and makes what .say and .mic send
+# ffmpeg turns .sound clips into voice messages and makes what .say and .mic send;
+# without its rubberband filter the voices of .say would fail, so the build stops instead
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && ffmpeg -hide_banner -filters | grep -w rubberband
 
 WORKDIR /app
 COPY requirements.txt .

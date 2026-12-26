@@ -46,20 +46,26 @@ class Voice:
     change: str  # ffmpeg filters
 
 
-def _pitch(k: float) -> str:
-    """Higher or lower, but just as long."""
-    return f"asetrate={round(48000 * k)},aresample=48000,atempo={1 / k:.4f}"
+def _voice(pitch: float, throat: float) -> str:
+    """Another height and another size of the throat, at the same speed.
+
+    The height hides who speaks; the throat carries the vowels, so it moves less: moved as far as the height, words blur.
+    """
+    resized = f"asetrate={round(48000 * throat)},aresample=48000"
+    return f"{resized},rubberband=tempo={1 / throat:.4f}:pitch={pitch / throat:.4f}:formant=preserved"
 
 
-VOICES = (  # the treble brings back the consonants, without them the words are hard to make out
-    Voice("plain", (), f"{_pitch(1.32)},vibrato=f=5:d=0.15,treble=g=3:f=3500,aecho=0.9:0.9:70:0.12"),
-    Voice("squeak", ("писк", "бурундук", "squeak"), f"{_pitch(1.6)},treble=g=2:f=4000"),
-    Voice("demon", ("демон", "demon"), f"{_pitch(0.72)},bass=g=4:f=110,treble=g=7:f=2500,aecho=0.9:0.9:45:0.12"),
+# Less boom, more consonants, and the quiet ends of words as loud as the rest.
+CLEAR = "equalizer=f=350:t=q:w=1:g=-4,equalizer=f=3000:t=q:w=0.8:g=6,acompressor=threshold=0.08:ratio=4:attack=4:release=90:makeup=2"
+LOUD = "dynaudnorm=f=250:g=15:p=0.9:m=6,volume=5dB,alimiter=limit=0.95:level=0"
+VOICES = (
+    Voice("plain", (), f"{_voice(1.35, 1.14)},{CLEAR}"),
+    Voice("squeak", ("писк", "бурундук", "squeak"), f"{_voice(1.7, 1.3)},{CLEAR}"),
+    Voice("demon", ("демон", "demon"), f"{_voice(0.68, 0.84)},{CLEAR},bass=g=3:f=110"),
     Voice(
         "robot",
         ("робот", "robot"),
-        f"{_pitch(0.88)},afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,"
-        "treble=g=6:f=2500,volume=1.6",
+        f"{_voice(0.88, 0.92)},afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75,{CLEAR}",
     ),
 )
 BY_LOOK = {voice.look: voice for voice in VOICES}
@@ -116,7 +122,7 @@ class SayService:
         """The round video, or only the changed voice, and how many seconds it lasts."""
         spoken, film = folder / ("voice.ogg" if sound_only else "voice.m4a"), folder / "say.mp4"
         codec = ("-c:a", "libopus", "-b:a", "48k") if sound_only else ("-c:a", "aac", "-b:a", "128k")
-        filters = f"aresample=48000,highpass=f=80,{how.change},dynaudnorm=f=250:g=15:p=0.9:m=6"
+        filters = f"aresample=48000,highpass=f=80,afftdn=nr=8,{how.change},{LOUD}"
         safe = ("-threads", "1", "-protocol_whitelist", "pipe", "-format_whitelist", AUDIO_FORMATS)
         heard = await self.clips.run(
             *("ffmpeg", "-y"),
