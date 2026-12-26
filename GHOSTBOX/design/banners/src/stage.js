@@ -83,7 +83,7 @@ export class Set3 {
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.025;
     key.shadow.radius = 5;
-    const back = new THREE.DirectionalLight(this.accent, 5.5);
+    const back = (this.back = new THREE.DirectionalLight(this.accent, 5.5));
     back.position.set(5.5, 3.2, -5);
     const back2 = new THREE.DirectionalLight(0xffffff, 1.6);
     back2.position.set(-6, 2.4, -4.5);

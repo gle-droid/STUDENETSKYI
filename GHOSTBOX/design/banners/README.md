@@ -24,6 +24,14 @@ npm run say -- out                  # plain.mp4, squeak.mp4, demon.mp4, robot.mp
 
 Число кадров и порядок ртов бот знает наизусть (`MOMENTS` и `MOUTHS` в `app/services/say_service.py`), тест это сверяет.
 
+## Аватарка бота
+
+Простыня, накинутая на посылку: и призрак, и коробка. `src/avatar.js`, готовая картинка — `avatar.png`. Telegram вырезает из неё круг.
+
+```bash
+npm run avatar -- out 1280          # avatar.png; с прищуром: npm run avatar -- out 1280 sly
+```
+
 ## Правила
 
 - Длина у всех одна, пять секунд (`LOOP` в `src/motion.js`). Столько же ждёт бот, прежде чем второй раз незаметно обновить меню, чтобы ролик пошёл на айфоне (`WAKE_AFTER` в `app/ui/screen.py`). Тест сверяет эти числа.
