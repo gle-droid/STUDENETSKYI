@@ -26,6 +26,7 @@ from app.services.context_cache import ContextCache
 from app.services.disk import Disk
 from app.services.echo_service import EchoService
 from app.services.feature_switch import FeatureSwitch
+from app.services.geo_service import GeoService
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
 from app.services.maintenance import MaintenanceService
@@ -78,6 +79,7 @@ class Services:
     sound: SoundService
     say: SayService
     mic: MicService
+    geo: GeoService
     business: BusinessService
     modes: ChatModes
     switch: FeatureSwitch
@@ -121,6 +123,7 @@ class Services:
         await self.store.stop_workers()
         await self.ai.close()
         await self.sound.close()
+        await self.geo.close()
 
 
 def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRegistry) -> Services:
@@ -171,6 +174,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         sound=SoundService(bot, settings),
         say=SayService(clips),
         mic=MicService(clips),
+        geo=GeoService(),
         business=business,
         modes=modes,
         switch=switch,

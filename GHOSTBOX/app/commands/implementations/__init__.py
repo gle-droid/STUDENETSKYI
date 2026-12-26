@@ -11,6 +11,7 @@ from app.commands.implementations import (
     banwords,
     burn,
     del_messages,
+    geo,
     ghost,
     groups,
     humor,
@@ -45,6 +46,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     antimat.register(registry)
     antigif.register(registry)
     banwords.register(registry)
+    geo.register(registry)
     tools.register(registry)
     registry.validate()
     return registry

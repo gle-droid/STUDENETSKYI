@@ -1,0 +1,76 @@
+""".geo: a place on the map by its address. The map service is played by a MockTransport."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+from aiogram.methods import SendVenue
+
+from app.services.geo_service import GeoService
+from tests.conftest import CONNECTION_ID, PARTNER_ID, App
+from tests.test_business import connect, dm_texts
+
+FOUND = [{"lat": "48.8582599", "lon": "2.2945006", "display_name": "Эйфелева башня, 5, Avenue Anatole France, Париж, Франция"}]
+
+
+def answers(app: App, response: httpx.Response | Exception) -> list[httpx.Request]:
+    """The map service gives this answer. Returns the list of what it was asked."""
+    asked: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    app.services.geo = GeoService(transport=httpx.MockTransport(handler), pause=0)
+    return asked
+
+
+async def test_the_partner_gets_the_place(app: App) -> None:
+    await connect(app)
+    asked = answers(app, httpx.Response(200, json=FOUND))
+    await app.owner_in_business_chat().send(".geo Париж, Эйфелева башня")
+    assert asked[0].url.params["q"] == "Париж, Эйфелева башня"
+    sent = app.env.calls.last(SendVenue)
+    assert (sent.chat_id, sent.business_connection_id) == (PARTNER_ID, CONNECTION_ID)
+    assert (sent.latitude, sent.longitude) == (48.8582599, 2.2945006)
+    assert sent.title == "Париж, Эйфелева башня"
+    assert sent.address.startswith("Эйфелева башня, 5")
+
+
+async def test_the_same_address_is_asked_once(app: App) -> None:
+    await connect(app)
+    asked = answers(app, httpx.Response(200, json=FOUND))
+    for address in ("Париж", "париж "):
+        app.services.dispatcher._last_use.clear()
+        await app.owner_in_business_chat().send(f".geo {address}")
+    assert len(asked) == 1 and app.env.calls.count(SendVenue) == 2
+
+
+@pytest.mark.parametrize(
+    ("response", "answer"),
+    [
+        (httpx.Response(200, json=[]), "Не нашёл"),
+        (httpx.Response(500), "не отвечает"),
+        (httpx.Response(200, text="<html>"), "не отвечает"),
+        (httpx.Response(200, json=[{"lat": "abc"}]), "не отвечает"),
+        (httpx.ConnectTimeout("slow"), "не отвечает"),
+    ],
+)
+async def test_nothing_is_sent_without_a_place(app: App, response: httpx.Response | Exception, answer: str) -> None:
+    await connect(app)
+    answers(app, response)
+    await app.owner_in_business_chat().send(".geo абвгд")
+    assert app.env.calls.count(SendVenue) == 0
+    assert answer in dm_texts(app)[-1]
+
+
+async def test_without_the_right_the_map_is_not_asked(app: App) -> None:
+    await connect(app)
+    info = await app.services.business.get(CONNECTION_ID)
+    assert info is not None
+    info.rights["can_reply"] = False
+    asked = answers(app, httpx.Response(200, json=FOUND))
+    await app.owner_in_business_chat().send(".geo Париж")
+    assert not asked and app.env.calls.count(SendVenue) == 0

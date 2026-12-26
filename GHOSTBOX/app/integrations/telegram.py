@@ -290,6 +290,15 @@ class ChatSender:
             raise ValueError(f"unsupported media type {media_type}")
         return await call_with_retry(senders[media_type], max_flood_wait=self.max_flood_wait)
 
+    async def send_venue(self, latitude: float, longitude: float, title: str, address: str) -> Message:
+        """A place on the map with its name and address."""
+        return await call_with_retry(
+            lambda: self.bot.send_venue(
+                chat_id=self.chat_id, latitude=latitude, longitude=longitude, title=title, address=address, **self._bc()
+            ),
+            max_flood_wait=self.max_flood_wait,
+        )
+
     async def delete(self, message_ids: Sequence[int]) -> bool:
         """False = Telegram did not delete them. Never raises: whatever comes after the deletion must still happen."""
         ids = list(message_ids)
