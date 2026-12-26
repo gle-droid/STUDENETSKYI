@@ -6,6 +6,8 @@ claim that the owner is there.
 
 from __future__ import annotations
 
+import html
+
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
 from app.commands.implementations.automation import ALL
@@ -31,6 +33,8 @@ async def geo(ctx: CommandContext, address: str) -> None:
         raise CommandError("geo.unavailable") from None
     if place is None:
         raise CommandError("geo.not_found")
+    if not place.exact:
+        raise CommandError("geo.no_house", place=html.escape(place.address[:MAX_ADDRESS]))
     await ctx.sender.send_venue(place.latitude, place.longitude, address[:MAX_TITLE], place.address[:MAX_ADDRESS])
 
 

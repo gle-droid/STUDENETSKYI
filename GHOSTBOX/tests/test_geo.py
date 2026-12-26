@@ -31,7 +31,7 @@ async def test_the_partner_gets_the_place(app: App) -> None:
     await connect(app)
     asked = answers(app, httpx.Response(200, json=FOUND))
     await app.owner_in_business_chat().send(".geo Париж, Эйфелева башня")
-    assert asked[0].url.params["q"] == "Париж, Эйфелева башня"
+    assert asked[0].url.params["q"] == "Париж Эйфелева башня"
     sent = app.env.calls.last(SendVenue)
     assert (sent.chat_id, sent.business_connection_id) == (PARTNER_ID, CONNECTION_ID)
     assert (sent.latitude, sent.longitude) == (48.8582599, 2.2945006)
@@ -87,9 +87,46 @@ async def test_the_place_with_the_typed_house_is_chosen(app: App) -> None:
     assert app.env.calls.last(SendVenue).latitude == 55
 
 
-async def test_a_street_without_the_typed_house_is_not_sent(app: App) -> None:
+def street(name: str, local: str, address: str) -> dict[str, object]:
+    return {**place(address), "address": {"road": name, "city": "Город"}, "namedetails": {"name": local}}
+
+
+def by_query(app: App, known: dict[str, list[dict[str, object]]]) -> list[str]:
+    """The map answers by what it is asked. Returns the list of what it was asked."""
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["q"])
+        return httpx.Response(200, json=known.get(asked[-1], []))
+
+    app.services.geo = GeoService(transport=httpx.MockTransport(handler), pause=0)
+    return asked
+
+
+async def test_the_house_is_looked_for_by_the_local_name_of_the_street(app: App) -> None:
     await connect(app)
-    answers(app, httpx.Response(200, json=[place("Дерибасовская улица, Фонтанка, 67571")]))
-    await app.owner_in_business_chat().send(".geo Дерибасовская 10, Одесса")
+    found = {
+        "Одесса Дерибасовская 10": [street("Дерибасовская улица", "Дерибасівська вулиця", "Дерибасовская улица, Фонтанка, Одесский район")],
+        "Дерибасівська вулиця 10, Одесса": [{**place("10, Дерибасівська вулиця, Одесса", "46")}],
+    }
+    asked = by_query(app, found)
+    await app.owner_in_business_chat().send(".geo Одесса, ул. Дерибасовская, д. 10, кв. 5")
+    assert asked == ["Одесса Дерибасовская 10", "Дерибасівська вулиця 10, Одесса"]
+    assert app.env.calls.last(SendVenue).latitude == 46
+
+
+async def test_only_the_street_is_offered_and_not_sent(app: App) -> None:
+    await connect(app)
+    by_query(app, {"Киев Крещатик 999": [street("Крещатик", "Хрещатик", "Крещатик, <Киев>")]})
+    await app.owner_in_business_chat().send(".geo Киев Крещатик 999")
     assert app.env.calls.count(SendVenue) == 0
-    assert "Не нашёл" in dm_texts(app)[-1]
+    assert "Крещатик, <Киев>" in dm_texts(app)[-1]
+
+
+async def test_a_village_of_the_region_is_not_the_city(app: App) -> None:
+    await connect(app)
+    by_query(
+        app, {"Одесса Пушкинская 5": [street("Пушкинская улица", "Пушкінська вулиця", "5, Пушкинская улица, Николаевка, Одесская область")]}
+    )
+    await app.owner_in_business_chat().send(".geo Одесса, улица Пушкинская 5")
+    assert app.env.calls.count(SendVenue) == 0
