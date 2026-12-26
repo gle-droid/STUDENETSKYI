@@ -29,7 +29,7 @@ npm run say -- out                  # plain.mp4, squeak.mp4, demon.mp4, robot.mp
 Простыня, накинутая на посылку: и призрак, и коробка. `src/avatar.js`, готовая картинка — `avatar.png`. Telegram вырезает из неё круг.
 
 ```bash
-npm run avatar -- out 1280          # avatar.png; с прищуром: npm run avatar -- out 1280 sly
+npm run avatar -- out 1280          # avatar.png; другие: npm run avatar -- out 1280 sly newyear
 ```
 
 ## Правила

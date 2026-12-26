@@ -1,11 +1,15 @@
 // The avatar of the bot: a sheet over a parcel, a ghost and a box at once.
 // window.shot(name, size) -> a square picture; Telegram cuts a circle out of it.
 import * as S from './stage.js';
-import { Ghost } from './ghost.js';
+import { Ghost, SheetGeometry } from './ghost.js';
 
 const { THREE } = S;
 const VIOLET = '#7a4dff';
-const LOOKS = { avatar: {}, sly: { lid: 0.2, lookX: 1 } };
+const LOOKS = {
+  avatar: {},
+  sly: { face: { lid: 0.2, lookX: 1 } },
+  newyear: { hat: true, snow: true, pose: { x: -0.05, y: -0.3, scale: 0.86 } },
+};
 
 // the sheet pulled over a cube: the crown and the sides lose their roundness, the hem stays
 function boxy(geo, n = 4.2) {
@@ -42,6 +46,16 @@ function boxy(geo, n = 4.2) {
           b = a + geo.nu * 3;
         N[a] = N[b] = (N[a] + N[b]) / 2;
       }
+  // no seam where the crown meets the sides: the light changes there slowly
+  const row = w * 3,
+    near = (y) => Math.max(0, 1 - Math.abs(y - 0.3) / 0.32);
+  for (let n = 0; n < 90; n++) {
+    const was = N.slice();
+    for (let i = row; i < N.length - row; i++) {
+      const k = 0.5 * near(P[i - (i % 3) + 1]);
+      if (k) N[i] = was[i] * (1 - k) + ((was[i - row] + was[i + row]) / 2) * k;
+    }
+  }
 }
 
 // parcel tape over the top of the cube: the thing under the sheet is a box
@@ -64,7 +78,141 @@ function tape(mat, color, end) {
   };
   mat.customProgramCacheKey = () => 'tape';
 }
-function dress(set, ghost, face) {
+// ---------------------------------------------------------------- New Year
+// tufts of wool: soft bumps with a finer nap on them
+const wool = (x, y, z) => {
+  const bumps = (k, s) =>
+    Math.sin(x * k + s + 1.9 * Math.sin(y * k * 0.6 + s)) * Math.sin(y * k + 1.7 * Math.sin(z * k * 0.7 + s)) +
+    Math.sin(z * k + 1.8 * Math.sin(x * k * 0.6));
+  return 0.62 * bumps(9, 0) + 0.3 * bumps(21, 2) + 0.13 * bumps(52, 4) + 0.06 * bumps(105, 1);
+};
+const fur = new THREE.MeshPhysicalMaterial({
+  color: '#ffffff',
+  roughness: 1,
+  envMapIntensity: 0.8,
+  sheen: 1,
+  sheenColor: new THREE.Color('#ffffff'),
+});
+const felt = new THREE.MeshPhysicalMaterial({
+  color: '#e8152b',
+  roughness: 0.62,
+  envMapIntensity: 0.8,
+  sheen: 1,
+  sheenRoughness: 0.5,
+  sheenColor: new THREE.Color('#ff8a80'),
+});
+
+// a tube along a line, as thick at each point as asked; `closed`: a ring
+function tube(points, thick, material, { closed = false, tufts = 0, rings = 260, sides = 90 } = {}) {
+  const line = new THREE.CatmullRomCurve3(
+      points.map((q) => new THREE.Vector3(...q)),
+      closed,
+      'centripetal',
+    ),
+    at = [],
+    index = [];
+  const o = new THREE.Vector3(),
+    d = new THREE.Vector3(),
+    n = new THREE.Vector3(0, 0, 1),
+    b = new THREE.Vector3();
+  for (let j = 0; j <= rings; j++) {
+    const k = j / rings;
+    line.getPointAt(k, o);
+    line.getTangentAt(k, d);
+    if (closed) n.set(0, 1, 0);
+    n.addScaledVector(d, -n.dot(d)).normalize();
+    b.crossVectors(d, n);
+    for (let i = 0; i <= sides; i++) {
+      const a = (i / sides) * Math.PI * 2,
+        r = thick(k, a),
+        x = n.x * Math.cos(a) + b.x * Math.sin(a),
+        y = n.y * Math.cos(a) + b.y * Math.sin(a),
+        z = n.z * Math.cos(a) + b.z * Math.sin(a);
+      const q = r + tufts * wool(o.x + x * r, o.y + y * r, o.z + z * r);
+      at.push(o.x + x * q, o.y + y * q, o.z + z * q);
+      if (i < sides && j < rings) {
+        const m = j * (sides + 1) + i,
+          w = m + sides + 1;
+        index.push(m, m + 1, w, w, m + 1, w + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material);
+  m.castShadow = m.receiveShadow = true;
+  m.frustumCulled = false;
+  return m;
+}
+function pompon(r, ...p) {
+  const g = new THREE.SphereGeometry(r, 300, 200),
+    at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)],
+      k = 1 + 0.07 * wool(x * 1.6, y * 1.6, z * 1.6);
+    at.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, fur);
+  m.position.set(...p);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+// put on one corner, so that the tape is seen
+function santaHat() {
+  const g = new THREE.Group(),
+    ring = Array.from({ length: 12 }, (_, i) => [0.6 * Math.cos((i / 12) * Math.PI * 2), 0, 0.6 * Math.sin((i / 12) * Math.PI * 2)]);
+  g.add(
+    tube(ring, () => 0.17, fur, { closed: true, tufts: 0.03, rings: 700, sides: 160 }),
+    tube(
+      [
+        [0, -0.05, 0],
+        [0, 0.2, 0],
+        [0.06, 0.42, 0.02],
+        [0.3, 0.58, 0.14],
+        [0.62, 0.47, 0.34],
+        [0.8, 0.16, 0.5],
+        [0.84, -0.08, 0.55],
+      ],
+      (k, a) => 0.6 * (1 - k) ** 0.62 * (1 + 0.03 * Math.sin(k * 20 + Math.cos(a))) + 0.06,
+      felt,
+    ),
+    pompon(0.22, 0.85, -0.2, 0.57),
+  );
+  g.position.set(0.3, 1.12, -0.12);
+  g.rotation.set(0.03, 0.4, -0.12);
+  g.scale.setScalar(0.85);
+  return g;
+}
+// flat round flakes, big ones near; none on the face of the ghost
+function snow(c, size) {
+  c.fillStyle = '#fff';
+  for (const [x, y, r] of [
+    [0.2, 0.2, 13],
+    [0.1, 0.42, 9],
+    [0.16, 0.68, 12],
+    [0.33, 0.1, 8],
+    [0.9, 0.44, 11],
+    [0.87, 0.68, 8],
+    [0.77, 0.9, 12],
+    [0.25, 0.915, 8],
+    [0.45, 0.06, 9],
+    [0.07, 0.56, 6],
+    [0.93, 0.57, 6],
+    [0.5, 0.955, 6],
+    [0.8, 0.19, 7],
+  ]) {
+    c.beginPath();
+    c.arc(x * size, y * size, (r * size) / 1000, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+function dress(set, ghost, { face = {}, pose = {}, hat }) {
+  // finer than in the films: a still is looked at closely
+  ghost.bodyGeo = ghost.body.geometry = ghost.inner.geometry = new SheetGeometry(640, 220, 0, Math.PI * 2, 0, 1);
   // the side of the box is lavender: darker than the front, but still far from the background
   set.back.color.set('#8f6bff');
   set.back.intensity = 1.6;
@@ -76,12 +224,13 @@ function dress(set, ghost, face) {
   ghost.rim.value = 0.3;
   ghost.css = '#12101c'; // plain black eyes: a colour in them is only dirt at 40 px
   ghost.pose(
-    { y: 0.03, scale: 0.98, turn: -0.5, tilt: -0.05, squash: 0.88, hideL: true, hideR: true, wave: 0.6 },
+    { y: 0.03, scale: 0.98, turn: -0.5, tilt: -0.05, squash: 0.88, hideL: true, hideR: true, wave: 0.6, ...pose },
     { eye: 'open', eyeSize: 1.68, gap: 0.37, lookX: 0.5, faceX: 0.02, faceY: 0.03, mouth: 'none', blush: 0, ...face },
   );
   tape(ghost.skin, '#ffa800', 0.82);
   boxy(ghost.bodyGeo, 7);
   boxy(ghost.faceGeo, 7);
+  if (hat) ghost.turn.add(santaHat());
 }
 
 window.shot = (name, size) => {
@@ -104,6 +253,7 @@ window.shot = (name, size) => {
   c.imageSmoothingQuality = 'high';
   c.fillStyle = '#6a3df2';
   c.fillRect(0, 0, size, size);
+  if (LOOKS[name].snow) snow(c, size);
   c.drawImage(S.R.domElement, 0, 0, size, size);
   return cv.toDataURL('image/png').split(',')[1];
 };
