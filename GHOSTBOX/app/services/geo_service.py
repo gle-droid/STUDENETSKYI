@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 KEPT = 1_000
+CHOICES = 8  # with fewer the search often gives a similar street first
+_NUMBER_RE = re.compile(r"\d+")
 
 
 class GeoUnavailable(Exception):
@@ -29,6 +32,16 @@ class Place:
     latitude: float
     longitude: float
     address: str
+
+
+def _best(typed: str, places: list[Place]) -> Place | None:
+    """The first place with the typed numbers. None if no place has any: it is another house, or only the street."""
+    numbers = set(_NUMBER_RE.findall(typed))
+    if not places or not numbers:
+        return places[0] if places else None
+    score = {place: len(numbers & set(_NUMBER_RE.findall(place.address))) for place in places}
+    best = max(places, key=score.__getitem__)
+    return best if score[best] else None
 
 
 class GeoService:
@@ -49,13 +62,11 @@ class GeoService:
     async def _ask(self, address: str, lang: str) -> Place | None:
         try:
             response = await self._client.get(
-                SEARCH_URL, params={"q": address, "format": "jsonv2", "limit": 1}, headers={"Accept-Language": lang}
+                SEARCH_URL, params={"q": address, "format": "jsonv2", "limit": CHOICES}, headers={"Accept-Language": lang}
             )
             response.raise_for_status()
             found = response.json()
-            if not found:
-                return None
-            return Place(float(found[0]["lat"]), float(found[0]["lon"]), str(found[0]["display_name"]))
+            return _best(address, [Place(float(p["lat"]), float(p["lon"]), str(p["display_name"])) for p in found])
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:  # the last three: not the answer we know
             logger.warning("map search failed: %s", type(exc).__name__)  # the error text holds the address
             raise GeoUnavailable from exc

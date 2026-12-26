@@ -74,3 +74,22 @@ async def test_without_the_right_the_map_is_not_asked(app: App) -> None:
     asked = answers(app, httpx.Response(200, json=FOUND))
     await app.owner_in_business_chat().send(".geo Париж")
     assert not asked and app.env.calls.count(SendVenue) == 0
+
+
+def place(address: str, latitude: str = "1") -> dict[str, str]:
+    return {"lat": latitude, "lon": "2", "display_name": address}
+
+
+async def test_the_place_with_the_typed_house_is_chosen(app: App) -> None:
+    await connect(app)
+    answers(app, httpx.Response(200, json=[place("Тверская улица, Москва, 125009"), place("7, Тверская улица, Москва", "55")]))
+    await app.owner_in_business_chat().send(".geo Москва Тверская 7")
+    assert app.env.calls.last(SendVenue).latitude == 55
+
+
+async def test_a_street_without_the_typed_house_is_not_sent(app: App) -> None:
+    await connect(app)
+    answers(app, httpx.Response(200, json=[place("Дерибасовская улица, Фонтанка, 67571")]))
+    await app.owner_in_business_chat().send(".geo Дерибасовская 10, Одесса")
+    assert app.env.calls.count(SendVenue) == 0
+    assert "Не нашёл" in dm_texts(app)[-1]

@@ -913,7 +913,7 @@ STRINGS: dict[str, str] = {
     "cmd.geo.syntax": ".geo <address>",
     "cmd.geo.example": ".geo Paris, Eiffel Tower",
     "usage.geo": "Type an address after the command, up to 200 characters. For example: .geo Paris, Eiffel Tower",
-    "geo.not_found": "📍 No such address found. Try adding the city or typing it another way.",
+    "geo.not_found": "📍 No such address found, nothing was sent to the chat. Add the city or type the street in the local language.",
     "geo.unavailable": "📍 The map search is not answering now. Try a little later.",
     "feat.del.title": "Chat cleanup",
     "feat.del.desc": "Removes several of the latest messages at once — yours and the other person's.",
