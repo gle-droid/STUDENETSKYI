@@ -25,20 +25,17 @@ class ChatKind(StrEnum):
 
 
 class Category(StrEnum):
-    AUTOMATION = "automation"
     AI = "ai"
+    VOICE = "voice"
     HUMOR = "humor"
     MESSAGES = "messages"
+    SECRET = "secret"
     TOOLS = "tools"
+    HELP = "help"
+    AUTOMATION = "automation"
 
 
-CATEGORY_ORDER = [
-    Category.AI,
-    Category.HUMOR,
-    Category.MESSAGES,
-    Category.TOOLS,
-    Category.AUTOMATION,  # the longest word is alone in its row of buttons
-]
+CATEGORY_ORDER = list(Category)  # the first one and the longest word are alone in their rows of buttons
 
 
 class Requirement(StrEnum):

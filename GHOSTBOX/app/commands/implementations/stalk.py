@@ -66,7 +66,7 @@ async def unstalk(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("stalk", Category.MESSAGES, "🕵️", ("stalk", "unstalk"), order=30))
+    registry.add_feature(Feature("stalk", Category.SECRET, "🕵️", ("stalk", "unstalk"), order=30))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
     registry.add(CommandSpec("stalk", "stalk", stalk, BUSINESS, parse=no_args, requirements=needs, cooldown=30.0))
     registry.add(CommandSpec("unstalk", "stalk", unstalk, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))

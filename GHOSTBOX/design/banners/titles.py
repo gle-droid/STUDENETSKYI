@@ -11,7 +11,7 @@ TITLES = {
     "settings": ("НАСТРОЙКИ", "SETTINGS"), "business": ("ПОДКЛЮЧЕНИЕ", "CONNECTION"), "ai_settings": ("НАСТРОЙКИ ИИ", "AI SETTINGS"),
     "help": ("ПОМОЩЬ", "HELP"), "profile": ("ПРОФИЛЬ", "PROFILE"), "privacy": ("ПРИВАТНОСТЬ", "PRIVACY"), "archive": ("АРХИВ", "ARCHIVE"),
     "tasks": ("ЗАДАЧИ", "TASKS"), "pro": ("PRO", "PRO"), "admin": ("АДМИНКА", "ADMIN"), "donate": ("ДОНАТ", "DONATE"),
-    "subscribe": ("КАНАЛ", "CHANNEL"),
+    "subscribe": ("КАНАЛ", "CHANNEL"), "voice": ("ГОЛОС", "VOICE"), "secret": ("ИНКОГНИТО", "INCOGNITO"),
 }
 CAP, WIDTH = 150.0, 1188.0          # px of a 1280 x 640 frame
 def face(name):

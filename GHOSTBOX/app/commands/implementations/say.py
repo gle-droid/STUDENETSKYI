@@ -80,6 +80,6 @@ async def say(ctx: CommandContext, order: Order) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("say", Category.HUMOR, "🗣", ("say", "unsay"), order=5))
+    registry.add_feature(Feature("say", Category.VOICE, "🗣", ("say", "unsay"), order=5))
     registry.add(CommandSpec("say", "say", say, ALL, parse=parse_say, sends_to_chat=True))
     registry.add(CommandSpec("unsay", "say", unsay, PERSONAL, parse=no_args, toggleable=False, turns_off=True))

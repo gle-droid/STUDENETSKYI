@@ -13,10 +13,12 @@ import messages from './scenes/messages.js';
 import privacy from './scenes/privacy.js';
 import pro from './scenes/pro.js';
 import profile from './scenes/profile.js';
+import secret from './scenes/secret.js';
 import settings from './scenes/settings.js';
 import subscribe from './scenes/subscribe.js';
 import tasks from './scenes/tasks.js';
 import tools from './scenes/tools.js';
+import voice from './scenes/voice.js';
 export const SCENES = {
   main,
   functions,
@@ -25,6 +27,7 @@ export const SCENES = {
   humor,
   messages,
   tools,
+  secret,
   settings,
   business,
   ai_settings,
@@ -37,4 +40,5 @@ export const SCENES = {
   admin,
   donate,
   subscribe,
+  voice,
 };

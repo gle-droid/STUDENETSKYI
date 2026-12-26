@@ -58,6 +58,6 @@ async def unmic(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("mic", Category.HUMOR, "🎙", ("mic", "unmic"), order=6))
+    registry.add_feature(Feature("mic", Category.VOICE, "🎙", ("mic", "unmic"), order=6))
     registry.add(CommandSpec("mic", "mic", mic, ALL, parse=parse_mic, sends_to_chat=True))
     registry.add(CommandSpec("unmic", "mic", unmic, PERSONAL, parse=no_args, toggleable=False, turns_off=True))

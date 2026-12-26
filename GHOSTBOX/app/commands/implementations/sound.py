@@ -135,5 +135,5 @@ async def sound(ctx: CommandContext, args: SoundArgs) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("sound", Category.HUMOR, "🔊", ("sound",), order=20))
+    registry.add_feature(Feature("sound", Category.VOICE, "🔊", ("sound",), order=20))
     registry.add(CommandSpec("sound", "sound", sound, ALL, parse=parse_sound))

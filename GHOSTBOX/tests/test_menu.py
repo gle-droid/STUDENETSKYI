@@ -6,6 +6,7 @@ import pytest
 from aiogram.methods import SetMyCommands
 from aiogram.types import Message, RichBlockAnimation, RichBlockButtons, RichBlockDetails
 
+from app.commands.registry import CATEGORY_ORDER, Category
 from app.i18n import count, t
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import callback_buttons, press
@@ -62,14 +63,14 @@ async def test_navigation_changes_the_same_message(app: App) -> None:
     sent = len(app.owner_dm().messages)
     first = last_menu(app).message_id
     functions = await tap(app, "Функции")
-    assert "Рифма" in text_of(functions) and [len(row) for row in rows_of(functions)] == [2, 2, 1, 1]
+    assert "Рифма" in text_of(functions) and [len(row) for row in rows_of(functions)] == [1, 2, 2, 2, 1, 1]
     category = await tap(app, "ИИ")
     assert ".roast" in text_of(category)
     card = await tap(app, "Прожарка")
     assert text_of(card).startswith("🔥 Прожарка") and t("ru", "card.where") in text_of(card)
     assert button(card, "Назад").style == "danger"
     assert ".roast" in text_of(await tap(app, "Назад")), "back to the category"
-    assert callback_buttons(await tap(app, "Назад")) == callback_buttons(functions)
+    assert callback_buttons(await tap(app, "Все разделы")) == callback_buttons(functions)
     assert text_of(await tap(app, "Назад")).startswith("Подключи бота")
     assert last_menu(app).message_id == first and len(app.owner_dm().messages) == sent, "no new messages"
 
@@ -77,11 +78,37 @@ async def test_navigation_changes_the_same_message(app: App) -> None:
 async def test_ai_opens_from_the_main_menu_and_from_the_functions(app: App) -> None:
     await app.owner.send("/menu")
     ai = await tap(app, "ИИ")
-    assert button(ai, "Назад").callback_data == "n:main"
+    assert button(ai, "Назад").callback_data == "n:main" and "c:voice" not in callback_buttons(ai)
     assert button_for(ai, "n:ai_settings") and "не подключён" in text_of(ai)
     assert button(await tap(app, "Настройки ИИ"), "Назад").callback_data == "n:ai"
     await tap(app, "Назад", "Назад", "Функции", "ИИ")
-    assert button(last_menu(app), "Назад").callback_data == "n:functions"
+    assert button(last_menu(app), "Все разделы").callback_data == "n:functions"
+
+
+async def test_the_sections_are_leafed_through_in_a_circle(app: App) -> None:
+    await app.owner.send("/menu")
+    first = last_menu(app).message_id
+    section = await tap(app, "Функции", "ИИ")
+    names = [category.value for category in CATEGORY_ORDER]
+    assert len(names) == 8
+    seen = []
+    for number, _ in enumerate(names, 1):
+        pager = rows_of(section)[-2]
+        assert [button_for(section, data).text for data in pager] == ["‹ Назад", f"{number} / 8", "Вперёд ›"]
+        seen.append(pager[1])
+        section = await tap(app, "Вперёд")
+    assert seen == [f"c:{name}" for name in names]
+    assert rows_of(section)[-2][1] == "c:ai", "after the last one comes the first"
+    assert rows_of(await tap(app, "‹ Назад"))[-2][1] == f"c:{names[-1]}"
+    assert last_menu(app).message_id == first
+
+
+async def test_every_function_is_in_a_section(app: App) -> None:
+    registry = app.services.registry
+    assert all(registry.features(category) for category in CATEGORY_ORDER) and set(CATEGORY_ORDER) == set(Category)
+    assert sum(len(registry.features(category)) for category in CATEGORY_ORDER) == len(registry.features())
+    assert [feature.key for feature in registry.features(Category.VOICE)] == ["say", "mic", "sound"]
+    assert [feature.key for feature in registry.features(Category.SECRET)] == ["ghost", "stalk", "burn"]
 
 
 async def test_what_uses_ai_is_in_the_ai_section(app: App) -> None:

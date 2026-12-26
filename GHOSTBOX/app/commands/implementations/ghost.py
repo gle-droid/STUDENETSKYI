@@ -63,6 +63,6 @@ async def unghost(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("ghost", Category.MESSAGES, "👻", ("ghost", "unghost"), order=28))
+    registry.add_feature(Feature("ghost", Category.SECRET, "👻", ("ghost", "unghost"), order=28))
     registry.add(CommandSpec("ghost", "ghost", ghost, BUSINESS, parse=parse_ghost, requirements=NEEDS))
     registry.add(CommandSpec("unghost", "ghost", unghost, BUSINESS, parse=no_args, requirements=NEEDS, toggleable=False, turns_off=True))

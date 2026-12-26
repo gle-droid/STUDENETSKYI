@@ -75,6 +75,6 @@ async def burn(ctx: CommandContext, args: BurnArgs) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("burn", Category.MESSAGES, "⏱", ("burn",), order=25))
+    registry.add_feature(Feature("burn", Category.SECRET, "⏱", ("burn",), order=40))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
     registry.add(CommandSpec("burn", "burn", burn, BUSINESS, parse=parse_burn, requirements=needs, sends_to_chat=True))

@@ -14,10 +14,10 @@ from app.database.repositories import ChatRepo, MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.i18n import count, number, t
 from app.keyboards.callbacks import CatCb, FeatCb, NavCb
-from app.keyboards.common import PRIMARY, SUCCESS, back_button, btn, rows
+from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, rows
 from app.services.ai_service import AIView
 from app.services.settings_service import Prefs
-from app.ui.screen import Fold, Screen
+from app.ui.screen import Fold, Row, Screen
 from app.ui.texts import (
     category_text,
     command_list,
@@ -79,10 +79,22 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
 def functions_screen(services: Services, lang: str) -> Screen:
     sections = [btn(t(lang, f"cat.{c.value}"), CatCb(cat=c.value).pack()) for c in CATEGORY_ORDER]
     sections[0].style = PRIMARY
-    return Screen("functions", functions_text(lang, services.registry), [*rows(sections, 2), [back_button(lang, "main")]])
+    layout = [sections[:1], *rows(sections[1:], 2)]
+    return Screen("functions", functions_text(lang, services.registry), [*layout, [back_button(lang, "main")]])
 
 
-async def category_screen(services: Services, user: User, lang: str, category: Category, prefs: Prefs, back: str = "functions") -> Screen:
+def section_pager(lang: str, category: Category) -> Row:
+    """ "‹ Back · 3 / 8 · Next ›": the sections stand in a circle, so there is always one to go on to."""
+    here, total = CATEGORY_ORDER.index(category), len(CATEGORY_ORDER)
+    before, after = CATEGORY_ORDER[here - 1], CATEGORY_ORDER[(here + 1) % total]
+    return [
+        btn(t(lang, "btn.leaf_back"), CatCb(cat=before.value).pack()),
+        btn(f"{here + 1} / {total}", CatCb(cat=category.value).pack()),
+        btn(t(lang, "btn.leaf_on"), CatCb(cat=after.value).pack()),
+    ]
+
+
+async def category_screen(services: Services, user: User, lang: str, category: Category, prefs: Prefs, from_main: bool = False) -> Screen:
     text = category_text(lang, services.registry, category)
     buttons = []
     for feature in services.registry.features(category):
@@ -94,7 +106,11 @@ async def category_screen(services: Services, user: User, lang: str, category: C
         view = await services.ai.view(user.id)
         text += "\n\n" + (t(lang, "ai.note", used=requests_today(lang, view)) if view.available else t(lang, "ai.not_configured"))
         layout.append([btn(t(lang, "ai.btn_settings"), NavCb(to="ai_settings").pack())])
-    return Screen(category.value, text, [*layout, [back_button(lang, back)]])
+    if from_main:
+        layout.append([back_button(lang, "main")])
+    else:
+        layout += [section_pager(lang, category), [btn(t(lang, "btn.sections"), NavCb(to="functions").pack(), DANGER)]]
+    return Screen(category.value, text, layout)
 
 
 def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, details: bool) -> Screen | None:
@@ -166,7 +182,7 @@ async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Servic
         case "functions":
             screen = functions_screen(services, lang)
         case "ai":
-            screen = await category_screen(services, user, lang, Category.AI, prefs, back="main")
+            screen = await category_screen(services, user, lang, Category.AI, prefs, from_main=True)
         case "help":
             screen = help_screen(lang)
         case "commands":
