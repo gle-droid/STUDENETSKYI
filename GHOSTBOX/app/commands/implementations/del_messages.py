@@ -1,9 +1,10 @@
 """.del: delete the last N messages in the chat — the owner's and the partner's alike.
 
 In a private chat message ids run one after another, so the last N are the N ids before the
-command. They go through the official deleteBusinessMessages; ids that no longer exist are
-ignored by Telegram. The ids are noted as our own, so antidelete does not report them as the
-partner deleting their messages.
+command. They go through the official deleteBusinessMessages. Telegram rejects the *whole*
+batch if any id in it can't be deleted (one already gone, a service message), so a rejected
+batch is retried one id at a time, and the command message is removed on its own. The ids are
+noted as our own, so antidelete does not report them as the partner deleting their messages.
 """
 
 from __future__ import annotations
@@ -27,14 +28,25 @@ def parse_del(parsed: ParsedCommand) -> int:
     return count
 
 
+async def _remove(ctx: CommandContext, ids: list[int]) -> None:
+    """Delete these ids; if Telegram rejects the batch, delete each on its own so the rest still go."""
+    for start in range(0, len(ids), 100):
+        chunk = ids[start : start + 100]
+        if len(chunk) > 1 and not await ctx.sender.delete(chunk):
+            for message_id in chunk:
+                await ctx.sender.delete([message_id])
+        elif len(chunk) == 1:
+            await ctx.sender.delete(chunk)
+
+
 async def delete_last(ctx: CommandContext, count: int) -> None:
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
         raise CommandError("del.no_rights")
     last = ctx.message.message_id
-    ids = list(range(max(1, last - count), last + 1))  # the N before the command, and the command itself
-    ctx.services.store.note_own_deletions(ctx.user.id, ctx.chat_id, ids)
-    for start in range(0, len(ids), 100):
-        await ctx.sender.delete(ids[start : start + 100])
+    targets = list(range(max(1, last - count), last))  # the N messages before the command
+    ctx.services.store.note_own_deletions(ctx.user.id, ctx.chat_id, [*targets, last])
+    await _remove(ctx, targets)
+    await ctx.sender.delete([last])  # the command itself, if the pipeline has not already removed it
     await ctx.reply(ctx.t("del.done", count=count))
 
 

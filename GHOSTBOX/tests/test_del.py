@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import DeleteBusinessMessages
 
 from app.commands.errors import UsageError
@@ -67,3 +68,20 @@ async def test_own_deletion_is_not_reported_as_the_partner_deleting(app: App) ->
     await app.owner_in_business_chat().send(".del 2")
     new = [m.text for m in app.owner_dm().messages[sent:] if m.text]
     assert len(new) == 1 and "2" in new[0], f"only the confirmation, no antidelete notice: {new}"
+
+
+async def test_falls_back_to_one_by_one_when_a_batch_is_rejected(app: App) -> None:
+    """Telegram rejects the whole batch if one id can't be deleted (e.g. the command already gone).
+
+    The command deletes each message on its own then, so the rest still go.
+    """
+    await connect(app)
+    app.env.on(DeleteBusinessMessages).where(lambda call: len(call.message_ids) > 1).raises(
+        TelegramBadRequest, "Bad Request: message can't be deleted"
+    )
+    chat, partner = app.owner_in_business_chat(), app.partner_in_business_chat()
+    await chat.send("раз")
+    await partner.send("два")
+    await chat.send("три")
+    await chat.send(".del 2")
+    assert in_chat(app) == ["раз"], f"the batch was rejected, so each id must be deleted on its own: {in_chat(app)}"
