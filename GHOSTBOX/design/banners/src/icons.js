@@ -204,6 +204,55 @@ const bell = (color) => {
   return { root, tongue };
 };
 
+// columns with an arrow of the same colour over them
+const chart = (heights, color) => {
+  const bars = heights.map((h, i) => box(0.42, h, 0.4, 0.1, g(color), -0.84 + i * 0.56, h / 2 - 1.05)),
+    root = group(box(2.5, 0.16, 0.6, 0.06, g(C.ink), 0, -1.12), ...bars);
+  return still(root, (p) => {
+    bars.forEach((b, i) => {
+      const k = 1 - 0.45 * bump(p, 0.05 + i * 0.12, 0.45 + i * 0.12);
+      b.scale.y = k;
+      b.position.y = (heights[i] * k) / 2 - 1.05;
+    });
+    root.rotation.y = -0.3 + 0.1 * sin(p);
+  });
+};
+const looking = (places, wide = 1) => {
+  const eyes = places.map((x) => {
+      const white = ball(0.62, g(C.white), x),
+        iris = ball(0.3, g(C.violet), x, 0, 0.5),
+        dot = ball(0.16, g(C.ink), x, 0, 0.74);
+      white.scale.set(0.85 * wide, 1.15 / wide ** 0.6, 0.8);
+      return { all: group(white, iris, dot), iris, dot, x };
+    }),
+    root = group(...eyes.map((e) => e.all));
+  return still(root, (p) => {
+    const look = Math.max(-1, Math.min(1, 1.8 * sin(p)));
+    for (const e of eyes) {
+      e.iris.position.x = e.x + 0.2 * wide * look;
+      e.dot.position.x = e.x + 0.25 * wide * look;
+      e.all.scale.y = 1 - 0.92 * bump(p, 0.44, 0.56);
+    }
+  });
+};
+const cube = (letter, color, [x, y]) => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const c = cv.getContext('2d');
+  c.font = '900 210px "Arial Black", "DejaVu Sans", sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#fff';
+  c.fillText(letter, 128, 203);
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true }));
+  face.position.z = 0.56;
+  const out = at(group(box(1.1, 1.1, 1.1, 0.18, g(color)), face), x, y);
+  out.userData.y = y;
+  return out;
+};
+
 export const ICONS = {
   // ---------------- the main menu and the sections
   ghost: ['👻', () => ghost({ face: { mouth: 'open', say: 0.7, mouthS: 1.5 } })],
@@ -1226,6 +1275,357 @@ export const ICONS = {
   ],
   star: ['⭐', () => still(star(1.15, g(C.gold), 0.4))],
   bolt: ['⚡', () => still(bolt(1.15, g(C.gold)))],
+  // ---------------- the texts of the bot and the newest functions
+  warn: [
+    '⚠️',
+    () => {
+      const mark = group(box(0.26, 0.72, 0.2, 0.1, g(C.ink), 0, 0.12, 0.3), ball(0.17, g(C.ink), 0, -0.52, 0.3)),
+        root = group(
+          poly(
+            [
+              [0, 1.2],
+              [1.3, -1.0],
+              [-1.3, -1.0],
+            ],
+            0.3,
+            C.gold,
+            0.3,
+            0.1,
+          ),
+          mark,
+        );
+      return still(root, (p) => {
+        root.rotation.set(0, 0.25 * sin(p), 0.09 * sin(p, 4) * bump(p, 0.1, 0.6));
+        mark.scale.setScalar(1 + 0.12 * bump(p, 0.1, 0.6));
+      });
+    },
+  ],
+  wait: [
+    '⏳',
+    () => {
+      const glass = lathe(
+          [
+            [0.001, -0.85],
+            [0.62, -0.85],
+            [0.62, -0.5],
+            [0.12, 0],
+            [0.62, 0.5],
+            [0.62, 0.85],
+            [0.001, 0.85],
+          ],
+          g('#d9f1ff'),
+        ),
+        top = ball(0.34, g(C.gold), 0, 0.48, 0.36),
+        low = ball(0.34, g(C.gold), 0, -0.52, 0.36),
+        cap = (y) => cyl(0.86, 0.86, 0.22, g(C.violet), 0, y),
+        root = group(glass, top, low, cap(1.0), cap(-1.0));
+      return still(root, (p) => {
+        const k = Math.min(1, p / 0.75);
+        top.scale.setScalar(1.05 - 0.75 * k);
+        low.scale.setScalar(0.3 + 0.75 * k);
+        const turn = Math.max(0, (p - 0.75) / 0.25);
+        root.rotation.z = Math.PI * turn * turn * (3 - 2 * turn);
+      });
+    },
+  ],
+  signal: [
+    '📡',
+    () => {
+      const dish = lathe(
+          [
+            [0.001, 0],
+            [0.6, 0.12],
+            [1.0, 0.45],
+            [0.92, 0.5],
+            [0.55, 0.22],
+            [0.001, 0.12],
+          ],
+          g(C.steel),
+        ),
+        head = group(dish, cyl(0.05, 0.05, 0.7, g(C.ink), 0, 0.45), ball(0.16, g(C.red, { glow: 0.5 }), 0, 0.85)),
+        waves = [0.45, 0.75].map((r) => arc(r, 0.08, 0.35, 1.2, C.cyan)),
+        root = group(at(head, 0, 0.1, 0, 0.35, 0, -0.75), poly([[-0.7, -1.1], [0.7, -1.1], [0.12, 0.1], [-0.12, 0.1]], 0.3, C.violet, 0.1), ...waves);
+      for (const w of waves) w.position.set(0.55, 0.62, 0.3);
+      return still(root, (p) => {
+        root.rotation.y = 0.2 * sin(p);
+        waves.forEach((w, i) => w.scale.setScalar(0.75 + 0.35 * bump((p * 2 + 1 - i * 0.2) % 1, 0, 0.8)));
+      });
+    },
+  ],
+  pause: ['⏸', () => still(group(box(0.62, 1.9, 0.5, 0.2, g(C.violet), -0.55), box(0.62, 1.9, 0.5, 0.2, g(C.violet), 0.55)))],
+  plus: ['➕', () => still(group(box(2.1, 0.62, 0.5, 0.2, g(C.green)), box(0.62, 2.1, 0.5, 0.2, g(C.green))))],
+  minus: ['➖', () => still(box(2.1, 0.66, 0.5, 0.2, g(C.red)))],
+  clip: [
+    '📎',
+    () => {
+      const q = [
+          [0.42, 0.75],
+          [0.42, -0.7],
+          [0.05, -1.1],
+          [-0.42, -0.7],
+          [-0.42, 0.7],
+          [-0.08, 1.1],
+          [0.75, 1.1],
+          [0.85, 0.6],
+          [0.85, -0.8],
+        ],
+        root = group(at(tube(q.map(([x, y], i) => [x - 0.2, y, i * 0.04]), 0.14, C.blue), 0, 0, 0, 0, 0, -0.5));
+      return still(root, sway(root, 0.5));
+    },
+  ],
+  edit: [
+    '✏️',
+    () => {
+      const pen = group(
+          cyl(0.32, 0.32, 1.3, g(C.gold), 0, 0.15),
+          cyl(0.33, 0.33, 0.18, g(C.steel), 0, 0.88),
+          cyl(0.32, 0.32, 0.32, g(C.pink), 0, 1.12),
+          cyl(0.32, 0.1, 0.5, g('#ffe0b8'), 0, -0.75),
+          cyl(0.1, 0.01, 0.2, g(C.ink), 0, -1.1),
+        ),
+        root = group(pen);
+      return still(root, (p) => {
+        pen.rotation.z = -0.7 + 0.12 * sin(p, 2);
+        pen.position.x = 0.14 * sin(p, 2);
+      });
+    },
+  ],
+  party: [
+    '🎉',
+    () => {
+      const rim = at(torus(0.72, 0.1, g(C.gold)), 0, 0.85, 0, Math.PI / 2),
+        cone = at(group(cyl(0.72, 0.03, 1.7, g(C.violet)), rim), -0.45, -0.5, 0, 0.25, 0, -0.75),
+        bits = Array.from({ length: 11 }, (_, i) => ball(0.14, g([C.pink, C.gold, C.cyan, C.green, C.orange][i % 5]))),
+        root = group(cone, ...bits);
+      return still(root, (p) => {
+        bits.forEach((b, i) => {
+          const q = (p + (i * 7) / 11) % 1,
+            a = 0.1 + (i / 10) * 1.4;
+          b.position.set(0.2 + Math.cos(a) * 1.35 * q, 0.2 + Math.sin(a) * 1.35 * q, 0.3);
+          b.scale.setScalar(Math.min(1, q * 6) * Math.min(1, (1 - q) * 3) + 0.001);
+        });
+        cone.rotation.z = -0.75 + 0.05 * sin(p, 2);
+      });
+    },
+  ],
+  owl: [
+    '🦉',
+    () => {
+      const body = ball(1.05, g('#9a6238', { rough: 0.5 })),
+        belly = ball(0.75, g('#f0d2a4', { rough: 0.5 }), 0, -0.42, 0.52),
+        eyes = [-1, 1].map((k) => group(at(cyl(0.44, 0.44, 0.16, g(C.white)), k * 0.42, 0.35, 0.92, Math.PI / 2), ball(0.22, g(C.ink), k * 0.38, 0.35, 1.04))),
+        ears = [-1, 1].map((k) => at(cyl(0.01, 0.3, 0.6, g('#7a4a26')), k * 0.62, 1.0, 0.1, 0, 0, -k * 0.45)),
+        beak = at(cyl(0.18, 0.01, 0.36, g(C.orange)), 0, 0.02, 1.08, 0.3),
+        root = group(body, belly, ...eyes, ...ears, beak);
+      belly.scale.y = 0.85;
+      return still(root, (p) => {
+        root.rotation.z = 0.28 * sin(p);
+        for (const e of eyes) e.scale.y = 1 - 0.9 * bump(p, 0.44, 0.56);
+      });
+    },
+  ],
+  bird: [
+    '🐦',
+    () => {
+      const wing = ball(0.55, g(C.blue), -0.15, -0.1, 0.72),
+        beak = at(cyl(0.01, 0.2, 0.5, g(C.orange)), 1.15, 0.42, 0.2, 0, 0, -Math.PI / 2),
+        tail = at(box(0.8, 0.34, 0.24, 0.1, g(C.blue)), -1.05, 0.1, 0, 0, 0, -0.5),
+        root = group(ball(0.9, g(C.cyan), 0, -0.2), ball(0.62, g(C.cyan), 0.5, 0.45), ball(0.55, g(C.white), 0.3, -0.45, 0.45), wing, beak, tail, ball(0.13, g(C.ink), 0.68, 0.58, 0.57));
+      wing.scale.set(1.1, 0.7, 0.4);
+      return still(root, (p) => {
+        wing.rotation.z = 0.5 * sin(p, 4) * bump(p, 0, 0.7);
+        beak.scale.x = 1 + 0.5 * Math.abs(sin(p, 2)) * bump(p, 0.3, 1);
+        root.position.y = 0.12 * Math.abs(sin(p, 2));
+      });
+    },
+  ],
+  sun: [
+    '☀️',
+    () => {
+      const rays = group(...Array.from({ length: 8 }, (_, i) => at(caps(0.14, 0.32, g(C.orange)), Math.sin((i / 8) * TAU) * 1.15, Math.cos((i / 8) * TAU) * 1.15, 0, 0, 0, (-i / 8) * TAU))),
+        core = ball(0.74, g(C.gold, { glow: 0.35 })),
+        root = group(core, rays);
+      return still(root, (p) => {
+        rays.rotation.z = (-TAU * p) / 8;
+        rays.scale.setScalar(1 + 0.06 * sin(p, 2));
+      });
+    },
+  ],
+  down: ['📉', () => chart([1.7, 1.2, 0.75, 0.35], C.red)],
+  up: ['📈', () => chart([0.35, 0.75, 1.2, 1.7], C.green)],
+  wave: [
+    '👋',
+    () => ghost({ pose: { hideR: false }, face: { mouth: 'open', say: 0.6, eye: 'happy', mouthS: 1.5 }, tick: (p) => ({ pose: { handR: [1.25 + 0.22 * sin(p, 4), 0.75, 0.35], elbowR: [0.3, -0.2, 0.1] } }) }),
+  ],
+  note: [
+    '📝',
+    () => {
+      const pen = group(cyl(0.13, 0.13, 0.9, g(C.pink), 0, 0.5), cyl(0.13, 0.01, 0.25, g(C.ink), 0, -0.05)),
+        lines = [0.55, 0.15, -0.25].map((y) => box(1.1, 0.12, 0.05, 0.02, g(C.lilac), -0.1, y, 0.12)),
+        root = group(box(1.75, 2.1, 0.16, 0.08, g(C.white)), box(1.75, 0.34, 0.22, 0.08, g(C.violet), 0, 0.95), ...lines, pen);
+      return still(root, (p) => {
+        pen.position.set(-0.45 + 0.9 * (0.5 - 0.5 * Math.cos(TAU * p)), -0.35 + 0.07 * sin(p, 5), 0.35);
+        pen.rotation.z = -0.6;
+        root.rotation.y = 0.15 * sin(p);
+      });
+    },
+  ],
+  love: [
+    '❤️',
+    () => {
+      const root = group(heart(1.15, g(C.red)));
+      return still(root, (p) => {
+        root.scale.setScalar(1 + 0.13 * bump(p, 0.05, 0.25) + 0.09 * bump(p, 0.27, 0.45));
+        root.rotation.y = 0.2 * sin(p);
+      });
+    },
+  ],
+  brain: [
+    '🧠',
+    () => {
+      const pink = g('#ff8fb0', { rough: 0.4 }),
+        root = group();
+      for (const k of [-1, 1])
+        for (const [x, y, r] of [
+          [0.42, 0.55, 0.46],
+          [0.85, 0.2, 0.42],
+          [0.4, 0.05, 0.48],
+          [0.82, -0.32, 0.38],
+          [0.36, -0.48, 0.42],
+        ])
+          root.add(ball(r, pink, k * x, y, 0.1 * (1 - x)));
+      root.add(cyl(0.2, 0.14, 0.5, g('#e8708f'), 0, -0.95));
+      return still(root, (p) => {
+        root.scale.set(1 + 0.05 * sin(p, 2), 1 - 0.04 * sin(p, 2), 1);
+        root.rotation.y = 0.35 * sin(p);
+      });
+    },
+  ],
+  eyes: ['👀', () => looking([-0.62, 0.62])],
+  eye: ['👁', () => looking([0], 1.4)],
+  card: [
+    '🪪',
+    () => {
+      const root = group(
+        box(2.4, 1.6, 0.16, 0.14, g(C.white)),
+        box(2.4, 0.36, 0.2, 0.1, g(C.blue), 0, 0.62),
+        ball(0.24, g(C.violet), -0.65, 0.08, 0.12),
+        at(ball(0.38, g(C.violet)), -0.65, -0.45, 0.02),
+        box(0.95, 0.14, 0.06, 0.03, g(C.steel), 0.5, 0.08, 0.1),
+        box(0.7, 0.14, 0.06, 0.03, g(C.steel), 0.38, -0.28, 0.1),
+      );
+      root.children[3].scale.set(1, 0.65, 0.5);
+      return still(root, (p) => root.rotation.set(0, 0.45 * sin(p), 0.06 * sin(p, 2)));
+    },
+  ],
+  pin: [
+    '📍',
+    () => {
+      const root = group(
+          lathe(
+            [
+              [0.001, -1.3],
+              [0.12, -1.1],
+              [0.42, -0.45],
+              [0.74, 0.1],
+              [0.82, 0.5],
+              [0.66, 0.95],
+              [0.34, 1.2],
+              [0.001, 1.28],
+            ],
+            g(C.red),
+          ),
+          ball(0.36, g(C.white), 0, 0.5, 0.62),
+        ),
+        shadow = cyl(0.55, 0.55, 0.06, g(C.violet), 0, -1.32);
+      return {
+        root: group(root, shadow),
+        tick: (p) => {
+          const h = Math.abs(sin(p, 1));
+          root.position.y = 0.45 * h;
+          root.scale.y = 0.92 + 0.08 * Math.min(1, h * 4);
+          shadow.scale.set(1 - 0.45 * h, 1, 1 - 0.45 * h);
+        },
+      };
+    },
+  ],
+  smile: ['🙂', () => ghost({ face: { eye: 'happy', mouth: 'smile' } })],
+  idea: [
+    '💡',
+    () => {
+      const bulb = ball(0.82, g(C.gold, { glow: 0.45 }), 0, 0.35),
+        root = group(bulb, cyl(0.5, 0.38, 0.4, g(C.gold, { glow: 0.45 }), 0, -0.45), ...[-0.7, -0.88, -1.06].map((y) => cyl(0.36, 0.36, 0.13, g(C.steel), 0, y)), ball(0.2, g(C.ink), 0, -1.16));
+      return still(root, (p) => {
+        bulb.material.emissiveIntensity = 0.25 + 0.75 * bump(p, 0.1, 0.8);
+        bulb.scale.setScalar(1 + 0.07 * bump(p, 0.1, 0.8));
+        root.rotation.z = 0.12 * sin(p);
+      });
+    },
+  ],
+  letters: [
+    '🔤',
+    () => {
+      const cubes = ['А', 'Б', 'Я'].map((c, i) => cube(c, [C.pink, C.gold, C.cyan][i], [[-0.62, -0.55], [0.62, -0.55], [0, 0.6]][i])),
+        root = group(...cubes);
+      return still(root, (p) => {
+        cubes.forEach((c, i) => {
+          c.position.y = c.userData.y + 0.22 * bump(p, 0.1 + i * 0.2, 0.4 + i * 0.2);
+          c.rotation.y = 0.25 * sin(p, 1, i / 3);
+        });
+      });
+    },
+  ],
+  flip: [
+    '🙃',
+    () => {
+      const a = ghost({ skin: '#8fe3ff', accent: '#168fd6', face: { eye: 'happy', mouth: 'open', say: 0.6, mouthS: 1.5 } }),
+        root = group(a.root);
+      return {
+        root,
+        tick: (p) => {
+          a.tick(p);
+          root.rotation.z = Math.PI + 0.22 * sin(p);
+        },
+      };
+    },
+  ],
+  curse: [
+    '💀',
+    () => {
+      const bone = g('#f4efff', { rough: 0.4 }),
+        jaw = group(box(0.95, 0.42, 0.7, 0.14, bone, 0, -0.95, 0.25), ...[-0.24, 0, 0.24].map((x) => box(0.05, 0.34, 0.05, 0.02, g(C.ink), x, -0.92, 0.61))),
+        eyes = [-1, 1].map((k) => ball(0.3, g(C.ink), k * 0.4, 0.05, 0.82)),
+        fires = [-1, 1].map((k) => ball(0.12, g(C.green, { glow: 0.9 }), k * 0.4, 0.05, 1.08)),
+        nose = at(cyl(0.01, 0.13, 0.22, g(C.ink)), 0, -0.32, 0.95),
+        root = group(ball(1.02, bone, 0, 0.25), box(1.15, 0.5, 0.8, 0.18, bone, 0, -0.55, 0.3), jaw, ...eyes, ...fires, nose);
+      return still(root, (p) => {
+        jaw.position.y = -0.16 * Math.abs(sin(p, 2));
+        for (const f of fires) f.scale.setScalar(1 + 0.35 * sin(p, 3));
+        root.rotation.set(0, 0.28 * sin(p), 0.05 * sin(p, 4));
+      });
+    },
+  ],
+  morse: [
+    '📟',
+    () => {
+      const signs = [0.16, 0.5, 0.16, 0.16].map((w) => box(w, 0.16, 0.06, 0.03, g('#0d3b1e'), 0, 0.35, 0.36)),
+        key = cyl(0.3, 0.3, 0.22, g(C.red), 0.6, -0.55, 0.3),
+        root = group(box(2.4, 1.8, 0.6, 0.24, g(C.violet)), box(1.9, 0.75, 0.1, 0.08, g('#9dffb0', { glow: 0.3 }), 0, 0.35, 0.29), key, ...[-0.65, -0.1].map((x) => box(0.4, 0.2, 0.16, 0.08, g(C.lilac), x, -0.55, 0.32)));
+      key.rotation.x = Math.PI / 2;
+      let x = -0.7;
+      signs.forEach((s, i) => {
+        const w = [0.16, 0.5, 0.16, 0.16][i];
+        s.position.x = x + w / 2;
+        x += w + 0.16;
+        root.add(s);
+      });
+      return still(root, (p) => {
+        signs.forEach((s, i) => s.scale.setScalar(p > 0.08 + i * 0.18 && p < 0.92 ? 1 : 0.001));
+        key.position.z = 0.36 - 0.12 * signs.reduce((a, _, i) => a + bump(p, 0.02 + i * 0.18, 0.14 + i * 0.18), 0);
+        root.rotation.set(0, 0.2 * sin(p), 0);
+      });
+    },
+  ],
 };
 
 // ------------------------------------------------------------------ the camera

@@ -153,6 +153,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode), audit)
     banners = BannerStore()
     icons = IconStore()
+    bot.session.middleware(icons.in_answers)
     clips = ClipMaker(bot)
     services = Services(
         config=config,

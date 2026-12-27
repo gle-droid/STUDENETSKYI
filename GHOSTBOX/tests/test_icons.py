@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
-from aiogram.methods import CreateNewStickerSet, GetStickerSet, SendAnimation, SendRichMessage
+from aiogram.methods import CreateNewStickerSet, GetStickerSet, SendAnimation, SendMessage, SendRichMessage
 from aiogram.types import (
     FSInputFile,
     InlineKeyboardButton,
@@ -26,8 +26,9 @@ from app.i18n import LANGUAGES
 from app.keyboards.common import btn
 from app.ui.icons import FOLDER, IconStore, plain
 from app.ui.screen import Screen
-from tests.conftest import OWNER_ID, App
+from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
 from tests.screens import buttons_of
+from tests.test_business import connect
 
 IDS = {"👻": "101", "🔥": "102", "📖": "103"}
 SCREEN = Screen("main", "<b>🔥 Прожарка</b>\n\nЭто меню", [[btn("📖 Помощь", "n:help", "primary"), btn("Без значка", "n:main")]])
@@ -232,3 +233,72 @@ async def test_a_rich_menu_with_the_ordinary_emoji_in_place_of_ours_is_good(app:
     app.env.on(SendRichMessage).returns(Message.model_validate_json(text))
     await app.services.ui.show(OWNER_ID, "ru", SCREEN)
     assert app.services.icons.split("👻 Функции")
+
+
+# ---------------------------------------------------------------------- texts
+def ours(emoji: str) -> str:
+    return f'<tg-emoji emoji-id="{IDS[emoji]}">{emoji}</tg-emoji>'
+
+
+def test_every_emoji_of_the_texts_has_an_icon(app: App) -> None:
+    known = store()
+    known.use({plain(emoji): "x" for emoji in known.files})
+    line = re.compile(r"^(?:<[^>]+>)*([\U0001F000-\U0001FAFF\u2300-\u27BF\u2B00-\u2BFF]\ufe0f?) ", re.M)
+    texts = [text for table in LANGUAGES.values() for text in table.values() if isinstance(text, str)]
+    assert {emoji for text in texts for emoji in line.findall(text) if known.split(f"{emoji} x") is None} == set()
+
+
+def test_our_emoji_stand_at_the_beginning_of_lines() -> None:
+    icons = store()
+    icons.use(IDS)
+    assert icons.text("<b>🔥 Да</b>\n👻 раз 👻 два\n• 📖 три") == f"<b>{ours('🔥')} Да</b>\n{ours('👻')} раз 👻 два\n• {ours('📖')} три"
+    again = icons.text("🔥 Да")
+    assert icons.text(again) == again
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<blockquote>🔥 а\n🔥 б</blockquote>",
+        "Было:\n«да\n🔥 нет»",
+        "<pre>🔥 а\n🔥 б</pre>",
+        "<code>🔥 а</code>",
+        "👻\u200d🔥 семья",
+        "Саша 🔥",
+    ],
+)
+def test_the_words_of_people_stay_as_they_are(text: str) -> None:
+    icons = store()
+    icons.use(IDS)
+    assert icons.text(text) == text
+
+
+async def test_an_answer_of_the_bot_has_our_emoji_after_a_menu_with_them_was_taken(app: App) -> None:
+    await connect(app)
+    app.services.icons.use(IDS)
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[btn("📖 Помощь", "n:help")]])
+
+    async def answer(**kwargs: object) -> SendMessage:
+        chat = PARTNER_ID if kwargs.get("business_connection_id") else OWNER_ID
+        await app.env.bot.send_message(chat, "🔥 Готово", reply_markup=keyboard, **kwargs)  # type: ignore[arg-type]
+        return app.env.calls.last(SendMessage)
+
+    assert (await answer()).text == "🔥 Готово", "nobody knows yet whether Telegram takes them"
+    await app.services.ui.show(OWNER_ID, "ru", SCREEN)
+    sent = await answer()
+    assert sent.text == f"{ours('🔥')} Готово"
+    button = sent.reply_markup.inline_keyboard[0][0]
+    assert (button.text, button.icon_custom_emoji_id) == ("Помощь", "103")
+    assert (await answer(parse_mode=None)).text == "🔥 Готово"
+    assert (await answer(business_connection_id=CONNECTION_ID)).text == "🔥 Готово", "what is said for the owner stays as written"
+    app.services.icons.refused()
+    assert (await answer()).text == "🔥 Готово"
+
+
+async def test_a_refused_answer_is_sent_with_the_ordinary_emoji(app: App) -> None:
+    app.services.icons.use(IDS)
+    await app.services.ui.show(OWNER_ID, "ru", SCREEN)
+    app.env.on(SendMessage).where(lambda call: "tg-emoji" in call.text).raises(TelegramBadRequest, "Bad Request: DOCUMENT_INVALID")
+    await app.env.bot.send_message(OWNER_ID, "🔥 Готово")
+    assert app.env.calls.last(SendMessage).text == "🔥 Готово"
+    assert app.services.icons.split("👻 Функции") is None

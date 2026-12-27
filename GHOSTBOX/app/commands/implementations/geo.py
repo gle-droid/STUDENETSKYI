@@ -39,5 +39,5 @@ async def geo(ctx: CommandContext, address: str) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("geo", Category.TOOLS, "🌐", ("geo",), order=9))
+    registry.add_feature(Feature("geo", Category.TOOLS, "📍", ("geo",), order=9))
     registry.add(CommandSpec("geo", "geo", geo, ALL, parse=parse_geo, any_text=True, sends_to_chat=True, cooldown=5.0))

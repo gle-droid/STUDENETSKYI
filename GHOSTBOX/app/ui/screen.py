@@ -94,9 +94,9 @@ class Screen:
     fold: Fold | None = None
 
     def blocks(self, lang: str, icons: IconStore | None = None) -> list[InputRichBlockUnion]:
-        blocks = text_blocks(icons.heading(self.text) if icons else self.text)
+        blocks = text_blocks(icons.text(self.text) if icons else self.text)
         if self.fold is not None:
-            summary, more = t(lang, "card.btn_details"), text_blocks(self.fold.text, HEADING_SIZE)
+            summary, more = t(lang, "card.btn_details"), text_blocks(icons.text(self.fold.text) if icons else self.fold.text, HEADING_SIZE)
             blocks.append(InputRichBlockDetails(summary=summary, blocks=more, is_open=self.fold.is_open or None))
         for row in self.rows:
             blocks.append(InputRichBlockFooter(text=row) if isinstance(row, str) else buttons_block(row, icons.label if icons else str))
@@ -136,7 +136,8 @@ class ScreenPresenter:
         """Show the screen in place of the menu `edit`, or as a new message. None: the person has blocked the bot."""
         async with self._changing.of(chat_id):
             self._stop_waking(chat_id)
-            return await self._show(chat_id, lang, screen, edit)
+            with self.icons.menu_is_sent():
+                return await self._show(chat_id, lang, screen, edit)
 
     async def _show(self, chat_id: int, lang: str, screen: Screen, edit: Message | None) -> Message | None:
         film = self.banners.path(screen.banner, lang)
@@ -166,6 +167,8 @@ class ScreenPresenter:
                     continue
                 if has_icons and icons is None and shown is None:
                     self.icons.refused()
+                elif icons is not None and message is not edit:
+                    icons.taken()
                 return message
         return shown
 
@@ -203,7 +206,7 @@ class ScreenPresenter:
     async def _ordinary(
         self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None, icons: IconStore | None
     ) -> Message:
-        caption, markup = icons.heading(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
+        caption, markup = icons.text(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
 
         def captioned(media: InputMediaAnimation | None) -> InputMediaAnimation:
             assert media is not None
@@ -232,7 +235,7 @@ class ScreenPresenter:
         self, chat_id: int, lang: str, screen: Screen, edit: Message | None, film: Path | None, icons: IconStore | None
     ) -> Message:
         """A text that does not fit under a film."""
-        text, markup = icons.heading(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
+        text, markup = icons.text(screen.caption) if icons else screen.caption, screen.keyboard(lang, icons)
 
         def change(menu: Message) -> Answer:
             return self.bot.edit_message_text(chat_id=menu.chat.id, message_id=menu.message_id, text=text, reply_markup=markup)

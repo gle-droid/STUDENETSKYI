@@ -73,10 +73,10 @@ async def morze(ctx: CommandContext, typed: str) -> None:
 
 def register(registry: CommandRegistry) -> None:
     commands: list[tuple[str, str, CommandHandler, Callable[[ParsedCommand], object]]] = [
-        ("font", "✍️", font, parse_font),
-        ("flip", "🔄", changed(text_styles.flip), raw_text),
-        ("zalgo", "🧪", changed(text_styles.zalgo), raw_text),
-        ("morze", "📨", morze, raw_text),
+        ("font", "🔤", font, parse_font),
+        ("flip", "🙃", changed(text_styles.flip), raw_text),
+        ("zalgo", "💀", changed(text_styles.zalgo), raw_text),
+        ("morze", "📟", morze, raw_text),
     ]
     for order, (name, emoji, handler, parse) in enumerate(commands):
         registry.add_feature(Feature(name, Category.FONTS, emoji, (name,), order=order))
