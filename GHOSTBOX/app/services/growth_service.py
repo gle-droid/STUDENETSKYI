@@ -31,6 +31,9 @@ REF_PREFIX = "ref_"
 GIFT_PREFIX = "gift_"
 CODE_PREFIX = "code_"
 CODE_RE = re.compile(r"[\w-]{3,32}")
+# The same code typed with the other keyboard: the Cyrillic letters that look like Latin ones, and those that sound like them.
+_LOOKS = str.maketrans("АВЕЁКМНОРСТУХІЈЅ", "ABEEKMHOPCTYXIJS")
+_SOUNDS = str.maketrans("АБВГДЕЁЗИЙІКЛМНОПРСТУФХ", "ABVGDEEZIIIKLMNOPRSTUFH")
 MAX_CODES = 30  # at once: they all fit on one screen
 MAX_CODE_DAYS = 365
 MAX_CODE_USES = 100_000
@@ -41,6 +44,16 @@ MAX_ID = 2**31 - 1  # what an id column can hold: anybody can type any number in
 
 def share_url(link: str, text: str) -> str:
     return f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(text, safe='')}"
+
+
+def same_code(one: str, other: str) -> bool:
+    return one == other or any(one.translate(table) == other.translate(table) for table in (_LOOKS, _SOUNDS))
+
+
+def typed_code(text: str) -> str:
+    """The code itself out of a link, quotes or a sentence that begins with it."""
+    words = text.rpartition(f"start={CODE_PREFIX}")[2].upper().split()
+    return words[0].strip(".,;:!?\"'`«»“”„()[]*") if words else ""
 
 
 def new_gift(buyer_id: int, months: int, days: int, stars: int) -> GiftCode:
@@ -179,7 +192,7 @@ class GrowthService:
         """None: there is such a code already."""
         async with self._lock, self.db.session() as s:
             promo = PromoCode(code=code.upper(), days=days, max_uses=max_uses, uses=0)
-            if await s.scalar(select(PromoCode.id).where(PromoCode.code == promo.code)) is not None:
+            if any(same_code(promo.code, known) for known in await s.scalars(select(PromoCode.code))):
                 return None
             s.add(promo)
             await s.flush()
@@ -208,7 +221,7 @@ class GrowthService:
         return self.link(CODE_PREFIX + code) if code.isascii() else None
 
     async def use_code(self, user: User, text: str) -> CodeResult:
-        code = text.strip().upper()
+        typed = {typed_code(text), typed_code("".join(text.split()))}  # the second: "GHO ST"
         async with self.pro.lock:
             wrong, last = self._wrong.get(user.id) or (0, 0.0)
             if time.monotonic() - last > WRONG_CODES_PAUSE:
@@ -216,15 +229,16 @@ class GrowthService:
             if wrong >= WRONG_CODES:
                 return CodeResult("too_many")
             used = list((await self.settings.prefs(user.id)).get("code.used"))
-            if code in used:
-                return CodeResult("already")
             left = max(await self.pro.until(user.id), int(time.time()))
             async with self.db.session() as s:  # the use and the days in one piece
-                promo = await s.scalar(select(PromoCode).where(PromoCode.code == code)) if CODE_RE.fullmatch(code) else None
+                known = await s.scalars(select(PromoCode).order_by(PromoCode.id.desc()))
+                promo = next((item for item in known if any(same_code(item.code, code) for code in typed)), None)
                 if promo is None:
                     self._wrong[user.id] = (wrong + 1, time.monotonic())
                     return CodeResult("not_found")
-                days = promo.days
+                code, days = promo.code, promo.days
+                if code in used:
+                    return CodeResult("already")
                 claimed = await s.execute(
                     update(PromoCode)
                     .where(PromoCode.id == promo.id, PromoCode.uses < PromoCode.max_uses)
@@ -242,8 +256,10 @@ class GrowthService:
         return CodeResult("ok", days, until)
 
     @staticmethod
-    def code_answer(lang: str, result: CodeResult) -> str:
-        return t(lang, f"code.{result.status}", days=count(lang, "day", result.days), until=_date(result.until))
+    def code_answer(lang: str, result: CodeResult, text: str) -> str:
+        return t(
+            lang, f"code.{result.status}", code=h(typed_code(text)[:32]), days=count(lang, "day", result.days), until=_date(result.until)
+        )
 
     async def handle_start(self, user: User, payload: str | None, created: bool) -> str | None:
         """Process a /start payload. Returns a message for the user, if any."""
@@ -255,7 +271,8 @@ class GrowthService:
         prefs = await self.settings.prefs(user.id)
         lang = self.settings.resolve_language(prefs, user.language_code)
         if payload.startswith(CODE_PREFIX):
-            return self.code_answer(lang, await self.use_code(user, payload.removeprefix(CODE_PREFIX)))
+            code = payload.removeprefix(CODE_PREFIX)
+            return self.code_answer(lang, await self.use_code(user, code), code)
         result = await self.redeem(user, payload.removeprefix(GIFT_PREFIX))
         if result.status == "ok":
             return t(lang, "gift.redeemed", days=count(lang, "day", result.days), until=_date(result.until))

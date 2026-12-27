@@ -167,6 +167,39 @@ async def test_the_same_code_is_not_made_twice_and_can_be_deleted(app: App) -> N
     assert (await app.services.growth.use_code(friend, "SALE")).status == "not_found"
 
 
+@pytest.mark.parametrize(
+    "typed",
+    ["тест", "Т\u0415ST", "TEST 1 5", "«TEST»", "`test`", "TEST.", "TE ST", "https://t.me/ghostbox_test_bot?start=code_TEST"],
+)
+async def test_a_code_is_found_however_it_is_typed(app: App, typed: str) -> None:
+    _, friend = await people(app)
+    before = await until(app, friend)
+    await app.services.growth.create_code("TEST", 1, 5)
+    await enter(app, typed)
+    assert await until(app, friend) == before + DAY, last(app, PARTNER_ID)
+
+
+async def test_codes_that_look_or_sound_the_same_are_one_code(app: App) -> None:
+    _, friend = await people(app)
+    growth = app.services.growth
+    assert await growth.create_code("ТЕСТ", 1, 5) is not None  # Cyrillic
+    assert await growth.create_code("TEST", 30, 5) is None
+    assert (await growth.use_code(friend, "test")).status == "ok"
+    assert (await growth.use_code(friend, "тест")).status == "already"
+    assert (await growth.use_code(friend, "TEXT")).status == "not_found"
+
+
+async def test_what_was_not_found_is_named_and_the_admin_is_told_where_to_make_it(app: App) -> None:
+    await people(app)
+    await enter(app, "gho<st 5")
+    assert "GHO&lt;ST" not in last(app, PARTNER_ID) and "GHO<ST" in last(app, PARTNER_ID)
+    assert "/admin" not in last(app, PARTNER_ID)
+    await app.owner.send("/pro")
+    await press(app, OWNER_ID, last_menu(app), "n:code")
+    await app.owner.send("TEST 1 5")
+    assert "/admin" in last(app, OWNER_ID)
+
+
 async def test_nobody_else_makes_sees_or_deletes_codes(app: App) -> None:
     await people(app)
     code = await app.services.growth.create_code("HIDDEN", 7, 10)

@@ -146,10 +146,13 @@ async def on_code(callback: CallbackQuery, services: Services, lang: str, state:
 
 @router.message(CodeInput.use, F.chat.type == "private", F.text)
 async def on_code_typed(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
-    result = await services.growth.use_code(user, message.text or "")
-    text = services.growth.code_answer(lang, result)
+    typed = message.text or ""
+    result = await services.growth.use_code(user, typed)
+    text = services.growth.code_answer(lang, result, typed)
     if result.status == "not_found":
         text += "\n" + t(lang, "code.retry")
+        if user.telegram_id in services.config.admin_ids:
+            text += "\n\n" + t(lang, "code.where_to_make")
     else:
         await state.clear()
     await message.answer(text)
