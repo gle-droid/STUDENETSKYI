@@ -31,7 +31,7 @@ from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarku
 logger = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "icons"
-SET_NAME = "ghostbox1_by_{username}"  # a changed picture needs a set with a new number: a new emoji is added to the old one
+SET_NAME = "ghostbox2_by_{username}"  # a changed picture needs a set with a new number: a new emoji is added to the old one
 SET_TITLE = "GHOSTBOX"
 PAUSE = 0.5  # seconds between two uploads
 REFUSED_FOR = 3600  # seconds without our emoji after Telegram has not taken them: the owner may get Premium later

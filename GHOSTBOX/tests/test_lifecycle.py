@@ -74,7 +74,7 @@ async def test_the_bot_makes_its_emoji_by_itself(api: FakeApi, start: Start) -> 
     api.failures["createNewStickerSet"] = [(400, {"description": "Bad Request: PEER_ID_INVALID"})]
     bot = await start(ADMIN_IDS=str(OWNER_ID))
     call = await api.wait_for("createNewStickerSet")
-    assert (call.data["user_id"], call.data["name"]) == (str(OWNER_ID), "ghostbox1_by_ghostbox_test_bot")
+    assert (call.data["user_id"], call.data["name"]) == (str(OWNER_ID), "ghostbox2_by_ghostbox_test_bot")
     await api.wait_for("getUpdates")
     code, log = await bot.stop()
     assert code == 0 and "Traceback" not in log, "a refusal does not disturb the bot"
