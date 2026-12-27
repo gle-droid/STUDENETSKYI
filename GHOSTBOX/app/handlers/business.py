@@ -220,7 +220,8 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
     user = context[0]
     if not await services.pro.has_access(user.id, user.telegram_id):
         return False
-    cache[info.user_id] = now + OWNER_CHECK_TTL
+    left = await services.pro.until(user.id) - time.time()  # an admin needs no Pro
+    cache[info.user_id] = now + (min(OWNER_CHECK_TTL, left) if left > 0 else OWNER_CHECK_TTL)
     return True
 
 

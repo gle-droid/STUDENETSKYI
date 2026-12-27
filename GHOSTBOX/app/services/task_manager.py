@@ -78,6 +78,9 @@ class TaskManager:
             if h.user_id == user_id and (chat_id is None or h.chat_id == chat_id) and (task_type is None or h.task_type == task_type)
         ]
 
+    def owners(self) -> set[int]:
+        return {handle.user_id for handle in self._handles.values()}
+
     def get(self, task_id: int) -> TaskHandle | None:
         return self._handles.get(task_id)
 

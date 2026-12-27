@@ -29,6 +29,8 @@ from app.integrations.telegram import FloodWaitTooLong, call_with_retry
 from app.keyboards.common import renew_markup
 from app.services.channel_gate import ChannelGate
 from app.services.settings_service import AlsoSave, SettingsService
+from app.services.task_manager import TaskManager
+from app.services.user_service import UserService
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +181,15 @@ class ProService:
         new = max(await self.until(user_id), target)
         await self.settings.set_many(user_id, {**(reason or {}), "pro.until": new}, also)
         return new
+
+    async def stop_unpaid(self, tasks: TaskManager, users: UserService) -> int:
+        """A periodic job: what was started before Pro ended (`.spam`, `.print`) does not run on. Returns how many were stopped."""
+        stopped = 0
+        for user_id in tasks.owners():
+            user = await users.get(user_id)
+            if user is not None and not await self.has_access(user_id, user.telegram_id):
+                stopped += len(await tasks.cancel_where(user_id))
+        return stopped
 
     async def remind(self, bot: Bot) -> int:
         """Tell users a day before Pro (or the trial) ends, and once when it has ended. Returns messages sent."""

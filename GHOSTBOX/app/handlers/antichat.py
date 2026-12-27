@@ -14,7 +14,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from app.container import Services
 from app.database.models import User
 from app.database.repositories import ChatRepo, MessageRepo
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, menu_message, start_refusal
 from app.handlers.states import ArchiveInput
 from app.i18n import number, t
 from app.integrations.telegram import FloodWaitTooLong, send_file
@@ -173,6 +173,10 @@ async def build_and_send(
 async def on_archive(callback: CallbackQuery, callback_data: ArcCb, services: Services, user: User, lang: str, state: FSMContext) -> None:
     if await state.get_state() == ArchiveInput.custom_period.state:
         await state.clear()
+    problem = await start_refusal(services, user, lang, "antichat")
+    if problem is not None:
+        await answer(callback, problem, show_alert=True)
+        return
     edit = menu_message(callback)
     owner_chat = callback.from_user.id
     data = callback_data
@@ -205,6 +209,11 @@ async def on_archive(callback: CallbackQuery, callback_data: ArcCb, services: Se
 
 @router.message(ArchiveInput.custom_period, F.text)
 async def on_custom_period(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
+    problem = await start_refusal(services, user, lang, "antichat")
+    if problem is not None:
+        await state.clear()
+        await message.answer(problem)
+        return
     raw = (message.text or "").strip()
     prefs = await services.settings.prefs(user.id)
     try:

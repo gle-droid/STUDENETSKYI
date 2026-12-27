@@ -22,7 +22,7 @@ from app.handlers.states import GhostInput
 from app.i18n import t
 from app.integrations.telegram import ChatSender
 from app.keyboards.callbacks import GhostCb, SoundCb
-from app.services.chat_modes import ECHO, GHOST, SOKRAT
+from app.services.chat_modes import ECHO, GHOST, MIC, SAY, SOKRAT
 from app.services.context_cache import CachedMessage
 from app.services.ghost_service import ghost_origin
 from app.services.notify import TaskTarget
@@ -67,6 +67,11 @@ async def on_private_message(
             await state.clear()
             await message.answer(t(lang, "ghost.reply_expired"))
             return
+        problem = await start_refusal(services, user, lang, GHOST)  # Pro may have ended since the button was pressed
+        if problem:
+            await state.clear()
+            await message.answer(problem)
+            return
         origin = GhostCb(action="reply", chat_id=data["chat_id"], message_id=data["message_id"])
         sent, text = await services.ghost.reply_from_dm(user.id, origin, message, lang)
         if sent:
@@ -77,13 +82,17 @@ async def on_private_message(
         return
 
     handled = False
-    if (message.voice or message.video_note) and await services.pro.has_access(user.id, user.telegram_id):
+    modes = [mode for mode in (ECHO, SOKRAT, SAY, MIC) if await services.modes.is_active(user.id, message.chat.id, mode)]
+    if modes and (problem := await start_refusal(services, user, lang, modes[0])):
+        await message.answer(problem)
+        return
+    if message.voice or message.video_note:
         handled = await remake(services, user, message, ChatSender(bot, message.chat.id, max_flood_wait=30), lang)
-    if await services.modes.is_active(user.id, message.chat.id, ECHO):
+    if ECHO in modes:
         await services.echo.handle_incoming(user.id, ChatSender(bot, message.chat.id), message)
         handled = True
     text = message_text(message)
-    if text and await services.modes.is_active(user.id, message.chat.id, SOKRAT):
+    if text and SOKRAT in modes:
         author = message.from_user
         cached = CachedMessage(
             message_id=message.message_id,
