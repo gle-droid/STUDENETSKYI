@@ -11,6 +11,7 @@ from app.commands.registry import CommandRegistry
 from app.config import Settings
 from app.database.database import Database
 from app.services.admin_stats import AdminStats
+from app.services.afk_service import AfkService
 from app.services.ai_service import AIService
 from app.services.antidelete_service import AntideleteService
 from app.services.archive_service import ArchiveService
@@ -74,6 +75,7 @@ class Services:
     growth: GrowthService
     ghost: GhostService
     burn: BurnService
+    afk: AfkService
     rhyme_mode: RhymeMode
     role_mode: RoleMode
     sound: SoundService
@@ -170,6 +172,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         growth=growth,
         ghost=GhostService(bot, modes, business),
         burn=BurnService(bot, modes),
+        afk=AfkService(bot, settings, users, answers),
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         sound=SoundService(bot, settings),

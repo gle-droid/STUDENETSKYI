@@ -62,4 +62,7 @@ class FeatureSwitch:
         count = await self.modes.disable_all(user_id, chat_id)
         for service in self.auto_replies:
             service.forget(user_id, chat_id)
+        if chat_id is None and (await self.settings.prefs(user_id)).get("afk"):
+            await self.settings.set(user_id, "afk", {})
+            count += 1
         return count

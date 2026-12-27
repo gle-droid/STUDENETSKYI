@@ -55,8 +55,10 @@ async def on_private_message(
             if await state.get_state() == GhostInput.reply.state:
                 await state.clear()
             problem = await start_refusal(services, user, lang, GHOST)
-            _, text = (False, problem) if problem else await services.ghost.reply_from_dm(user.id, origin, message, lang)
+            sent, text = (False, problem) if problem else await services.ghost.reply_from_dm(user.id, origin, message, lang)
             await message.answer(text)
+            if sent:
+                await services.afk.owner_wrote(user.id, user.telegram_id, await services.settings.prefs(user.id), lang)
             return
     if await state.get_state() == GhostInput.reply.state:
         # «✍️ Ответить» was pressed: this message is the answer.
@@ -70,6 +72,8 @@ async def on_private_message(
         if sent:
             await state.clear()
         await message.answer(text)
+        if sent:
+            await services.afk.owner_wrote(user.id, user.telegram_id, await services.settings.prefs(user.id), lang)
         return
 
     handled = False

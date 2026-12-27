@@ -86,6 +86,19 @@ def _start_payload(value: Any) -> str:
     return value
 
 
+def _afk(value: Any) -> dict[str, Any]:
+    """{} or {"since": …, "until": 0 or when it ends, "reason": …, "chats": {chat id: [name, messages, has had the answer]}}"""
+    if value == {}:
+        return {}
+    if not isinstance(value, dict) or not isinstance(value.get("reason"), str) or not isinstance(value.get("chats"), dict):
+        raise ValueError("invalid away state")
+    times = {key: _int_range(0, 2**37)(value.get(key)) for key in ("since", "until")}
+    for person in value["chats"].values():
+        if not isinstance(person, list) or [type(part) for part in person] != [str, int, bool]:
+            raise ValueError("invalid person in the away state")
+    return {**times, "reason": value["reason"], "chats": value["chats"]}
+
+
 MAX_USED_CODES = 1000
 
 
@@ -121,6 +134,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "spam.interval": SettingDef(config.spam_default_interval, _float_range(config.spam_min_interval, 60.0)),
         "print.minutes": SettingDef(config.print_default_minutes, _int_range(1, config.print_max_minutes)),
         "commands.disabled": SettingDef([], _str_list(100, 32)),
+        "afk": SettingDef({}, _afk),  # the owner is away: since when, until when, why, and who has written
         "pro.until": SettingDef(0, _int_range(0, 2**40)),  # GHOSTBOX Pro expiry, unix time
         "pro.trial_used": SettingDef(False, _bool),
         "pro.reminded_soon": SettingDef(0, _int_range(0, 2**40)),  # expiry we already warned about a day ahead

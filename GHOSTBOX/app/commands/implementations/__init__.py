@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.commands.implementations import (
+    afk,
     ai,
     antigif,
     antimat,
@@ -32,6 +33,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     registry = CommandRegistry()
     del_messages.register(registry)
     automation.register(registry, config.spam_max_count, config.spam_min_interval, config.print_max_minutes)
+    afk.register(registry)
     ai.register(registry)
     troll.register(registry)
     humor.register(registry)

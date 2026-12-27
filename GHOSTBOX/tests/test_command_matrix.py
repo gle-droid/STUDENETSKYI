@@ -64,6 +64,7 @@ PERSONAL_CASES = [
     (".unprint x", usage("unprint")), (".unroast", "roast.already_off"), (".unsokrat", "sokrat.already_off"),
     (".sokrat", "sokrat.enabled"), (".unsokrat", "sokrat.disabled"),
     (".antidelete что", usage("antidelete")), (".antidelete on", "antidelete.on"), (".antidelete status", "antidelete.status"),
+    (".afk до 25:00", usage("afk")), (".unafk", "afk.already_off"), (".afk сплю до 9:00", "afk.on"), (".unafk", "afk.back_nobody"),
     (".antidelete выкл", "antidelete.off"), (".antichat x", usage("antichat")),
 ]  # fmt: skip
 PRIVATE_CASES = [
@@ -72,8 +73,8 @@ PRIVATE_CASES = [
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "ban", "unban", "burn",
-        "rhyme", "unrhyme", "roll", "unroll",
+        "antigif", "unantigif", "ban", "unban",
+        "burn", "rhyme", "unrhyme", "roll", "unroll",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
@@ -101,9 +102,9 @@ BUSINESS_CASES = [
 GROUP_CASES = [
     *COMMON_WRONG,
     *[(f".{name}", "dispatch.wrong_context") for name in (
-        "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull", "antidelete", "antichat",
-        "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban", "burn",
-        "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic", "del",
+        "afk", "unafk", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
+        "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
+        "burn", "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic", "del",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),

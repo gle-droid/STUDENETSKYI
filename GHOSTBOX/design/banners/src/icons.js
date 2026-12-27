@@ -2360,6 +2360,30 @@ export const ICONS = {
       });
     },
   ],
+  sleep: [
+    '💤',
+    () => {
+      // three letters Z that float up one after another, the bigger the higher
+      const z = (k, x, y, color) => {
+          const mat = g(color),
+            bar = (h) => at(caps(0.18, 0.7, mat), 0, h, 0, 0, 0, Math.PI / 2),
+            m = group(bar(0.46), bar(-0.46), at(caps(0.18, 1.16, mat), 0, 0, 0, 0, 0, -Math.atan2(0.72, 0.92)));
+          m.scale.setScalar(k);
+          return at(group(m), x, y);
+        },
+        all = [z(0.75, -1.3, -0.95, '#7cc4ff'), z(1, -0.3, -0.2, '#4aa3ff'), z(1.35, 1.05, 0.8, C.blue)],
+        base = all.map((m) => m.position.clone()),
+        root = group(...all);
+      return still(root, (p) => {
+        all.forEach((m, i) => {
+          const ph = -i * 0.16;
+          m.position.set(base[i].x + 0.07 * sin(p, 1, ph), base[i].y + 0.1 * sin(p, 1, ph + 0.2), 0);
+          m.rotation.set(0, 0.25 * sin(p, 1, ph), -0.1 + 0.1 * sin(p, 1, ph));
+          m.scale.setScalar(1 + 0.09 * sin(p, 1, ph));
+        });
+      });
+    },
+  ],
 };
 function beating(h) {
   const root = group(h);

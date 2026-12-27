@@ -222,6 +222,7 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     scheduler.add_job(services.moderation.process_expired, "interval", seconds=30, args=[services.config.default_language], id="unmute")
     scheduler.add_job(services.retention.run, "interval", hours=1, id="retention")
     scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish")
+    scheduler.add_job(services.afk.end_in_time, "interval", seconds=30, id="afk")
     scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk")
     scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup")
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind")

@@ -26,7 +26,7 @@ VALUES = {  # a value different from the default for every setting
     "storage.retention_days": 7, "antidelete.enabled": True, "antidelete.edits": False, "antidelete.own": True,
     "business.chat_mode": "whitelist", "business.delete_commands": False, "ai.profanity": False, "bull.min": 1, "bull.max": 6,
     "bull.custom": ["своя фраза"], "sound.custom": ["имя\tfile-id"], "spam.interval": 2.5, "print.minutes": 30,
-    "commands.disabled": ["echo"],
+    "commands.disabled": ["echo"], "afk": {"since": 5, "until": 6, "reason": "сплю", "chats": {"7": ["Марина", 2, True]}},
     "pro.until": 2_000_000_000, "pro.trial_used": True, "pro.reminded_soon": 5, "pro.reminded_end": 6, "promo.told": "2027-01-01",
     "promo.off": True, "ref.by": 3, "ref.rewarded": True,
     "ref.count": 4, "ref.days": 8, "start.pending": "ref_7", "code.used": ["GHOST"], "ui.simple": True, "ui.simple_offered": True,

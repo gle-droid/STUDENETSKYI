@@ -345,6 +345,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         turn.done()  # commands are not saved, and some of them run for a long time
         await _run_command(services, bot, message, spec, info, user, prefs, lang, chat.is_allowed)
         return
+    if by_hand:
+        await services.afk.owner_wrote(user.id, user.telegram_id, prefs, lang, message)
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
@@ -372,6 +374,9 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     if outgoing or is_from_bot(message) or services.auto_answers.take(info.owner_telegram_id, message):
         return  # the automatic modes only react to the other person, and not to what GHOSTBOX wrote for them
     if not info.can("can_reply"):
+        return
+    away = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+    if await services.afk.on_incoming(user.id, prefs, lang, away, message, chat.title):
         return
     if await _timed_mode(services, user.id, message.chat.id, BULL):
         task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))
