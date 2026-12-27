@@ -153,7 +153,7 @@ STRINGS: dict[str, str] = {
     # ---------------------------------------------------------------- commands
     "cmd.spam.short": "repeat a text",
     "cmd.spam.syntax": '.spam count  or  .spam "text" count [interval_s]',
-    "cmd.spam.example": ".spam 100",
+    "cmd.spam.example": ".spam 150",
     "cmd.unspam.short": "stop the spam in this chat",
     "cmd.unspam.syntax": ".unspam [all]",
     "cmd.unspam.example": ".unspam",

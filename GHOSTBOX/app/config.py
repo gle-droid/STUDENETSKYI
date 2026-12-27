@@ -121,7 +121,7 @@ class Settings(BaseSettings):
     media_quota_mb: int = Field(default=5, ge=0, le=100000)  # saved media per user, oldest removed first; 0 = no limit
     message_retention_days: int = Field(default=30, ge=1, le=365)
     required_channel: str = ""  # e.g. @ghostboxassist: users must be subscribed to use the bot; empty = off
-    spam_max_count: int = Field(default=100, ge=1, le=100)  # hard cap, no way above it
+    spam_max_count: int = Field(default=150, ge=1, le=150)  # hard cap, no way above it
     pro_price_stars: int = Field(default=99, ge=1, le=10000)  # 1 month, auto-renewing subscription
     pro_price_3m_stars: int = Field(default=269, ge=1, le=100000)  # one payment for 3 months
     pro_price_6m_stars: int = Field(default=499, ge=1, le=100000)

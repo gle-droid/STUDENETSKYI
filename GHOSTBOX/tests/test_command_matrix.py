@@ -41,7 +41,7 @@ def usage(command: str) -> str:
 
 # (command text, what the user must see: an i18n key, `usage:<command>` or None = only messages in the chat)
 COMMON_WRONG = [
-    (".spam", usage("spam")), (".spam 0", usage("spam")), (".spam 101", usage("spam")), (".spam -1", usage("spam")),
+    (".spam", usage("spam")), (".spam 0", usage("spam")), (".spam 151", usage("spam")), (".spam -1", usage("spam")),
     ('.spam "a" 1 0.01', usage("spam")), ('.spam "a" 1 2 3', usage("spam")), ('.spam "a', usage("spam")), ('.spam "" 3', usage("spam")),
     (".spam 9999999999999999999", usage("spam")), (f'.spam "{"я" * 4000}" 1', usage("spam")), (".unspam x", usage("unspam")),
     (".unspam", "spam.none"), (".unspam all", "spam.none"), (".unspam все", "spam.none"),

@@ -218,10 +218,10 @@ async def test_spam_sends_quietly_one_by_one(app: App, monkeypatch) -> None:
     assert sum(gaps) < 2, "still fast"
 
 
-async def test_spam_is_capped_at_100(app: App) -> None:
+async def test_spam_is_capped_at_150(app: App) -> None:
     await connect(app)
-    await app.owner_in_business_chat().send('.spam "x" 101 0.1')
-    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "over 100 is never sent"
+    await app.owner_in_business_chat().send('.spam "x" 151 0.1')
+    assert await _wait_sent(app, PARTNER_ID, 1, limit=0.3) == 0, "over 150 is never sent"
     assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID and c.reply_markup is not None]
 
 

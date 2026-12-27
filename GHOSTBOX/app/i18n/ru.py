@@ -153,7 +153,7 @@ STRINGS: dict[str, str] = {
     # ---------------------------------------------------------------- commands (short/syntax/example)
     "cmd.spam.short": "повторная отправка текста",
     "cmd.spam.syntax": '.spam количество  или  .spam "текст" количество [интервал_с]',
-    "cmd.spam.example": ".spam 100",
+    "cmd.spam.example": ".spam 150",
     "cmd.unspam.short": "остановить спам в этом чате",
     "cmd.unspam.syntax": ".unspam [all]",
     "cmd.unspam.example": ".unspam",
