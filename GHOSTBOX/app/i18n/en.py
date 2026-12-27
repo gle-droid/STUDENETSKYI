@@ -48,6 +48,7 @@ STRINGS: dict[str, str] = {
     "menu.ai": "🤖 AI",
     "menu.help": "📖 Help",
     "menu.profile": "👤 Profile",
+    "menu.emoji": "🙂 Get the emoji",
     "private.hint": "I understand dot-commands: send <code>.help</code> or open /menu. Can't see the menu? Tap /simple",
     "simple.hint": "Can't see the menu above? Update Telegram or tap /simple",
     "simple.on": "This is the plain menu. To get the new one back, tap /simple again",

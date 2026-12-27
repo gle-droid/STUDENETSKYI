@@ -44,6 +44,7 @@ class Shop:
 
     def __init__(self, refuses: Callable[[str], Exception | None] = lambda emoji: None) -> None:
         self.emoji: list[str] | None = None
+        self.title = ""
         self.refuses = refuses
         self.calls: Counter[str] = Counter()
 
@@ -51,13 +52,20 @@ class Shop:
         self.calls["get"] += 1
         if self.emoji is None:
             raise TelegramBadRequest(GetStickerSet(name=name), "Bad Request: STICKERSET_INVALID")
-        return StickerSet(name=name, title="x", sticker_type="custom_emoji", stickers=[sticker(e) for e in self.emoji])
+        return StickerSet(name=name, title=self.title, sticker_type="custom_emoji", stickers=[sticker(e) for e in self.emoji])
 
     async def create_new_sticker_set(self, user_id: int, name: str, title: str, stickers: list[InputSticker], sticker_type: str) -> bool:
         self.calls["create"] += 1
         assert self.emoji is None and user_id == OWNER_ID and sticker_type == "custom_emoji" and name.endswith("_by_ghostbox_test_bot")
         for item in stickers:
             self._take(item)
+        self.title = title
+        return True
+
+    async def set_sticker_set_title(self, name: str, title: str) -> bool:
+        self.calls["title"] += 1
+        assert self.emoji is not None and len(title) <= 64 and name.endswith("_by_ghostbox_test_bot")
+        self.title = title
         return True
 
     async def add_sticker_to_set(self, user_id: int, name: str, sticker: InputSticker) -> bool:
@@ -127,6 +135,28 @@ async def test_one_bad_emoji_does_not_stop_the_others() -> None:
     before = shop.calls["add"]
     await load(icons, shop)
     assert icons.split("👑 Pro") and shop.calls["add"] == before + 1, "the next time only what is missing is added"
+
+
+async def test_the_set_says_which_bot_it_is_from() -> None:
+    shop, icons = Shop(), store()
+    await load(icons, shop)
+    assert "@ghostbox_test_bot" in shop.title and not shop.calls["title"]
+    shop.title = "GHOSTBOX"  # as the first sets were called
+    after_restart = store()
+    await load(after_restart, shop)
+    assert "@ghostbox_test_bot" in shop.title and shop.calls["title"] == 1
+    await load(store(), shop)
+    assert shop.calls["title"] == 1, "only when it is another one"
+
+
+async def test_the_main_menu_gives_the_emoji_when_all_of_them_are_there(app: App) -> None:
+    async def links() -> list[str]:
+        await app.owner.send("/menu")
+        return [button.url for button in buttons_of(app.env.chat(OWNER_ID).messages[-1]) if button.url and "addemoji" in button.url]
+
+    assert await links() == [], "there is nothing to give yet"
+    await load(app.services.icons, Shop())
+    assert await links() == ["https://t.me/addemoji/ghostbox2_by_ghostbox_test_bot"]
 
 
 async def test_a_flood_limit_is_obeyed() -> None:

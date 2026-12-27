@@ -48,6 +48,7 @@ STRINGS: dict[str, str] = {
     "menu.ai": "🤖 ИИ",
     "menu.help": "📖 Помощь",
     "menu.profile": "👤 Профиль",
+    "menu.emoji": "🙂 Забрать эмодзи",
     "private.hint": "Я понимаю команды через точку: напиши <code>.help</code> или открой /menu. Меню не видно? Нажми /simple",
     "simple.hint": "Не видишь меню выше? Обнови Telegram или нажми /simple",
     "simple.on": "Включил обычное меню. Вернуть новое — ещё раз /simple",

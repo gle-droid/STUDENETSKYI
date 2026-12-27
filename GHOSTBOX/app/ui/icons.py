@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 FOLDER = Path(__file__).resolve().parent.parent / "assets" / "icons"
 SET_NAME = "ghostbox2_by_{username}"  # a changed picture needs a set with a new number: a new emoji is added to the old one
-SET_TITLE = "GHOSTBOX"
+SET_TITLE = "GHOSTBOX · @{username}"  # people see it when they press an emoji in a chat; 64 characters at most
 PAUSE = 0.5  # seconds between two uploads
 REFUSED_FOR = 3600  # seconds without our emoji after Telegram has not taken them: the owner may get Premium later
 # These look the same as another one of ours.
@@ -63,12 +63,18 @@ class IconStore:
         self._ids: dict[str, str] = {}
         self._refused_until = 0.0
         self._wait_until = 0.0
+        self._link: str | None = None
         self._taken = False  # Telegram has taken a menu with our emoji: answers may have them too
 
     # -------------------------------------------------------------- the set in Telegram
     def use(self, ids: dict[str, str]) -> None:
         """`ids`: ordinary emoji -> custom_emoji_id of ours."""
         self._ids = ids
+
+    @property
+    def link(self) -> str | None:
+        """Where anybody can take the emoji for themselves, when all of them are there."""
+        return None if self._missing() else self._link
 
     def _missing(self) -> list[str]:
         return [emoji for emoji in self.files if plain(emoji) not in self._ids]
@@ -77,9 +83,10 @@ class IconStore:
         """Find the set, or make it, or add what it lacks. It is called again from time to time until everything is there."""
         if not self._missing() or time.monotonic() < self._wait_until:
             return
-        name = SET_NAME.format(username=username)
+        name, title = SET_NAME.format(username=username), SET_TITLE.format(username=username)
+        self._link = f"https://t.me/addemoji/{name}"
         try:
-            exists = await self._read(bot, name)
+            exists = await self._read(bot, name, title)
             if not (missing := self._missing()):
                 return
             for emoji in missing:
@@ -88,7 +95,7 @@ class IconStore:
                     if exists:
                         await bot.add_sticker_to_set(owner_id, name, sticker)
                     else:
-                        await bot.create_new_sticker_set(owner_id, name, SET_TITLE, [sticker], sticker_type="custom_emoji")
+                        await bot.create_new_sticker_set(owner_id, name, title, [sticker], sticker_type="custom_emoji")
                         exists = True
                 except TelegramBadRequest as exc:
                     logger.warning("emoji %s is not in the set: %s", self.files[emoji].stem, exc)
@@ -102,16 +109,19 @@ class IconStore:
             logger.warning("the emoji are not ready: %s", exc)
             return
         with suppress(TelegramAPIError):
-            await self._read(bot, name)
+            await self._read(bot, name, title)
         logger.info("emoji of the bot: %d of %d", len(self.files) - len(self._missing()), len(self.files))
 
-    async def _read(self, bot: Bot, name: str) -> bool:
+    async def _read(self, bot: Bot, name: str, title: str) -> bool:
         """False: there is no such set."""
         try:
             found = await bot.get_sticker_set(name)
         except TelegramBadRequest:
             return False
         self.use({plain(s.emoji): s.custom_emoji_id for s in found.stickers if s.emoji and s.custom_emoji_id})
+        if found.title != title:
+            with suppress(TelegramAPIError):  # the emoji work under any title
+                await bot.set_sticker_set_title(name, title)
         return True
 
     # -------------------------------------------------------------- in a menu

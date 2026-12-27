@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, InlineKeyboardButton
 
 from app.commands.registry import CATEGORY_ORDER, Category
 from app.container import Services
@@ -59,6 +59,7 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
     invite = btn(t(lang, "ref.btn"), NavCb(to="ref").pack())
     help_ = btn(t(lang, "menu.help"), NavCb(to="help").pack())
     donate = btn(t(lang, "menu.donate"), NavCb(to="donate").pack())
+    emoji = [InlineKeyboardButton(text=t(lang, "menu.emoji"), url=link)] if (link := services.icons.link) else []
     if connected:
         table = [
             t(lang, "row.pro", value=until or t(lang, "pro.none")),
@@ -67,10 +68,12 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
         text = t(lang, "start.connected") + "\n\n" + "\n".join(table)
         business = btn(t(lang, "menu.business_on"), NavCb(to="business").pack())
         buttons = [functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
+        if emoji:
+            buttons.append(emoji)
     else:
         text = t(lang, "start.connect")
         business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
-        buttons = [[business], functions, [pro, ai], [settings, profile], [invite, donate], [help_]]
+        buttons = [[business], functions, [pro, ai], [settings, profile], [invite, donate], [help_, *emoji]]
     if user.telegram_id in services.config.admin_ids:
         buttons.append([btn(t(lang, "menu.admin"), NavCb(to="admin").pack())])
     return Screen("main", text, buttons)
