@@ -144,9 +144,13 @@ async def test_spam_tells_how_many_were_sent_and_why_it_stopped(app: App, error:
     await until(lambda: not app.services.tasks.count())
     done = sent()
     assert dm_texts(app)[-1] == t("ru", "spam.failed", sent=done, count=50, reason=ERRORS[error][1])
-    async with app.services.db.session() as s:
-        row = await s.scalar(select(ActiveTask).order_by(ActiveTask.id.desc()))
-        assert (row.status, row.configuration["sent"]) == ("failed", done)
+    for _ in range(100):  # the end of a task is written down right after the task leaves the list
+        async with app.services.db.session() as s:
+            row = await s.scalar(select(ActiveTask).order_by(ActiveTask.id.desc()))
+        if row.status != "running":
+            break
+        await asyncio.sleep(0.02)
+    assert (row.status, row.configuration["sent"]) == ("failed", done)
 
     outage.on = False
     app.services.dispatcher._last_use.clear()

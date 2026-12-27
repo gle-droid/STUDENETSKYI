@@ -29,6 +29,7 @@ from app.services.feature_switch import FeatureSwitch
 from app.services.geo_service import GeoService
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
+from app.services.listen_service import ListenService
 from app.services.maintenance import MaintenanceService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
@@ -79,6 +80,7 @@ class Services:
     sound: SoundService
     say: SayService
     mic: MicService
+    listen: ListenService
     geo: GeoService
     business: BusinessService
     modes: ChatModes
@@ -175,6 +177,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         sound=SoundService(bot, settings),
         say=SayService(clips),
         mic=MicService(clips),
+        listen=ListenService(clips, ai),
         geo=GeoService(),
         business=business,
         modes=modes,

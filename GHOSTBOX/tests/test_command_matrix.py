@@ -51,6 +51,7 @@ COMMON_WRONG = [
     (".font", "font.list"), (".font мини", usage("font")), (".font комик", usage("font")), (".font готика да", "font.latin_only"),
     (".geo", usage("geo")), (f".geo {'я' * 201}", usage("geo")),
     (".mic кот", usage("mic")), (".mic рация мик", usage("mic")),
+    (".text", "text.reply_to_recording"), (".text кот", usage("text")), (".текст чат да", usage("text")),
     (".say эльф", usage("say")), (".say писк робот", usage("say")), (".say гс кружок", usage("say")),
     (".sound", "sound.empty"), (".sound list", "sound.empty"), (".sound clear", "sound.empty"), (".sound нет такого", "sound.empty"),
     (".sound add", usage("sound")), (".sound add тест", "sound.add_how"), (".sound add тест https://evil.example/x.mp3", "sound.bad_link"),

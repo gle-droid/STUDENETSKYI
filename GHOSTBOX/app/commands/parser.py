@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 ALIASES = {
     "рифма": "rhyme",
     "анрифма": "unrhyme",
+    "текст": "text",
     "роль": "roll",
     "анроль": "unroll",
     "role": "roll",

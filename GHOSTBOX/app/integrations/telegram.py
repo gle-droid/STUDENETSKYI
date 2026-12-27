@@ -40,7 +40,7 @@ from aiogram.methods import (
     TelegramMethod,
 )
 from aiogram.methods.base import TelegramType
-from aiogram.types import FSInputFile, InlineKeyboardMarkup, Message, MessageEntity
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, Message, MessageEntity, ReplyParameters
 
 from app.i18n import t
 
@@ -213,6 +213,7 @@ class ChatSender:
         entities: Sequence[MessageEntity] | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
+        reply_to: int | None = None,
         max_flood_wait: float | None = None,
     ) -> Message:
         """Send plain text. User-provided text is never parsed as HTML/Markdown."""
@@ -223,6 +224,7 @@ class ChatSender:
                 entities=list(entities) if entities else None,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
+                reply_parameters=ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None,
                 link_preview_options=None,
                 **self._bc(),
             ),

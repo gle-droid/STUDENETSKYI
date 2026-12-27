@@ -5,7 +5,6 @@ The picture is copied as it is. The sounds next to the voice are made beforehand
 
 from __future__ import annotations
 
-import json
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,11 +67,10 @@ class MicService:
         """The round video or the voice message with the new sound and how many seconds it lasts."""
         source, result = folder / "source", folder / ("mic.ogg" if sound_only else "mic.mp4")
         source.write_bytes(recording)
-        safe = ("-protocol_whitelist", "file", "-format_whitelist", AUDIO_FORMATS if sound_only else "mov")
-        shown = ("-show_entries", "format=duration:stream=codec_type", "-of", "json")
-        found = json.loads(await self.clips.run("ffprobe", *safe, *shown, str(source), seconds=20))
-        kinds = [stream.get("codec_type") for stream in found.get("streams", [])]
-        length = min(float(MAX_SECONDS), float(found.get("format", {}).get("duration") or 0))
+        formats = AUDIO_FORMATS if sound_only else "mov"
+        safe = ("-protocol_whitelist", "file", "-format_whitelist", formats)
+        kinds, lasts = await self.clips.probe(source, formats)
+        length = min(float(MAX_SECONDS), lasts)
         if ("video" not in kinds and not sound_only) or length < 0.3:
             raise ClipError("failed")
         if "audio" not in kinds:
