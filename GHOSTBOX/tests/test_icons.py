@@ -149,16 +149,6 @@ async def test_the_set_says_which_bot_it_is_from() -> None:
     assert shop.calls["title"] == 1, "only when it is another one"
 
 
-async def test_the_main_menu_gives_the_emoji_when_all_of_them_are_there(app: App) -> None:
-    async def links() -> list[str]:
-        await app.owner.send("/menu")
-        return [button.url for button in buttons_of(app.env.chat(OWNER_ID).messages[-1]) if button.url and "addemoji" in button.url]
-
-    assert await links() == [], "there is nothing to give yet"
-    await load(app.services.icons, Shop())
-    assert await links() == ["https://t.me/addemoji/ghostbox2_by_ghostbox_test_bot"]
-
-
 async def test_a_flood_limit_is_obeyed() -> None:
     """The bot stops, and goes on at one of the next hourly tries: nobody waits for the emoji."""
     flood = TelegramRetryAfter(GetStickerSet(name="x"), "Too Many Requests", retry_after=3000)

@@ -63,18 +63,12 @@ class IconStore:
         self._ids: dict[str, str] = {}
         self._refused_until = 0.0
         self._wait_until = 0.0
-        self._link: str | None = None
         self._taken = False  # Telegram has taken a menu with our emoji: answers may have them too
 
     # -------------------------------------------------------------- the set in Telegram
     def use(self, ids: dict[str, str]) -> None:
         """`ids`: ordinary emoji -> custom_emoji_id of ours."""
         self._ids = ids
-
-    @property
-    def link(self) -> str | None:
-        """Where anybody can take the emoji for themselves, when all of them are there."""
-        return None if self._missing() else self._link
 
     def _missing(self) -> list[str]:
         return [emoji for emoji in self.files if plain(emoji) not in self._ids]
@@ -84,7 +78,6 @@ class IconStore:
         if not self._missing() or time.monotonic() < self._wait_until:
             return
         name, title = SET_NAME.format(username=username), SET_TITLE.format(username=username)
-        self._link = f"https://t.me/addemoji/{name}"
         try:
             exists = await self._read(bot, name, title)
             if not (missing := self._missing()):
