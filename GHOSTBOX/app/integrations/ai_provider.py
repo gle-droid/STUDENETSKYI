@@ -68,17 +68,11 @@ class AIBadRequest(AIError):
     key = "aierr.bad_request"
 
 
-class AINoAudio(AIError):
-    """The chosen model takes only text."""
-
-    key = "aierr.no_audio"
-
-
 # --------------------------------------------------------------------------- data
 @dataclass(frozen=True)
 class AIRequest:
     system: str
-    messages: list[dict[str, Any]]  # [{"role": "user"|"assistant", "content": "..."}], for a sound the content is a list of parts
+    messages: list[dict[str, str]]  # [{"role": "user"|"assistant", "content": "..."}]
     max_tokens: int
     temperature: float | None = None
 

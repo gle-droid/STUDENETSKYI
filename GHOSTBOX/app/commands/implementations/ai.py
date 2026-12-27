@@ -22,7 +22,7 @@ def parse_roast(parsed: ParsedCommand) -> str | None:
     return text or None
 
 
-async def typing(sender: ChatSender) -> None:
+async def _typing(sender: ChatSender) -> None:
     with contextlib.suppress(asyncio.CancelledError):
         while True:
             try:
@@ -42,11 +42,11 @@ async def roast(ctx: CommandContext, text: str | None) -> None:
     material = await services.roast.collect(user_id=ctx.user.id, kind=ctx.kind.value, message=ctx.message, explicit_text=text)
     if not material.enough:
         raise CommandError("roast.no_context")
-    hint = asyncio.create_task(typing(ctx.sender))
+    typing = asyncio.create_task(_typing(ctx.sender))
     try:
         result = await services.roast.generate(ctx.user.id, material, profanity=bool(ctx.prefs.get("ai.profanity")))
     finally:
-        hint.cancel()
+        typing.cancel()
     reply_to = ctx.message.reply_to_message
     for index, part in enumerate(split_text(result)):
         if ctx.kind is ChatKind.GROUP and reply_to is not None and index == 0:

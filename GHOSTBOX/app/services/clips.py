@@ -6,7 +6,6 @@ The files live in a temporary folder while the work goes on and are not kept.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import shutil
 from collections.abc import AsyncIterator
@@ -93,14 +92,6 @@ class ClipMaker:
             logger.warning("%s failed: %s", program, err[-200:].decode(errors="replace"))
             raise ClipError("failed")
         return out
-
-    async def probe(self, source: Path, formats: str) -> tuple[list[str], float]:
-        """Which streams the file has ("audio", "video") and how many seconds it lasts."""
-        safe = ("-protocol_whitelist", "file", "-format_whitelist", formats)
-        shown = ("-show_entries", "format=duration:stream=codec_type", "-of", "json")
-        found = json.loads(await self.run("ffprobe", *safe, *shown, str(source), seconds=20))
-        kinds = [str(stream.get("codec_type")) for stream in found.get("streams", [])]
-        return kinds, float(found.get("format", {}).get("duration") or 0)
 
     async def send(
         self, sender: ChatSender, instead_of: Message, file: Path, seconds: int, *, sound_only: bool = False, size: int = SIZE

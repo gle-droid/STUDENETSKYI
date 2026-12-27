@@ -8,7 +8,6 @@ feature depends on which provider is configured.
 from __future__ import annotations
 
 import asyncio
-import base64
 import logging
 import re
 from collections.abc import AsyncIterator
@@ -26,12 +25,10 @@ from app.integrations.ai_provider import (
     AIBadRequest,
     AIBusy,
     AIEmptyResponse,
-    AINoAudio,
     AINotConfigured,
     AIQuotaExceeded,
     AIRateLimited,
     AIRequest,
-    AIResponse,
     AITimeout,
     AIUnavailable,
     ProviderFactory,
@@ -43,7 +40,6 @@ from app.utils.locks import KeyedLock
 from app.utils.validators import is_valid_model_name
 
 logger = logging.getLogger(__name__)
-LISTEN_TOKENS = 8192  # more than enough for the longest recording of .text, however fast the speech is
 
 CREATIVITY = {"low": 0.4, "medium": 0.8, "high": 1.1}
 CREATIVITY_HINTS = {
@@ -190,36 +186,6 @@ class AIService:
             max_tokens=self.config.ai_max_tokens,
             temperature=CREATIVITY[resolved.creativity] if resolved.provider != "anthropic" else None,
         )
-        response = await self._ask(user_id, resolved, request, purpose)
-        text = clean_ai_text(response.text)
-        if not text:
-            raise AIEmptyResponse("empty")
-        text, _ = trim_to_sentence(text, limit)
-        return text
-
-    async def listen(self, user_id: int, *, system: str, sound: bytes) -> tuple[str, bool]:
-        """What the model says about an mp3, and whether that is all of it."""
-        resolved = await self.resolve(user_id)
-        if resolved is None:
-            raise AINotConfigured("no provider/model/key")
-        if resolved.provider == "anthropic":
-            raise AINoAudio(resolved.model)
-        part = {"type": "input_audio", "input_audio": {"data": base64.b64encode(sound).decode(), "format": "mp3"}}
-        messages = [{"role": "user", "content": [part]}]
-        request = AIRequest(system=system, messages=messages, max_tokens=max(self.config.ai_max_tokens, LISTEN_TOKENS), temperature=0)
-        try:
-            response = await self._ask(user_id, resolved, request, "listen")
-        except AIBadRequest as exc:
-            if resolved.provider == "gemini":
-                raise
-            raise AINoAudio(str(exc)) from exc
-        text = clean_ai_text(response.text)
-        if not text:
-            raise AIEmptyResponse("empty")
-        return text, not response.truncated
-
-    async def _ask(self, user_id: int, resolved: ResolvedAI, request: AIRequest, purpose: str) -> AIResponse:
-        """One request with its place in the queue and in the daily limit."""
         overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
         async with self._turn(user_id):
             provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
@@ -243,7 +209,11 @@ class AIService:
             response.output_tokens,
             response.truncated,
         )
-        return response
+        text = clean_ai_text(response.text)
+        if not text:
+            raise AIEmptyResponse("empty")
+        text, _ = trim_to_sentence(text, limit)
+        return text
 
     @asynccontextmanager
     async def _turn(self, user_id: int) -> AsyncIterator[None]:
