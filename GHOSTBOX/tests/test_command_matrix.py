@@ -64,6 +64,9 @@ PERSONAL_CASES = [
     (".unprint x", usage("unprint")), (".unroast", "roast.already_off"), (".unsokrat", "sokrat.already_off"),
     (".sokrat", "sokrat.enabled"), (".unsokrat", "sokrat.disabled"),
     (".antidelete что", usage("antidelete")), (".antidelete on", "antidelete.on"), (".antidelete status", "antidelete.status"),
+    (".auto цена", usage("auto")), (".unauto", "auto.already_off"), (".auto", "auto.empty"), (".auto цена = 5", "auto.added"),
+    (".auto", "auto.list"), (".unauto нет", "auto.not_found"), (".unauto", "auto.paused"), (".unauto цена", "auto.removed"),
+    (".unauto все", "auto.cleared"),
     (".afk до 25:00", usage("afk")), (".unafk", "afk.already_off"), (".afk сплю до 9:00", "afk.on"), (".unafk", "afk.back_nobody"),
     (".antidelete выкл", "antidelete.off"), (".antichat x", usage("antichat")),
 ]  # fmt: skip
@@ -102,7 +105,7 @@ BUSINESS_CASES = [
 GROUP_CASES = [
     *COMMON_WRONG,
     *[(f".{name}", "dispatch.wrong_context") for name in (
-        "afk", "unafk", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
+        "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat", "antigif", "unantigif", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic", "del",
     )],

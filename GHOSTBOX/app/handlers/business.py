@@ -375,8 +375,9 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         return  # the automatic modes only react to the other person, and not to what GHOSTBOX wrote for them
     if not info.can("can_reply"):
         return
-    away = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
-    if await services.afk.on_incoming(user.id, prefs, lang, away, message, chat.title):
+    sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+    known = await services.keywords.on_incoming(user.id, prefs, sender, message)
+    if await services.afk.on_incoming(user.id, prefs, lang, sender, message, chat.title, answered=known) or known:
         return
     if await _timed_mode(services, user.id, message.chat.id, BULL):
         task = asyncio.create_task(_bull_reply(services, bot, info, user.id, message.chat.id, prefs))

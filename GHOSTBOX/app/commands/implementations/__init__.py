@@ -8,6 +8,7 @@ from app.commands.implementations import (
     antigif,
     antimat,
     art,
+    auto,
     automation,
     banwords,
     burn,
@@ -34,6 +35,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     del_messages.register(registry)
     automation.register(registry, config.spam_max_count, config.spam_min_interval, config.print_max_minutes)
     afk.register(registry)
+    auto.register(registry)
     ai.register(registry)
     troll.register(registry)
     humor.register(registry)

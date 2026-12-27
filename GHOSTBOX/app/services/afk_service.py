@@ -124,8 +124,10 @@ class AfkService:
         await notify_user(self.bot, telegram_id, t(lang, "afk.back", people="\n".join(lines)))
 
     # ------------------------------------------------------------------ somebody writes
-    async def on_incoming(self, user_id: int, prefs: Prefs, lang: str, sender: ChatSender, message: Message, title: str) -> bool:
-        """True: this message has got its answer, the other automatic modes leave it."""
+    async def on_incoming(
+        self, user_id: int, prefs: Prefs, lang: str, sender: ChatSender, message: Message, title: str, *, answered: bool = False
+    ) -> bool:
+        """True: this message has got its answer, the other automatic modes leave it. `answered`: only count it."""
         state = prefs.get(AFK)
         chat_id = message.chat.id
         if not state or not prefs.feature_on(AFK) or chat_id in CLOSED_CHATS or not _says_something(message):
@@ -140,9 +142,9 @@ class AfkService:
             chats = current.get("chats", {})
             if not current or (key not in chats and len(chats) >= MAX_CHATS):
                 return current
-            _, messages, answered = chats.get(key, ("", 0, False))
-            first = not answered
-            return {**current, "chats": {**chats, key: [truncate(title, NAME_LENGTH), messages + 1, True]}}
+            _, messages, told = chats.get(key, ("", 0, False))
+            first = not told and not answered
+            return {**current, "chats": {**chats, key: [truncate(title, NAME_LENGTH), messages + 1, told or first]}}
 
         await self.settings.change(user_id, AFK, with_message)
         if not first:

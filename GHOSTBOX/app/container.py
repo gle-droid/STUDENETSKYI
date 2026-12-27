@@ -30,6 +30,7 @@ from app.services.feature_switch import FeatureSwitch
 from app.services.geo_service import GeoService
 from app.services.ghost_service import GhostService
 from app.services.growth_service import GrowthService
+from app.services.keyword_service import KeywordService
 from app.services.maintenance import MaintenanceService
 from app.services.meme_mode import AutoMemeService
 from app.services.meme_source import MemeSource
@@ -76,6 +77,7 @@ class Services:
     ghost: GhostService
     burn: BurnService
     afk: AfkService
+    keywords: KeywordService
     rhyme_mode: RhymeMode
     role_mode: RoleMode
     sound: SoundService
@@ -173,6 +175,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         ghost=GhostService(bot, modes, business),
         burn=BurnService(bot, modes),
         afk=AfkService(bot, settings, users, answers),
+        keywords=KeywordService(settings, answers),
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         sound=SoundService(bot, settings),

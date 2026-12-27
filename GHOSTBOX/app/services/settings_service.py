@@ -99,6 +99,16 @@ def _afk(value: Any) -> dict[str, Any]:
     return {**times, "reason": value["reason"], "chats": value["chats"]}
 
 
+def _auto(value: Any) -> dict[str, Any]:
+    """{"on": …, "rules": [["word, another", answer], …]}"""
+    if not isinstance(value, dict) or not isinstance(value.get("on"), bool) or not isinstance(value.get("rules"), list):
+        raise ValueError("invalid answers to words")
+    for rule in value["rules"]:
+        if not isinstance(rule, list) or [type(part) for part in rule] != [str, str]:
+            raise ValueError("invalid answer to a word")
+    return {"on": value["on"], "rules": value["rules"]}
+
+
 MAX_USED_CODES = 1000
 
 
@@ -134,6 +144,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "spam.interval": SettingDef(config.spam_default_interval, _float_range(config.spam_min_interval, 60.0)),
         "print.minutes": SettingDef(config.print_default_minutes, _int_range(1, config.print_max_minutes)),
         "commands.disabled": SettingDef([], _str_list(100, 32)),
+        "auto": SettingDef({"on": False, "rules": []}, _auto),  # the answers to words of `.auto`
         "afk": SettingDef({}, _afk),  # the owner is away: since when, until when, why, and who has written
         "pro.until": SettingDef(0, _int_range(0, 2**40)),  # GHOSTBOX Pro expiry, unix time
         "pro.trial_used": SettingDef(False, _bool),
@@ -260,6 +271,7 @@ class SettingsService:
             "code.used",
             "bull.custom",
             "sound.custom",
+            "auto",
         ),
     ) -> None:
         async with self.db.session() as s:
