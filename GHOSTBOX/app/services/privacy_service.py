@@ -29,6 +29,7 @@ from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.feature_switch import FeatureSwitch
 from app.services.message_store import MessageStore
+from app.services.pro_service import ProService
 from app.services.settings_service import SettingsService
 from app.services.task_manager import TaskManager
 from app.services.user_service import UserService
@@ -53,6 +54,7 @@ class PrivacyService:
     business: BusinessService
     cache: ContextCache
     audit: AuditLog
+    pro: ProService
 
     async def clear_archive(self, user_id: int, chat_id: int | None = None) -> int:
         count = await self.store.clear_user(user_id, chat_id)
@@ -65,6 +67,10 @@ class PrivacyService:
 
     async def wipe_user(self, user_id: int) -> None:
         """Delete everything about a user (cascades through foreign keys) except the Telegram id with the Pro and trial state."""
+        async with self.pro.lock:  # days paid for or given at this very moment are added before or after, never lost in between
+            await self._wipe(user_id)
+
+    async def _wipe(self, user_id: int) -> None:
         await self.tasks.cancel_where(user_id, status="cancelled")
         await self.switch.modes_off(user_id)
         await self.store.clear_user(user_id)
@@ -80,7 +86,7 @@ class PrivacyService:
             await UserRepo(s).delete(user_id)
             s.expunge_all()
             if telegram_id is not None and (kept or usage):
-                fresh = User(telegram_id=telegram_id)
+                fresh = User(id=user_id, telegram_id=telegram_id)  # the same number: a payment being saved now still finds the person
                 s.add(fresh)
                 await s.flush()
                 for key, value in {**kept, "promo.off": True}.items():  # and no news after "delete my data"

@@ -389,6 +389,7 @@ STRINGS: dict[str, str] = {
     "ai.btn_reset_ctx": "🧹 Забыть контекст",
     "ai.btn_reset": "♻️ Сбросить",
     "ai.model_prompt": "<b>Напиши название модели</b>\n\nНапример <code>{example}</code>.\n\n<i>/cancel — отмена.</i>",
+    "ai.model_own_key": "Другую модель можно выбрать, если добавить свой ключ.",
     "ai.model_invalid": "Некорректное название модели.",
     "ai.model_done": "Модель: <code>{value}</code>",
     "ai.key_prompt": "<b>Отправь свой API-ключ</b>\n\nПровайдер: {provider}. Сообщение с ключом бот сразу удалит, а ключ сохранит в зашифрованном виде.\n\n<i>/cancel — отмена.</i>",

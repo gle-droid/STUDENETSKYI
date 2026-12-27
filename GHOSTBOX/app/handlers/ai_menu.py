@@ -11,7 +11,7 @@ from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
 from app.database.models import User
-from app.handlers.common import answer, menu_message
+from app.handlers.common import answer, menu_message, start_refusal
 from app.handlers.menu import requests_today
 from app.handlers.states import AiInput
 from app.i18n import number, t
@@ -78,9 +78,10 @@ async def ai_settings_screen(services: Services, user: User, lang: str, notice: 
     if len(providers) > 1:  # one allowed provider: nothing to choose
         buttons.append([btn(t(lang, "ai.btn_provider", value=provider_label(lang, view.provider)), AiCb(action="provider").pack())])
     own_key = view.key_state == "own"
+    model = [btn(t(lang, "ai.btn_model"), AiCb(action="model").pack())] if view.own_model else []
     buttons += [
         [
-            btn(t(lang, "ai.btn_model"), AiCb(action="model").pack()),
+            *model,
             btn(t(lang, "ai.btn_key_delete" if own_key else "ai.btn_key_set"), AiCb(action="key_delete" if own_key else "key").pack()),
         ],
         [btn(t(lang, "ai.btn_test"), AiCb(action="test").pack(), PRIMARY)],
@@ -126,6 +127,9 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         if action == "key" and view.provider is None:
             await answer(callback, t(lang, "ai.provider_none"), show_alert=True)
             return
+        if action == "model" and not view.own_model:
+            await answer(callback, t(lang, "ai.model_own_key"), show_alert=True)
+            return
         await state.set_state(AiInput.model if action == "model" else AiInput.api_key)
         if action == "model":
             text = t(lang, "ai.model_prompt", example=MODEL_EXAMPLES.get(view.provider or "", "model-name"))
@@ -144,6 +148,10 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         await services.audit.log(user.id, "ai.key_deleted")
         notice = t(lang, "ai.key_deleted")
     elif action == "test":
+        problem = await start_refusal(services, user, lang)
+        if problem is not None:
+            await answer(callback, problem, show_alert=True)
+            return
         await answer(callback, t(lang, "ai.testing"))
         try:
             reply = await ai.generate(

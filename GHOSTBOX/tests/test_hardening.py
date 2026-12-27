@@ -88,6 +88,32 @@ async def test_deleting_my_data_does_not_give_a_new_trial_or_lose_paid_days(app:
     assert await app.services.pro.until(fresh.id) == until
 
 
+async def test_a_payment_that_comes_while_the_data_is_being_deleted_is_not_lost(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    await app.owner.send("/start")
+    await app.partner.send("/start")
+    user = await _owner(app)
+    before = await app.services.pro.until(user.id)
+    settings, read, clear = app.services.settings, app.services.settings.prefs, app.services.store.clear_user
+    payments, cleared = [], []
+
+    async def clear_user(user_id: int):  # type: ignore[no-untyped-def]
+        cleared.append(user_id)
+        return await clear(user_id)
+
+    async def prefs(user_id: int):  # type: ignore[no-untyped-def]
+        found = await read(user_id)
+        if cleared and not payments:  # the wipe has just read what it keeps
+            payments.append(asyncio.create_task(app.services.pro.paid(user.id, days=30)))
+            await asyncio.sleep(0.1)
+        return found
+
+    monkeypatch.setattr(app.services.store, "clear_user", clear_user)
+    monkeypatch.setattr(settings, "prefs", prefs)
+    await app.services.privacy.wipe_user(user.id)
+    assert payments and await asyncio.gather(*payments)
+    assert await app.services.pro.until((await _owner(app)).id) == before + 30 * DAY
+
+
 async def test_ai_burst_of_one_user_neither_blocks_others_nor_beats_the_limit(app: App) -> None:
     await app.owner.send("/start")
     await app.partner.send("/start")

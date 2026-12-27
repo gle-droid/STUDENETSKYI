@@ -263,7 +263,7 @@ async def test_deleting_my_data_does_not_give_more_ai_requests(app: App, fake_ai
     assert before == (1, 15)
     await app.services.privacy.wipe_user(user.id)
     fresh = await app.services.users.get_by_telegram_id(OWNER_ID)
-    assert fresh.id != user.id
+    assert fresh is not None and fresh.first_name is None, "it is a new record"
     assert await app.services.ai.usage_today(fresh.id) == before
 
 

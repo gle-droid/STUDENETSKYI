@@ -84,7 +84,8 @@ class GrowthService:
         self.audit = audit
         self.bot_username = ""
         self._lock = asyncio.Lock()  # two invited people at once: count both
-        self._wrong: RecentDict[int, tuple[int, float]] = RecentDict(10_000)  # user id: wrong codes in a row, time of the last one
+        # telegram id (it stays after a wipe) -> wrong codes in a row, time of the last one
+        self._wrong: RecentDict[int, tuple[int, float]] = RecentDict(10_000)
 
     def link(self, payload: str) -> str:
         return f"https://t.me/{self.bot_username}?start={payload}"
@@ -223,7 +224,7 @@ class GrowthService:
     async def use_code(self, user: User, text: str) -> CodeResult:
         typed = {typed_code(text), typed_code("".join(text.split()))}  # the second: "GHO ST"
         async with self.pro.lock:
-            wrong, last = self._wrong.get(user.id) or (0, 0.0)
+            wrong, last = self._wrong.get(user.telegram_id) or (0, 0.0)
             if time.monotonic() - last > WRONG_CODES_PAUSE:
                 wrong = 0
             if wrong >= WRONG_CODES:
@@ -234,7 +235,7 @@ class GrowthService:
                 known = await s.scalars(select(PromoCode).order_by(PromoCode.id.desc()))
                 promo = next((item for item in known if any(same_code(item.code, code) for code in typed)), None)
                 if promo is None:
-                    self._wrong[user.id] = (wrong + 1, time.monotonic())
+                    self._wrong[user.telegram_id] = (wrong + 1, time.monotonic())
                     return CodeResult("not_found")
                 code, days = promo.code, promo.days
                 if code in used:
@@ -251,7 +252,7 @@ class GrowthService:
                 await SettingsRepo(s).set(user.id, "code.used", [*used, code][-MAX_USED_CODES:])
                 await SettingsRepo(s).set(user.id, "pro.until", until)
             self.settings.forget(user.id)
-            self._wrong.pop(user.id, None)
+            self._wrong.pop(user.telegram_id, None)
         await self.audit.log(user.id, "code.used", days=days)
         return CodeResult("ok", days, until)
 

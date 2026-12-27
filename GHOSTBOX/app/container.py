@@ -202,7 +202,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         antidelete=AntideleteService(bot, store, archive, audit),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
-        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit),
+        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit, pro),
         retention=RetentionService(db, config, store, settings, archive),
         maintenance=MaintenanceService(bot, db, config, disk),
         payment_restore=PaymentRestore(bot, db, pro, config),

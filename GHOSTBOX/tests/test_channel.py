@@ -111,3 +111,15 @@ async def test_leaving_the_channel_does_not_take_away_the_right_to_delete_ones_d
 
     await app.partner.send(".bull")
     assert "Подпишись" in menu_text(app, PARTNER_ID), "everything else still needs the subscription"
+
+
+async def test_the_link_of_a_promo_code_waits_for_the_subscription(app: App, subscribers: set[int]) -> None:
+    """A new person came by the link, was asked to subscribe first, and the code was forgotten."""
+    await app.services.growth.create_code("TIKTOK", 7, 100)
+    await app.owner.send("/start code_TIKTOK")
+    subscribers.add(OWNER_ID)
+    await app.owner.click(button_for(last_menu(app), "n:sub_check"), message=last_menu(app))
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert user is not None
+    days = (await app.services.pro.until(user.id) - time.time()) / 86400
+    assert round(days) == app.config.pro_trial_days + 7

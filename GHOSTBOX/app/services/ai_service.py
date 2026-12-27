@@ -94,6 +94,7 @@ class AIView:
     model: str | None
     key_state: str  # own / shared / none
     key_masked: str | None
+    own_model: bool  # may this person choose the model
     creativity: str
     length: str
     available: bool
@@ -132,17 +133,18 @@ class AIService:
         provider = (choice.provider if choice and choice.provider else None) or default_provider
         if not provider or provider not in allowed:
             return None
-        model = choice.model if choice and choice.model else None
-        if model is None and provider == default_provider:
-            model = self.config.ai_model
-        if not model:
-            return None
         own_key: str | None = None
         if choice and choice.api_key_encrypted:
             try:
                 own_key = self.secrets.decrypt(choice.api_key_encrypted)
             except SecretBoxError:
                 logger.warning("cannot decrypt personal AI key of user %s", user_id)
+        # What the bot's owner pays for runs on the model they have chosen: anybody could name the most expensive one there is.
+        model = choice.model if choice and (own_key or provider != default_provider) else None
+        if model is None and provider == default_provider:
+            model = self.config.ai_model
+        if not model:
+            return None
         key = own_key
         if key is None and self.config.ai_shared_key_enabled and provider == default_provider and self.config.ai_api_key:
             key = self.config.ai_api_key.get_secret_value()
@@ -276,13 +278,14 @@ class AIService:
         resolved = await self.resolve(user_id)
         default_provider = None if self.config.ai_provider is AIProviderName.NONE else self.config.ai_provider.value
         provider = (row.provider if row and row.provider else None) or default_provider
-        model = (row.model if row and row.model else None) or (self.config.ai_model if provider == default_provider else None)
         masked = None
         if row and row.api_key_encrypted:
             try:
                 masked = mask_secret(self.secrets.decrypt(row.api_key_encrypted))
             except SecretBoxError:
                 masked = "????"
+        own_model = masked is not None or provider is None or provider != default_provider
+        model = (row.model if row and own_model else None) or (self.config.ai_model if provider == default_provider else None)
         if masked:
             key_state = "own"
         elif resolved is not None and resolved.api_key:
@@ -297,6 +300,7 @@ class AIService:
             model=model,
             key_state=key_state,
             key_masked=masked,
+            own_model=own_model,
             creativity=creativity_label(row.temperature if row else None),
             length=length_label(row.max_tokens if row else None),
             available=resolved is not None,

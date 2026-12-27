@@ -16,6 +16,7 @@ from app.handlers.states import GhostInput
 from app.i18n import t, telegram_language
 from app.integrations.telegram import notify_user
 from app.keyboards.callbacks import GhostCb, NavCb, SetCb
+from app.services.growth_service import CODE_PREFIX, GIFT_PREFIX
 from app.utils.recent import RecentDict
 
 if TYPE_CHECKING:
@@ -178,10 +179,10 @@ class ChannelMiddleware(BaseMiddleware):
 
         lang = data.get("lang", "ru")
         if isinstance(event, Message) and event.text and event.text.startswith("/start "):
-            # A referral or gift link opened before subscribing: remember it for after the check.
+            # A referral, gift or promo code link opened before subscribing: remember it for after the check.
             payload = event.text.split(maxsplit=1)[1].strip()
             await self.services.growth.remember_referrer(data["user"], payload, bool(data.get("user_created")))
-            if payload.startswith("gift_"):
+            if payload.startswith((GIFT_PREFIX, CODE_PREFIX)):
                 try:
                     await self.services.settings.set(data["user"].id, "start.pending", payload)
                 except ValueError:

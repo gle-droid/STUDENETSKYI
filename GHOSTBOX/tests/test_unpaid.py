@@ -10,8 +10,9 @@ from aiogram.methods import DeleteBusinessMessages
 
 from app.commands.registry import ChatKind
 from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb
-from tests.conftest import OWNER_ID, PARTNER_ID, App
-from tests.crawler import press
+from app.services.growth_service import WRONG_CODES
+from tests.conftest import GROUP_ID, OWNER_ID, PARTNER_ID, App
+from tests.crawler import callback_buttons, crawl, press
 from tests.screens import last_menu
 from tests.test_ai import FakeFactory
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -153,3 +154,97 @@ async def test_deleting_all_data_does_not_give_another_trial(connected: App) -> 
     await app.owner.send("/start")
     await app.owner.send(".afk")
     assert OVER in dm_texts(app)[-1]
+
+
+def given_for_free(app: App, since: int) -> list[str]:
+    """Everything that is worth paying for: messages in the chats of the owner, files, answers of the AI."""
+    calls = list(app.env.calls)[since:]
+    chats = [call for call in calls if getattr(call, "business_connection_id", None) and type(call).__name__ != "GetBusinessConnection"]
+    found = [type(call).__name__ for call in chats]
+    found += [type(call).__name__ for call in calls if type(call).__name__ in {"SendDocument", "SendVoice", "SendVideoNote", "SendAudio"}]
+    return found + ["AI"] * len(app.services.ai.factory.keys)
+
+
+async def test_no_button_gives_anything_for_free(connected: App) -> None:
+    """A robot presses every button of the whole bot after the trial."""
+    app = connected
+    await app.partner_in_business_chat().send("секретный текст")
+    await app.owner.send(".sokrat")
+    for command in ("/menu", "/settings", "/help", "/pro"):
+        await app.owner.send(command)
+    user_id = await pro_is_over(app)
+    await app.services.switch.modes_off(user_id)
+    before = len(app.env.calls)
+    report = await crawl(app, OWNER_ID)
+    assert not report.problems and len(report.pressed) > 100
+    assert given_for_free(app, before) == []
+    assert not app.services.tasks.find(user_id)
+
+
+async def test_no_command_works_for_free_in_a_chat_with_a_person(connected: App) -> None:
+    app = connected
+    user_id = await pro_is_over(app)
+    before, registry = len(app.env.calls), app.services.registry
+    for feature in registry.features():
+        for name in feature.commands:
+            spec = registry.get(name)
+            if spec is None or name == "help" or spec.turns_off or ChatKind.BUSINESS not in spec.contexts:
+                continue
+            for arguments in ("", " 5", " привет = 5", " 5 10 привет"):
+                await app.owner_in_business_chat().send(f".{name}{arguments}")
+                assert OVER in dm_texts(app)[-1], name
+    assert [call for call in given_for_free(app, before) if call != "DeleteBusinessMessages"] == [], "only the command itself goes"
+    assert await app.services.modes.disable_all(user_id) == 0 and not app.services.tasks.find(user_id)
+
+
+async def test_no_command_works_for_free_in_a_group(connected: App) -> None:
+    app = connected
+    await pro_is_over(app)
+    registry = app.services.registry
+    names = [name for feature in registry.features() for name in feature.commands]
+    tried = 0
+    for name in names:
+        spec = registry.get(name)
+        if spec is None or name == "help" or spec.turns_off or ChatKind.GROUP not in spec.contexts:
+            continue
+        await app.owner.in_(GROUP_ID).send(f".{name} привет 5")
+        assert OVER in (app.env.chat(GROUP_ID).messages[-1].text or ""), name
+        tried += 1
+    assert tried > 5
+
+
+async def test_the_test_of_the_ai_is_not_free(connected: App) -> None:
+    app = connected
+    await app.owner.send("/menu")
+    await pro_is_over(app)
+    answers = await press(app, OWNER_ID, last_menu(app), "ai:test:")
+    assert OVER in (answers[-1].text or "") and app.services.ai.factory.keys == []
+
+
+async def test_the_key_of_the_bot_works_only_with_the_model_of_the_bot(connected: App) -> None:
+    """Anybody could name the most expensive model there is, and the owner of the bot paid for it."""
+    app = connected
+    user_id = await owner_user_id(app)
+    await app.services.ai.set_model(user_id, "the-most-expensive-model")
+    resolved = await app.services.ai.resolve(user_id)
+    assert resolved is not None and resolved.model == app.config.ai_model
+    assert (await app.services.ai.view(user_id)).model == app.config.ai_model
+    await app.owner.send("/menu")
+    answers = await press(app, OWNER_ID, last_menu(app), "ai:model:")
+    assert "свой ключ" in (answers[-1].text or "").lower()
+    await press(app, OWNER_ID, last_menu(app), "n:ai_settings")
+    assert "ai:model:" not in callback_buttons(last_menu(app))
+
+
+async def test_a_wipe_does_not_give_more_guesses_of_promo_codes(connected: App) -> None:
+    app = connected
+    growth, users = app.services.growth, app.services.users
+    await growth.create_code("SECRET", 30, 100)
+    await pro_is_over(app)
+    await app.partner.send("/start")  # not the newest person in the database: the wipe used to give a new number
+    for number in range(WRONG_CODES):
+        user = await users.get_by_telegram_id(OWNER_ID)
+        assert user is not None and (await growth.use_code(user, f"GUESS{number}")).status == "not_found"
+        await app.services.privacy.wipe_user(user.id)
+    user = await users.get_by_telegram_id(OWNER_ID)
+    assert user is not None and (await growth.use_code(user, "SECRET")).status == "too_many"
