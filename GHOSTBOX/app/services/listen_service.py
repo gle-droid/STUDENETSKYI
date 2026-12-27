@@ -12,7 +12,7 @@ from app.services.ai_service import AIService
 from app.services.clips import ClipError, ClipMaker
 from app.services.sound_service import AUDIO_FORMATS
 
-MAX_SECONDS = 600
+MAX_SECONDS = 180
 MAX_FILE = 20 * 1024 * 1024  # what a bot may download
 NO_SPEECH = "[no speech]"
 SYSTEM = f"""You write down what is said in a recording, word for word, in the language in which it is spoken.

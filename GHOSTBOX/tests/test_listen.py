@@ -114,7 +114,7 @@ async def test_what_cannot_be_written_down_is_explained(chat: App, fake_ai: Fake
     await chat.owner_in_business_chat().send(".text")
     assert "Ответь" in dm_texts(chat)[-1]
     await heard(chat, seconds=MAX_SECONDS + 1)
-    assert "10 минут" in dm_texts(chat)[-1]
+    assert "3 минут" in dm_texts(chat)[-1]
     await heard(chat, has_protected_content=True)
     assert "запретил" in dm_texts(chat)[-1]
     await heard(chat, ".text кот")
@@ -146,4 +146,4 @@ async def test_the_sound_is_made_small(chat: App, tmp_path: Path) -> None:
     source = tmp_path / "long.ogg"
     run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=300:d=60", "-c:a", "libopus", str(source))
     sound = await chat.services.listen.sound(source.read_bytes())
-    assert len(sound) < 300_000, "ten minutes are 2.4 MB"
+    assert len(sound) < 300_000, "three minutes are 720 KB"

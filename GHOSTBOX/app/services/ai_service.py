@@ -43,7 +43,7 @@ from app.utils.locks import KeyedLock
 from app.utils.validators import is_valid_model_name
 
 logger = logging.getLogger(__name__)
-LISTEN_TOKENS = 8192  # ten minutes of slow speech take about 3000, of fast speech twice as many
+LISTEN_TOKENS = 8192  # more than enough for the longest recording of .text, however fast the speech is
 
 CREATIVITY = {"low": 0.4, "medium": 0.8, "high": 1.1}
 CREATIVITY_HINTS = {
