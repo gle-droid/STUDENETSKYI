@@ -9,12 +9,14 @@ from functools import partial
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, PreCheckoutQuery
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, invoice_link, menu_message, replace_text
 from app.handlers.donate import donation_for, thank_donor
+from app.handlers.states import CodeInput
 from app.i18n import count, number, t, telegram_language
 from app.integrations.telegram import call_with_retry, notify_user
 from app.keyboards.callbacks import NavCb
@@ -78,6 +80,7 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
     if not buttons:
         parts.append(t(lang, "pay.unavailable"))
     buttons.append([btn(t(lang, "gift.btn"), NavCb(to="gift").pack()), btn(t(lang, "ref.btn"), NavCb(to="ref").pack())])
+    buttons.append([btn(t(lang, "code.btn"), NavCb(to="code").pack())])
     return Screen("pro", "\n\n".join(parts), [*buttons, [back_button(lang, "main")]])
 
 
@@ -131,6 +134,25 @@ async def on_gift(callback: CallbackQuery, bot: Bot, services: Services, user: U
 async def on_ref(callback: CallbackQuery, services: Services, user: User, lang: str) -> None:
     await services.ui.show(callback.from_user.id, lang, await ref_screen(services, user, lang), edit=menu_message(callback))
     await answer(callback)
+
+
+@router.callback_query(NavCb.filter(F.to == "code"))
+async def on_code(callback: CallbackQuery, services: Services, lang: str, state: FSMContext) -> None:
+    screen = Screen("pro", t(lang, "code.prompt"), [[back_button(lang, "pro")]])
+    await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
+    await state.set_state(CodeInput.use)
+    await answer(callback)
+
+
+@router.message(CodeInput.use, F.chat.type == "private", F.text)
+async def on_code_typed(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
+    result = await services.growth.use_code(user, message.text or "")
+    text = services.growth.code_answer(lang, result)
+    if result.status == "not_found":
+        text += "\n" + t(lang, "code.retry")
+    else:
+        await state.clear()
+    await message.answer(text)
 
 
 @router.callback_query(NavCb.filter(F.to == "promo_off"))

@@ -99,6 +99,10 @@ async def test_buttons_of_another_user_do_nothing(app: App) -> None:
         "n:admin_users",
         "n:admin_backup",
         "n:admin_restore",
+        "n:admin_codes",
+        "n:admin_code_new",
+        "pc:show:1",
+        "pc:delete_yes:1",
     ):
         await press(app, PARTNER_ID, menu, data)
     assert (await app.services.business.get_chat(owner_id, PARTNER_ID)).is_allowed == before

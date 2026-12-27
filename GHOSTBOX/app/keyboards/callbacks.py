@@ -71,5 +71,12 @@ class GhostCb(CallbackData, prefix="gh"):
     message_id: Id
 
 
+class CodeCb(CallbackData, prefix="pc"):
+    """A promo code in the admin section."""
+
+    action: str  # show / delete / delete_yes
+    code_id: Id
+
+
 class SoundCb(CallbackData, prefix="snd"):
     action: str  # clear / cancel

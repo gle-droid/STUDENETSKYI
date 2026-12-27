@@ -139,7 +139,9 @@ class ProService:
         async with self.lock:
             if (await self.settings.prefs(user_id)).get("pro.trial_used"):
                 return False  # another update of the same user was faster
-            await self._extend(user_id, int(time.time()) + self.config.pro_trial_days * 86400, {"pro.trial_used": True})
+            # Added to what is there: a new person may have come by the link of a gift or of a promo code.
+            start = max(await self.until(user_id), int(time.time()))
+            await self._extend(user_id, start + self.config.pro_trial_days * 86400, {"pro.trial_used": True})
         if self.on_trial is not None:
             try:
                 await self.on_trial(user_id)

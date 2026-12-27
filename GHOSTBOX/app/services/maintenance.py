@@ -25,7 +25,7 @@ from sqlalchemy import DateTime, insert, select
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import ActionLog, Base, BusinessConnection, GiftCode, User, UserSetting, UTCDateTime
+from app.database.models import ActionLog, Base, BusinessConnection, GiftCode, PromoCode, User, UserSetting, UTCDateTime
 from app.database.repositories import PAYMENT_ACTIONS
 from app.i18n import t
 from app.integrations.telegram import SEND_ERRORS, UPLOAD_TIMEOUT, call_with_retry, notify_user
@@ -33,7 +33,7 @@ from app.services.disk import REARM_PERCENT, STOP_MEDIA_PERCENT, STOP_MESSAGES_P
 
 logger = logging.getLogger(__name__)
 
-BACKUP_MODELS: tuple[type[Base], ...] = (User, UserSetting, BusinessConnection, GiftCode, ActionLog)  # parents first
+BACKUP_MODELS: tuple[type[Base], ...] = (User, UserSetting, BusinessConnection, GiftCode, PromoCode, ActionLog)  # parents first
 BACKUP_FORMAT = 1
 
 

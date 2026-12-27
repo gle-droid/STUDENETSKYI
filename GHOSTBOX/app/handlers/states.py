@@ -16,5 +16,10 @@ class GhostInput(StatesGroup):
     reply = State()  # the next DM message goes into the business chat (data: chat_id, message_id, until)
 
 
+class CodeInput(StatesGroup):
+    use = State()  # a person types a promo code
+    new = State()  # the admin makes one
+
+
 class ArchiveInput(StatesGroup):
     custom_period = State()

@@ -1,32 +1,41 @@
-"""Growth: referral links (both people get Pro days) and Pro gifts (paid links for a friend)."""
+"""Growth: referral links (both people get Pro days), Pro gifts (paid links for a friend) and promo codes (free days)."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import secrets
 import time
 from dataclasses import dataclass
 from urllib.parse import quote
 
 from aiogram import Bot
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 
 from app.config import Settings
 from app.database.database import Database
-from app.database.models import GiftCode, User, utcnow
+from app.database.models import GiftCode, PromoCode, User, utcnow
 from app.database.repositories import SettingsRepo
 from app.i18n import count, t
 from app.integrations.telegram import notify_user
 from app.services.audit import AuditLog
 from app.services.pro_service import ProService
-from app.services.settings_service import SettingsService
+from app.services.settings_service import MAX_USED_CODES, SettingsService
 from app.utils.formatting import h
+from app.utils.recent import RecentDict
 
 logger = logging.getLogger(__name__)
 
 REF_PREFIX = "ref_"
 GIFT_PREFIX = "gift_"
+CODE_PREFIX = "code_"
+CODE_RE = re.compile(r"[\w-]{3,32}")
+MAX_CODES = 30  # at once: they all fit on one screen
+MAX_CODE_DAYS = 365
+MAX_CODE_USES = 100_000
+WRONG_CODES = 10  # in a row, then nothing is accepted for WRONG_CODES_PAUSE: codes are short and could be guessed
+WRONG_CODES_PAUSE = 3600
 MAX_ID = 2**31 - 1  # what an id column can hold: anybody can type any number into a /start link
 
 
@@ -45,6 +54,13 @@ class GiftResult:
     until: int = 0
 
 
+@dataclass(frozen=True)
+class CodeResult:
+    status: str  # ok / not_found / already / ended / too_many
+    days: int = 0
+    until: int = 0
+
+
 class GrowthService:
     def __init__(self, db: Database, bot: Bot, settings: SettingsService, pro: ProService, config: Settings, audit: AuditLog) -> None:
         self.db = db
@@ -55,6 +71,7 @@ class GrowthService:
         self.audit = audit
         self.bot_username = ""
         self._lock = asyncio.Lock()  # two invited people at once: count both
+        self._wrong: RecentDict[int, tuple[int, float]] = RecentDict(10_000)  # user id: wrong codes in a row, time of the last one
 
     def link(self, payload: str) -> str:
         return f"https://t.me/{self.bot_username}?start={payload}"
@@ -157,15 +174,88 @@ class GrowthService:
             await notify_user(self.bot, buyer.telegram_id, t(lang, "gift.buyer_notice", name=name, period=count(lang, "month", months)))
         return GiftResult("ok", days, until)
 
+    # ------------------------------------------------------------------ promo codes
+    async def create_code(self, code: str, days: int, max_uses: int) -> PromoCode | None:
+        """None: there is such a code already."""
+        async with self._lock, self.db.session() as s:
+            promo = PromoCode(code=code.upper(), days=days, max_uses=max_uses, uses=0)
+            if await s.scalar(select(PromoCode.id).where(PromoCode.code == promo.code)) is not None:
+                return None
+            s.add(promo)
+            await s.flush()
+            return promo
+
+    async def codes(self) -> list[PromoCode]:
+        async with self.db.session() as s:
+            return list(await s.scalars(select(PromoCode).order_by(PromoCode.id.desc())))
+
+    async def code(self, code_id: int) -> PromoCode | None:
+        if not 0 < code_id <= MAX_ID:
+            return None
+        async with self.db.session() as s:
+            return await s.get(PromoCode, code_id)
+
+    async def codes_full(self) -> bool:
+        async with self.db.session() as s:
+            return int(await s.scalar(select(func.count(PromoCode.id))) or 0) >= MAX_CODES
+
+    async def delete_code(self, code_id: int) -> None:
+        async with self.db.session() as s:
+            await s.execute(delete(PromoCode).where(PromoCode.id == code_id))
+
+    def code_link(self, code: str) -> str | None:
+        """Telegram takes only Latin letters in a /start link."""
+        return self.link(CODE_PREFIX + code) if code.isascii() else None
+
+    async def use_code(self, user: User, text: str) -> CodeResult:
+        code = text.strip().upper()
+        async with self.pro.lock:
+            wrong, last = self._wrong.get(user.id) or (0, 0.0)
+            if time.monotonic() - last > WRONG_CODES_PAUSE:
+                wrong = 0
+            if wrong >= WRONG_CODES:
+                return CodeResult("too_many")
+            used = list((await self.settings.prefs(user.id)).get("code.used"))
+            if code in used:
+                return CodeResult("already")
+            left = max(await self.pro.until(user.id), int(time.time()))
+            async with self.db.session() as s:  # the use and the days in one piece
+                promo = await s.scalar(select(PromoCode).where(PromoCode.code == code)) if CODE_RE.fullmatch(code) else None
+                if promo is None:
+                    self._wrong[user.id] = (wrong + 1, time.monotonic())
+                    return CodeResult("not_found")
+                days = promo.days
+                claimed = await s.execute(
+                    update(PromoCode)
+                    .where(PromoCode.id == promo.id, PromoCode.uses < PromoCode.max_uses)
+                    .values(uses=PromoCode.uses + 1)
+                    .execution_options(synchronize_session=False)
+                )
+                if claimed.rowcount != 1:
+                    return CodeResult("ended")
+                until = left + days * 86400
+                await SettingsRepo(s).set(user.id, "code.used", [*used, code][-MAX_USED_CODES:])
+                await SettingsRepo(s).set(user.id, "pro.until", until)
+            self.settings.forget(user.id)
+            self._wrong.pop(user.id, None)
+        await self.audit.log(user.id, "code.used", days=days)
+        return CodeResult("ok", days, until)
+
+    @staticmethod
+    def code_answer(lang: str, result: CodeResult) -> str:
+        return t(lang, f"code.{result.status}", days=count(lang, "day", result.days), until=_date(result.until))
+
     async def handle_start(self, user: User, payload: str | None, created: bool) -> str | None:
         """Process a /start payload. Returns a message for the user, if any."""
         if not payload:
             return None
         await self.remember_referrer(user, payload, created)
-        if not payload.startswith(GIFT_PREFIX):
+        if not payload.startswith((GIFT_PREFIX, CODE_PREFIX)):
             return None
         prefs = await self.settings.prefs(user.id)
         lang = self.settings.resolve_language(prefs, user.language_code)
+        if payload.startswith(CODE_PREFIX):
+            return self.code_answer(lang, await self.use_code(user, payload.removeprefix(CODE_PREFIX)))
         result = await self.redeem(user, payload.removeprefix(GIFT_PREFIX))
         if result.status == "ok":
             return t(lang, "gift.redeemed", days=count(lang, "day", result.days), until=_date(result.until))

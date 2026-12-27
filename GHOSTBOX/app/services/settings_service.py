@@ -86,6 +86,9 @@ def _start_payload(value: Any) -> str:
     return value
 
 
+MAX_USED_CODES = 1000
+
+
 @dataclass(frozen=True)
 class SettingDef:
     default: Any
@@ -128,6 +131,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "ref.rewarded": SettingDef(False, _bool),
         "ref.count": SettingDef(0, _int_range(0, 2**31)),  # people this user invited
         "ref.days": SettingDef(0, _int_range(0, 2**31)),  # Pro days earned by invites
+        "code.used": SettingDef([], _str_list(MAX_USED_CODES, 32)),  # promo codes this user has had
         "start.pending": SettingDef("", _start_payload),  # a /start link opened before subscribing
     }
 
@@ -239,6 +243,7 @@ class SettingsService:
             "ref.rewarded",
             "ref.count",
             "ref.days",
+            "code.used",
             "bull.custom",
             "sound.custom",
         ),

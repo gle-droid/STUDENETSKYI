@@ -176,7 +176,7 @@ async def test_backup_has_no_messages_and_restores(app: App, new_database: Calla
     data, counts = await export_data(app.services.db)
     text = gzip.decompress(data).decode()
     assert SECRET_TEXT not in text and "api_key" not in text
-    assert set(json.loads(text)["tables"]) == {"users", "user_settings", "business_connections", "gift_codes", "logs"}
+    assert set(json.loads(text)["tables"]) == {"users", "user_settings", "business_connections", "gift_codes", "promo_codes", "logs"}
 
     fresh = Database(new_database("restored"))
     try:

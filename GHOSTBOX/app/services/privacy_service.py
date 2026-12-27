@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 FINISHED_TASK_RETENTION = timedelta(days=7)
 # Survive a wipe: without them "delete my data" + /start would give a new free trial every time, and paid days would be lost.
-KEPT_AFTER_WIPE = ("pro.until", "pro.trial_used", "ref.rewarded", "ref.count", "ref.days")
+KEPT_AFTER_WIPE = ("pro.until", "pro.trial_used", "ref.rewarded", "ref.count", "ref.days", "code.used")
 
 
 @dataclass
