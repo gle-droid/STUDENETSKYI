@@ -194,4 +194,5 @@ async def test_a_copy_of_an_old_message_is_asked_for_again_once(twin: App, fake_
 def test_pieces_of_the_examples_are_no_answer() -> None:
     odd = ["Или Науй пылесос", "Пробка Домбаи", "ну да", "да блин"]
     assert only_pieces("Науй пылесос\nДомбаи", odd) and only_pieces("", odd)
+    assert only_pieces("Быбилиин\nпробка домбай", [*odd, "Быбил"]), "changed a little"
     assert not only_pieces("да", odd) and not only_pieces("Домбаи\nсижу дома", odd)
