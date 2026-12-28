@@ -36,9 +36,10 @@ def _text(canvas: Canvas) -> str:
 
 
 def heart() -> Iterable[Canvas]:
-    beat = (0.78, 0.92, 1.06, 0.95, 1.06, 0.92, 0.82, 0.78)
-    for step in range(20):
-        canvas, size = _canvas(), beat[step % len(beat)]
+    for step in range(43):
+        beat = step % 12 / 12  # two quick beats and a rest, like a real one
+        size = 0.76 + 0.3 * max(math.exp(-(((beat - 0.22) / 0.13) ** 2)), 0.75 * math.exp(-(((beat - 0.55) / 0.13) ** 2)))
+        canvas = _canvas()
         for row in range(HEIGHT):
             for column in range(WIDTH):
                 x = (column - (WIDTH - 1) / 2) / (ASPECT * 4.7 * size)
@@ -50,7 +51,7 @@ def heart() -> Iterable[Canvas]:
 
 
 def donut() -> Iterable[Canvas]:
-    frames = 22
+    frames = 44
     for step in range(frames):
         a, b = 1.0 + step * 2 * math.pi / frames, step * 2 * math.pi / frames
         canvas, nearest = _canvas(), [[0.0] * WIDTH for _ in range(HEIGHT)]
@@ -82,8 +83,8 @@ def donut() -> Iterable[Canvas]:
 def cube() -> Iterable[Canvas]:
     corners = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
     edges = [(p, q) for p in corners for q in corners if p < q and sum(m != n for m, n in zip(p, q, strict=True)) == 1]
-    for step in range(20):
-        a, b = step * math.pi / 20, step * math.pi / 10
+    for step in range(40):
+        a, b = step * math.pi / 40, step * math.pi / 20
 
         def turned(point: tuple[float, float, float], a: float = a, b: float = b) -> tuple[float, float]:
             x, y, z = point
@@ -105,7 +106,7 @@ def cube() -> Iterable[Canvas]:
 def fire() -> Iterable[Canvas]:
     dice = random.Random(7)
     heat = [[0.0] * WIDTH for _ in range(HEIGHT + 1)]
-    for step in range(34):
+    for step in range(54):
         for column in range(WIDTH):
             middle = 1 - abs(column - (WIDTH - 1) / 2) / (WIDTH / 2)
             heat[HEIGHT][column] = min(1.0, middle * 1.7) * dice.uniform(0.65, 1.0)
@@ -125,23 +126,28 @@ def fire() -> Iterable[Canvas]:
 def matrix() -> Iterable[Canvas]:
     dice = random.Random(5)
     drops = [(dice.randrange(HEIGHT * 2), dice.choice((1, 1, 2)), dice.randint(4, 9)) for _ in range(WIDTH)]
-    for step in range(20):
+    for step in range(40):
         canvas = _canvas()
         for column, (start, speed, length) in enumerate(drops):
             if column % 2:
                 continue
-            head = (start + step * speed) % (HEIGHT + length)
+            head = (start + step * speed // 2) % (HEIGHT + length)
             for tail in range(length):
-                _put(canvas, column, head - tail, dice.choice("01") if tail else dice.choice("#$%&@"))
+                _put(
+                    canvas,
+                    column,
+                    head - tail,
+                    "01"[(column * 7 + (head - tail) * 5 + column * (head - tail)) % 3 % 2] if tail else dice.choice("#$%&@"),
+                )
         yield canvas
 
 
 def fireworks() -> Iterable[Canvas]:
     shots = ((0, 7, 4, "*"), (5, 18, 3, "o"), (10, 12, 5, "+"))  # first frame, column, height of the burst, symbol
-    for step in range(20):
-        canvas, last = _canvas(), step == 19
+    for step in range(39):
+        canvas, last = _canvas(), step == 38
         for begin, x, top, symbol in shots:
-            age = 7 if last else step - begin  # at the end all of them are in the sky at once
+            age = 7 if last else step / 2 - begin  # at the end all of them are in the sky at once
             if 0 <= age < 4:
                 _put(canvas, x, HEIGHT - 1 - (HEIGHT - 1 - top) * age / 4, "|")
             elif 4 <= age < 11:
@@ -164,17 +170,18 @@ ROCKET = ("  /\\  ", " /  \\ ", " |()| ", " |  | ", "/|/\\|\\")
 def rocket() -> Iterable[Canvas]:
     dice = random.Random(3)
     stars = [(dice.randrange(WIDTH), dice.randrange(HEIGHT)) for _ in range(9)]
-    for step in range(22):
+    for frame in range(43):
+        step = frame / 2
         canvas, flight = _canvas(), max(0, step - 5)
         for x, y in stars:
-            _put(canvas, x, (y + flight) % HEIGHT if flight else y, "." if (x + step) % 3 else "*")
+            _put(canvas, x, (y + flight) % HEIGHT if flight else y, "." if (x + frame // 2) % 3 else "*")
         top = HEIGHT - 1 - len(ROCKET) - flight * 0.4
         for row, line in enumerate(ROCKET):
             _put(canvas, 10, top + row, line)
         if step < 3:
-            _put(canvas, 12, 1, f"{3 - step}!")
+            _put(canvas, 12, 1, f"{3 - int(step)}!")
         else:
-            for row in range(min(step - 2, 5)):
+            for row in range(min(int(step) - 2, 5)):
                 _put(
                     canvas,
                     11,
@@ -188,11 +195,12 @@ def rocket() -> Iterable[Canvas]:
 
 
 def cat() -> Iterable[Canvas]:
-    for step in range(20):
+    for frame in range(40):
+        step = frame // 2
         canvas, x = _canvas(), step - 11  # it stops when the whole of it is on the screen
         eyes = "^ ^" if step >= 17 else "- -" if step % 7 == 5 else "o o"
-        tail = ("~", "/", "|", "\\")[step % 4]
-        legs = ("/| /|", "|\\ |\\")[step % 2]
+        tail = ("~", "/", "|", "\\")[frame // 2 % 4]
+        legs = ("/| /|", "|\\ |\\")[frame % 2]
         _put(canvas, x + 6, 4, "/\\_/\\")
         _put(canvas, x + 5, 5, f"( {eyes} )")
         _put(canvas, x - 1, 6, tail)
