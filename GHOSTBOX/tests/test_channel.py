@@ -18,6 +18,11 @@ CHANNEL = "@ghostboxassist"
 
 
 @pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
+@pytest.fixture
 def config_overrides() -> dict[str, object]:
     return {"required_channel": CHANNEL}
 

@@ -25,6 +25,11 @@ from tests.test_outage import Outage, errors_logged  # noqa: F401  (fixture)
 DAY = 86400
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
 async def people(app: App) -> tuple[DbUser, DbUser]:
     await app.owner.send("/start")
     await app.partner.send("/start")

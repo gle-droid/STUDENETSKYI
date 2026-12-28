@@ -61,7 +61,7 @@ async def invoice_link(bot: Bot, *, title: str, description: str, label: str, pa
 async def start_refusal(services: Services, user: User, lang: str, feature: str | None = None) -> str | None:
     """Why a menu button may not start a feature now: the same checks as for its command. None = go ahead."""
     if not await services.pro.has_access(user.id, user.telegram_id):
-        return t(lang, "pro.required", price=services.config.pro_price_stars)
+        return await services.pro_needed(user.id, lang)
     if feature is not None and not (await services.settings.prefs(user.id)).feature_on(feature):
         return t(lang, "chats.feature_off", title=t(lang, f"feat.{feature}.title"))
     return None

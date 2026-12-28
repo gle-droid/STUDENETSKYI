@@ -11,6 +11,7 @@ from app.commands.registry import CommandRegistry
 from app.config import Settings
 from app.database.database import Database
 from app.database.models import User
+from app.i18n import count, t
 from app.services.admin_stats import AdminStats
 from app.services.afk_service import AfkService
 from app.services.ai_service import AIService
@@ -119,6 +120,12 @@ class Services:
     icons: IconStore
     ui: ScreenPresenter
 
+    async def pro_needed(self, user_id: int, lang: str) -> str:
+        """Why nothing works for this person: the trial is over, or has not begun because the bot is not connected."""
+        if await self.pro.trial_waits(user_id):
+            return t(lang, "pro.trial_waits", days=count(lang, "day", self.config.pro_trial_days))
+        return t(lang, "pro.required", price=self.config.pro_price_stars)
+
     async def antidelete_offered(self, user: User) -> bool:
         """Whether to show the button of anti-delete: it is off, and would work (the bot is paid)."""
         return not (await self.settings.prefs(user.id)).antidelete_any and await self._paid(user)
@@ -183,6 +190,11 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     store = MessageStore(db, bot, config, disk)
     archive = ArchiveService(db, bot, store, config)
     business = BusinessService(db, bot, settings)
+
+    async def connected(user_id: int) -> bool:
+        return await business.active_for_user(user_id) is not None
+
+    pro.connected = connected
     answers = AutoAnswers()
     sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
     roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)

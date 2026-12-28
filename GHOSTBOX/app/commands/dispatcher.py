@@ -103,7 +103,7 @@ class CommandDispatcher:
             await ctx.reply(ctx.t("sub.required", url=self.services.channel.url))
             return
         if not free and not await self.services.pro.has_access(ctx.user.id, ctx.user.telegram_id):
-            await ctx.reply(ctx.t("pro.required", price=self.services.config.pro_price_stars))
+            await ctx.reply(await self.services.pro_needed(ctx.user.id, ctx.lang))
             return
         if spec.toggleable and not ctx.prefs.feature_on(spec.feature):
             if ctx.kind is not ChatKind.GROUP:

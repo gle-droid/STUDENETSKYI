@@ -220,7 +220,7 @@ async def on_setting(
             if new_value and not prefs.feature_on("antidelete") and prefs.get("antidelete.chats"):
                 await services.switch.set(user.id, "antidelete", True)  # it was paused: the chosen chats are caught again
             elif not await services.catch_deleted(user, new_value):
-                await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+                await answer(callback, await services.pro_needed(user.id, lang), show_alert=True)
                 return
         else:
             new_value = await settings.toggle(user.id, TOGGLES[key])
@@ -233,7 +233,7 @@ async def on_setting(
         from app.handlers.menu import main_screen
 
         if not await services.catch_deleted(user, True):
-            await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+            await answer(callback, await services.pro_needed(user.id, lang), show_alert=True)
             return
         await services.ui.show(callback.from_user.id, lang, await main_screen(services, user, lang), edit=edit)
         await answer(callback, t(lang, "antidelete.caught_on"), show_alert=True)

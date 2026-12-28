@@ -50,6 +50,11 @@ ERRORS: dict[str, tuple[MakeError, str]] = {
 TECHNICAL = re.compile(r"\b(?!GHOSTBOX)[A-Z_]{8,}|Bad (Request|Gateway)|Forbidden|Client says|Error", re.ASCII)
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
 class Outage(BaseRequestMiddleware):
     """While switched on, the requests chosen by `applies` end with the error."""
 

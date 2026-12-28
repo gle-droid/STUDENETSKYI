@@ -111,6 +111,7 @@ class ProService:
         self.config = config
         self.channel = channel
         self.on_trial: Callable[[int], Awaitable[int]] | None = None  # referral reward, set by the container
+        self.connected: Callable[[int], Awaitable[bool]] | None = None  # has the user connected the bot? set by the container
         self.lock = asyncio.Lock()  # days are added one change at a time, or one of two payments would be lost
         self.payments = asyncio.Lock()  # "is it recorded?" and "record it" of one payment go together
 
@@ -123,7 +124,7 @@ class ProService:
     async def has_access(self, user_id: int, telegram_id: int | None = None) -> bool:
         """The bot is paid after the trial: True for admins, during the trial or with Pro.
 
-        A user who has never had the trial gets it here, on first use.
+        A user who has connected the bot and never had the trial gets it here, on first use.
         """
         if telegram_id is not None and telegram_id in self.config.admin_ids:
             return True
@@ -133,12 +134,16 @@ class ProService:
             return True
         return await self.start_trial(user_id)
 
+    async def trial_waits(self, user_id: int) -> bool:
+        """The user has not had the trial yet: it begins when they connect the bot."""
+        return self.config.pro_trial_days > 0 and not (await self.settings.prefs(user_id)).get("pro.trial_used")
+
     async def start_trial(self, user_id: int) -> bool:
-        """Give the free trial once per user. True if it was granted now."""
-        if not self.config.pro_trial_days:
+        """Give the free trial once per user, as soon as the bot is connected. True if it was granted now."""
+        if not await self.trial_waits(user_id):
             return False
-        if (await self.settings.prefs(user_id)).get("pro.trial_used"):
-            return False
+        if self.connected is not None and not await self.connected(user_id):
+            return False  # the days would pass before the bot can be used
         async with self.lock:
             if (await self.settings.prefs(user_id)).get("pro.trial_used"):
                 return False  # another update of the same user was faster

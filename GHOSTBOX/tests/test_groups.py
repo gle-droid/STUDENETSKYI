@@ -14,6 +14,11 @@ from tests.conftest import GROUP_ID, MEMBER_ID, OWNER_ID, PARTNER_ID, App
 from tests.test_outage import Outage
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
 async def test_admin_mutes_and_unmutes_by_reply(app: App) -> None:
     member = app.env.user(MEMBER_ID).in_(GROUP_ID)
     admin = app.env.user(OWNER_ID).in_(GROUP_ID)

@@ -27,6 +27,11 @@ SECRET_TEXT = "очень личное сообщение"
 
 
 @pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
+@pytest.fixture
 def config_overrides() -> dict[str, object]:
     return {"admin_ids": [OWNER_ID], "media_quota_mb": 1, "ai_daily_requests_per_user": 30, "ai_daily_requests_total": 500}
 

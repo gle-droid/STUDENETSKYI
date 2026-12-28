@@ -182,7 +182,7 @@ async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Servic
 async def _catch(callback: CallbackQuery, services: Services, user: User, lang: str, on: bool, chat: Chat | None = None) -> None:
     """The answer to "where to catch deleted messages?": everywhere, nowhere or in this chat."""
     if not await services.catch_deleted(user, on, chat.chat_id if chat is not None else None):
-        await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+        await answer(callback, await services.pro_needed(user.id, lang), show_alert=True)
         return
     prefs = await services.settings.prefs(user.id)
     await replace_text(callback, catch_done(lang, prefs, on, chat_title(chat) if chat is not None else None))

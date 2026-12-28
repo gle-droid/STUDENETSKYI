@@ -17,6 +17,11 @@ from tests.conftest import CONNECTION_ID, OWNER_ID, PARTNER_ID, App
 from tests.test_business import connect, dm_texts
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
 @pytest.fixture(autouse=True)
 def _no_play_cooldown_between_tests() -> None:
     sound_command._last_play.clear()

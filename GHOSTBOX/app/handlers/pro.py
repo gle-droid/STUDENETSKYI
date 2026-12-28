@@ -74,6 +74,8 @@ async def pro_screen(services: Services, bot: Bot, user: User, lang: str) -> Scr
         t(lang, "pro.body", spam=config.spam_max_count, ai=ai),
         t(lang, "pro.terms"),
     ]
+    if not await services.pro.is_pro(user.id) and await services.pro.trial_waits(user.id):
+        parts.insert(1, await services.pro_needed(user.id, lang))
     if promo_on(config):
         parts.insert(1, _promo_text(services, lang))
     buttons = await _plan_rows(bot, services, lang, plans(config))

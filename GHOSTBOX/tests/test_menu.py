@@ -32,7 +32,7 @@ async def test_the_menu_first_offers_to_connect(app: App) -> None:
     menu = last_menu(app)
     assert menu.rich_message is not None and isinstance(menu.rich_message.blocks[0], RichBlockAnimation), "the film is on top"
     assert "Подключи бота к своему Telegram" in text_of(menu)
-    assert t("ru", "pro.trial_started", days=count("ru", "day", app.config.pro_trial_days)) in text_of(menu)
+    assert t("ru", "pro.trial_waits", days=count("ru", "day", app.config.pro_trial_days)) in text_of(menu)
     assert rows_of(menu) == [
         ["n:business"],
         ["n:functions"],

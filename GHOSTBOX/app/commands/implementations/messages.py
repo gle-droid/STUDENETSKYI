@@ -46,7 +46,7 @@ async def antidelete(ctx: CommandContext, action: str) -> None:
     on = action != "off"
     one_chat = here if action == "here" or (not on and not ctx.prefs.antidelete_on) else None
     if not await ctx.services.catch_deleted(ctx.user, on, one_chat):
-        await ctx.reply(ctx.t("pro.required", price=ctx.services.config.pro_price_stars))
+        await ctx.reply(await ctx.services.pro_needed(ctx.user.id, ctx.lang))
         return
     prefs = await ctx.services.settings.prefs(ctx.user.id)
     await ctx.reply(catch_done(ctx.lang, prefs, on, ctx.chat_title if one_chat is not None else None))

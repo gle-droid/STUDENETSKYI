@@ -11,6 +11,11 @@ from tests.screens import buttons_of, last_menu, menu_text, text_of
 from tests.test_business import connect
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
 async def test_trial_is_given_once_and_payment_extends(app: App) -> None:
     pro = app.services.pro
     await app.owner.send("/start")

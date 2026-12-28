@@ -102,6 +102,12 @@ def config_overrides() -> dict[str, object]:
     return {}
 
 
+@pytest.fixture
+def trial_from_start() -> bool:
+    """Override with True where the trial is only a means: people then have it from /start, as if all were connected (see test_trial.py)."""
+    return False
+
+
 def on_server(statement: str) -> None:
     async def execute() -> None:
         engine = create_async_engine(SERVER, isolation_level="AUTOCOMMIT", poolclass=NullPool)
@@ -191,6 +197,7 @@ class App:
     env: BotTestEnvironment
     services: Services
     config: Settings
+    trial_from_start: bool = False
 
     @property
     def owner(self):  # type: ignore[no-untyped-def]
@@ -213,7 +220,7 @@ class App:
     async def restart(self) -> None:
         """Stop the bot and start it again: only the database, the files and Telegram remember what was before."""
         await self.services.close()
-        self.services = make_services(self.config, self.services.db, self.env.bot)
+        self.services = make_services(self.config, self.services.db, self.env.bot, self.trial_from_start)
         dispatcher = self.env.dispatcher
         dispatcher["services"] = self.services
         for observer in (dispatcher.message, dispatcher.callback_query):
@@ -223,8 +230,10 @@ class App:
         await restore_state(self.services)
 
 
-def make_services(config: Settings, db: Database, bot: Bot) -> Services:
+def make_services(config: Settings, db: Database, bot: Bot, trial_from_start: bool = False) -> Services:
     services = build_services(config, db, bot, build_registry(config))
+    if trial_from_start:
+        services.pro.connected = None
     services.growth.bot_username = "ghostbox_test_bot"
     services.antidelete.bulk_window = 0.05
     services.ui.wake_after = ()  # the changes that start a film have their own tests (test_screen.py)
@@ -232,11 +241,11 @@ def make_services(config: Settings, db: Database, bot: Bot) -> Services:
 
 
 @pytest.fixture
-async def app(config: Settings, db: Database) -> AsyncIterator[App]:
+async def app(config: Settings, db: Database, trial_from_start: bool) -> AsyncIterator[App]:
     dp = Dispatcher()
     env = BotTestEnvironment(make_blueprint(config.bot_token.get_secret_value()), dp, default_wait_timeout=3)
     env.bot.session.middleware(telegram.patient_answers)  # as the real session does
-    services = make_services(config, db, env.bot)
+    services = make_services(config, db, env.bot, trial_from_start)
     from app.handlers import (
         admin,
         ai_menu,
@@ -275,7 +284,7 @@ async def app(config: Settings, db: Database) -> AsyncIterator[App]:
     for module in routers:
         detach_router(module.router)
     configure_dispatcher(dp, services, throttle=ThrottleMiddleware(limit=1000, window=1))
-    running = App(env=env, services=services, config=config)
+    running = App(env=env, services=services, config=config, trial_from_start=trial_from_start)
     try:
         yield running
     finally:

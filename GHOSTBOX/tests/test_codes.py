@@ -20,6 +20,11 @@ DAY = 86400
 
 
 @pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
+@pytest.fixture
 def config_overrides() -> dict[str, object]:
     return {"admin_ids": [OWNER_ID]}
 

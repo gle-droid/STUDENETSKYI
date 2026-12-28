@@ -23,6 +23,11 @@ FAR = date(2999, 1, 1)
 
 
 @pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
+@pytest.fixture
 def promo(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app.config, "pro_promo_until", FAR)
 

@@ -24,6 +24,11 @@ from tests.test_business import connect, modes_on
 
 
 @pytest.fixture
+def trial_from_start() -> bool:
+    return True
+
+
+@pytest.fixture
 def config_overrides() -> dict[str, object]:
     return {"ai_provider": "anthropic", "ai_api_key": "sk-shared-test-key-0123456789", "ai_model": "claude-opus-5-5"}
 

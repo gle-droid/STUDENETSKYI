@@ -71,6 +71,8 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
         buttons = [*offer, functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
     else:
         text = t(lang, "start.connect")
+        if until is None and await services.pro.trial_waits(user.id):
+            text += "\n\n" + await services.pro_needed(user.id, lang)
         business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)
         buttons = [[business], functions, [pro, ai], [settings, profile], [invite, donate], [help_]]
     if user.telegram_id in services.config.admin_ids:
@@ -223,7 +225,7 @@ async def on_feature(callback: CallbackQuery, callback_data: FeatCb, services: S
     notice = None
     if key == "antidelete" and action in {"on", "off"}:
         if not await services.catch_deleted(user, action == "on"):
-            await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+            await answer(callback, await services.pro_needed(user.id, lang), show_alert=True)
             return
         prefs = await services.settings.prefs(user.id)
         notice = t(lang, "antidelete.caught_on" if action == "on" else "antidelete.caught_off")
