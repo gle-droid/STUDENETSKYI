@@ -1,16 +1,19 @@
-""".recap: a week of a chat in numbers, as a picture. Nothing but numbers and emoji is kept."""
+""".recap: a week of a chat in numbers, as a short film. Nothing but numbers and emoji is kept."""
 
 from __future__ import annotations
 
+import asyncio
 import io
+import subprocess
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
-from aiogram.methods import SendPhoto
+from aiogram.methods import SendAnimation, SendPhoto
 from PIL import Image
 from sqlalchemy import select
 
@@ -18,7 +21,9 @@ from app.database.models import ChatDay
 from app.i18n import LANGUAGES
 from app.services import recap_service
 from app.services.recap_service import Recap, build, emojis, empty
-from app.ui.recap_card import Card, draw, drawable
+from app.ui import recap_film
+from app.ui.recap_card import DONE, Card, draw, drawable, paint
+from app.ui.recap_film import FilmError, film
 from tests.conftest import CONNECTION_ID, MEMBER_ID, OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import callback_buttons, press
 from tests.screens import last_menu
@@ -39,6 +44,16 @@ async def chat(app: App) -> App:
     return app
 
 
+@pytest.fixture(autouse=True)
+def quick_film(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real one takes some seconds and has its own tests."""
+
+    async def ready(card: Card) -> tuple[bytes, bytes]:
+        return b"film", b"cover"
+
+    monkeypatch.setattr(recap_service, "film", ready)
+
+
 async def rows(app: App) -> list[ChatDay]:
     await app.services.recap.save()
     async with app.services.db.session() as s:
@@ -51,8 +66,8 @@ async def talk(app: App, times: int = 6) -> None:
         await app.partner_in_business_chat().send(f"и тебе {n}")
 
 
-def photos(app: App, chat_id: int) -> list[SendPhoto]:
-    return [call for call in app.env.calls.all(SendPhoto) if call.chat_id == chat_id]
+def cards(app: App, chat_id: int) -> list[SendAnimation]:
+    return [call for call in app.env.calls.all(SendAnimation) if call.chat_id == chat_id]
 
 
 def day(mine: int, theirs: int, **more: Any) -> dict[str, Any]:
@@ -257,6 +272,23 @@ def test_the_picture_is_drawn_for_any_names_and_numbers(lang: str, recap: Recap,
     assert picture.size == (1080, 1920)
 
 
+def test_the_film_ends_with_the_whole_card() -> None:
+    card = Card("ru", make(), ("Саша", "Марина"))
+    assert paint(card, DONE).tobytes() == paint(card).tobytes() != paint(card, 1.0).tobytes()
+
+
+async def test_the_film_is_real_and_has_no_sound(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    video, cover = await film(Card("ru", make(), ("Саша", "Марина")))
+    (tmp_path / "film.mp4").write_bytes(video)
+    probe = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height,pix_fmt,nb_frames", "-of", "csv=p=0"]
+    found = await asyncio.to_thread(subprocess.check_output, [*probe, str(tmp_path / "film.mp4")], text=True)
+    assert found.split() == ["h264,720,1280,yuv420p,270"]
+    assert max(Image.open(io.BytesIO(cover)).size) == 320
+    monkeypatch.setattr(recap_film, "TIMEOUT", 0.3)
+    with pytest.raises(FilmError):
+        await film(Card("ru", make(), ("Саша", "Марина")))
+
+
 def test_only_letters_the_font_has_are_drawn() -> None:
     assert drawable("Саша 👻") == "Саша" and drawable("𝓢𝓪𝓼𝓱𝓪") == "Sasha" and drawable("محمد") == ""
 
@@ -265,15 +297,35 @@ def test_only_letters_the_font_has_are_drawn() -> None:
 async def test_the_card_goes_to_the_chat_from_the_owner(chat: App) -> None:
     await talk(chat)
     await chat.owner_in_business_chat().send(".recap")
-    (photo,) = photos(chat, PARTNER_ID)
-    assert photo.business_connection_id == CONNECTION_ID
-    assert not photos(chat, OWNER_ID)
+    (card_sent,) = cards(chat, PARTNER_ID)
+    assert card_sent.business_connection_id == CONNECTION_ID
+    assert not cards(chat, OWNER_ID)
+
+
+async def test_without_the_film_the_picture_is_sent(chat: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def broken(card: Card) -> tuple[bytes, bytes]:
+        raise FilmError("no")
+
+    monkeypatch.setattr(recap_service, "film", broken)
+    await talk(chat)
+    await chat.owner_in_business_chat().send(".recap")
+    assert [call.chat_id for call in chat.env.calls.all(SendPhoto)] == [PARTNER_ID]
+
+
+async def test_the_film_waits_for_the_round_videos(chat: App) -> None:
+    """Two films at once are too much for the memory of the server."""
+    await talk(chat)
+    async with chat.services.say.clips.slot:
+        asking = asyncio.create_task(chat.services.recap.card("ru", make(), ("Саша", "Марина")))
+        await asyncio.sleep(0.05)
+        assert not asking.done()
+    assert (await asking).moving
 
 
 async def test_too_few_messages_are_said_to_the_owner_only(chat: App) -> None:
     await talk(chat, 1)
     await chat.owner_in_business_chat().send(".recap")
-    assert not chat.env.calls.all(SendPhoto) and "Пока мало сообщений" in dm_texts(chat)[-1]
+    assert not chat.env.calls.all(SendAnimation) and "Пока мало сообщений" in dm_texts(chat)[-1]
     await chat.owner_in_business_chat().send(".recap год")
     assert "Синтаксис" in dm_texts(chat)[-1]
 
@@ -285,8 +337,8 @@ async def test_on_sunday_the_owner_gets_the_busiest_chat_once(chat: App, sunday:
     await fill(chat, day(5, 5))
     await fill(chat, day(1, 2), MEMBER_ID)
     assert await chat.services.recap.weekly() == 1
-    (photo,) = photos(chat, OWNER_ID)
-    assert "Марина" in photo.caption and not photos(chat, PARTNER_ID), "nothing goes to anybody by itself"
+    (card_sent,) = cards(chat, OWNER_ID)
+    assert "Марина" in card_sent.caption and not cards(chat, PARTNER_ID), "nothing goes to anybody by itself"
     assert await chat.services.recap.weekly() == 0
 
 
@@ -305,7 +357,7 @@ async def test_no_card_for_those_who_switched_it_off_or_have_not_paid(chat: App,
     await chat.partner_in_business_chat().send("привет")
     await fill(chat, day(5, 5))
     await chat.services.settings.set_many(await owner_user_id(chat), off)
-    assert await chat.services.recap.weekly() == 0 and not chat.env.calls.all(SendPhoto)
+    assert await chat.services.recap.weekly() == 0 and not chat.env.calls.all(SendAnimation)
 
 
 async def test_a_quiet_week_is_not_worth_a_message(chat: App, sunday: None) -> None:
@@ -320,7 +372,7 @@ async def test_an_outage_puts_the_card_off_and_a_block_does_not(chat: App, sunda
     for error, told in ((TelegramNetworkError, ""), (TelegramForbiddenError, "2027-01-03")):
 
         async def failed(send: Any, error: Any = error, **_: Any) -> None:
-            raise error(SendPhoto(chat_id=1, photo="x"), "no")
+            raise error(SendAnimation(chat_id=1, animation="x"), "no")
 
         monkeypatch.setattr(recap_service, "call_with_retry", failed)
         assert await chat.services.recap.weekly() == 0
@@ -338,15 +390,15 @@ async def test_the_button_sends_the_same_card_to_the_chat_once(chat: App, sunday
     card = await weekly_card(chat)
     (send,) = [data for data in callback_buttons(card) if data.startswith("rc:send")]
     await press(chat, OWNER_ID, card, send)
-    (photo,) = photos(chat, PARTNER_ID)
-    assert photo.business_connection_id == CONNECTION_ID and photo.photo == card.photo[-1].file_id
+    (card_sent,) = cards(chat, PARTNER_ID)
+    assert card_sent.business_connection_id == CONNECTION_ID and card_sent.animation == card.animation.file_id
     assert not callback_buttons(chat.owner_dm().messages[-1])
 
 
 async def test_the_button_of_somebody_elses_chat_does_nothing(chat: App, sunday: None) -> None:
     card = await weekly_card(chat)
     await press(chat, OWNER_ID, card, "rc:send:999999")
-    assert not photos(chat, PARTNER_ID) and not photos(chat, 999999)
+    assert not cards(chat, PARTNER_ID) and not cards(chat, 999999)
 
 
 async def test_the_card_can_be_switched_off_and_on_again(chat: App, sunday: None) -> None:

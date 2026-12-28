@@ -1197,11 +1197,11 @@ STRINGS: dict[str, str] = {
     # .recap
     "feat.recap.title": "Weekly recap",
     "feat.recap.desc": "A card of your chat for the week: how many messages, who talks more, who answers faster and what your title is.",
-    "feat.recap.how": "Type <code>.recap</code> in a chat with a person: a picture goes there on your behalf, you both see it.\nOn Sunday evenings the bot sends you the card of your busiest chat in private. It goes to the chat only if you press “Send”.",
+    "feat.recap.how": "Type <code>.recap</code> in a chat with a person: in about ten seconds an animation goes there on your behalf, you both see it.\nOn Sunday evenings the bot sends you the card of your busiest chat in private. It goes to the chat only if you press “Send”.",
     "feat.recap.perms": "The right to reply to messages.",
     "feat.recap.toggle": "<code>.recap</code> in a chat. The button below switches the Sunday card on and off.",
     "feat.recap.limits": "The bot counts only new messages: Telegram does not give bots the old ones. The comparison with the previous week appears in two weeks. Texts are not saved for the recap, only numbers and emoji, for up to 60 days.",
-    "cmd.recap.short": "the week of this chat as a picture",
+    "cmd.recap.short": "the week of this chat as an animation",
     "cmd.recap.syntax": ".recap",
     "cmd.recap.example": ".recap",
     "usage.recap": "Nothing is needed after the command: .recap",

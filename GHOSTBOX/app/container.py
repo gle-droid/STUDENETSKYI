@@ -198,7 +198,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         return await business.active_for_user(user_id) is not None
 
     pro.connected = connected
-    recap = RecapService(bot, db, settings, business, pro)
+    clips = ClipMaker(bot)
+    recap = RecapService(bot, db, settings, business, pro, clips.slot)
     answers = AutoAnswers()
     sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
     roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)
@@ -210,7 +211,6 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     banners = BannerStore()
     icons = IconStore()
     bot.session.middleware(icons.in_answers)
-    clips = ClipMaker(bot)
     services = Services(
         config=config,
         db=db,

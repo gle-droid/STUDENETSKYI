@@ -11,7 +11,7 @@ import logging
 import re
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Any
@@ -25,20 +25,21 @@ from sqlalchemy import delete, select
 from app.database.database import Database
 from app.database.models import ChatDay, User
 from app.i18n import t
-from app.integrations.telegram import FloodWaitTooLong, call_with_retry
+from app.integrations.telegram import Clip, FloodWaitTooLong, call_with_retry, send_clip
 from app.keyboards.callbacks import RecapCb
 from app.keyboards.common import SUCCESS, btn
 from app.services.business_service import BusinessService
 from app.services.pro_service import ProService
+from app.services.recap_numbers import WEEK, Recap, build, empty
 from app.services.settings_service import Prefs, SettingsService
 from app.ui.recap_card import Card, draw, drawable
+from app.ui.recap_film import FilmError, film
 from app.utils.formatting import h
 from app.utils.locks import KeyedLock
 
 logger = logging.getLogger(__name__)
 
 RECAP = "recap"  # the feature
-WEEK = 7
 KEEP_DAYS = 60
 NEW_CONVERSATION = 6 * 3600  # seconds of silence: what comes after them begins a conversation and is not a slow answer
 NIGHT = range(0, 5)  # hours
@@ -66,11 +67,6 @@ def first_word(name: str) -> str:
     return next((word for word in name.split() if drawable(word)), name)
 
 
-def empty() -> dict[str, Any]:
-    """`w`: messages, `n`: at night, `s`: conversations begun, `a`: answers and their seconds; first of the owner, then of the other one."""
-    return {"w": [0, 0], "n": 0, "s": [0, 0], "a": [[0, 0], [0, 0]], "v": [0, 0], "e": {}, "last": [0, 0]}
-
-
 @dataclass
 class _Day:
     day: date
@@ -78,104 +74,10 @@ class _Day:
     used: float = 0.0
 
 
-@dataclass
-class Recap:
-    days: int  # that were counted, up to a week
-    start: date
-    end: date
-    written: tuple[int, int]
-    by_day: list[tuple[date, int]]
-    night: int
-    starts: tuple[int, int]
-    speed: tuple[float | None, float | None]  # seconds to an answer, on average
-    voices: int
-    voice_seconds: int
-    emoji: Counter[str] = field(default_factory=Counter)
-    streak: int = 0
-    before: int | None = None  # messages in the week before, if all of it was counted
-
-    @property
-    def total(self) -> int:
-        return sum(self.written)
-
-    @property
-    def change(self) -> int | None:
-        """Per cent."""
-        return round((self.total / self.before - 1) * 100) if self.before else None
-
-    def title(self) -> tuple[str, dict[str, Any]]:
-        """The name of the week and what it is for: the first that fits, from the rare to the ordinary."""
-        total, (mine, theirs) = self.total, self.speed
-        both = None not in self.speed
-        slow, fast = (max(mine, theirs), min(mine, theirs)) if mine is not None and theirs is not None else (0.0, 0.0)
-        best = max(number for _, number in self.by_day)
-        active = sum(1 for _, number in self.by_day if number)
-        change = self.change
-        rules: tuple[tuple[str, bool, dict[str, Any]], ...] = (
-            ("voice", self.voices >= 20 and self.voice_seconds >= 1200, {"n": self.voices}),
-            ("night", self.night >= 20 and self.night >= total * 0.25, {"n": self.night}),
-            ("tortoise", both and fast <= 180 and slow >= 1200 and slow >= fast * 10, {"n": round(slow / max(fast, 1))}),
-            ("monologue", total >= 30 and max(self.written) >= total * 0.75, {"n": round(max(self.written) * 100 / total)}),
-            ("glued", both and slow <= 120 and total >= 200, {}),
-            ("ignore", both and fast >= 3600, {}),
-            ("burst", active >= 3 and best >= total * 0.5, {"n": best}),
-            ("faster", change is not None and change >= 100, {}),
-            ("quieter", change is not None and change <= -50, {}),
-            ("emoji", sum(self.emoji.values()) >= total * 0.6, {"n": sum(self.emoji.values())}),
-            ("machine", total >= 1000, {"n": total}),
-            ("friends", self.streak >= 30, {"n": self.streak}),
-            ("wave", total >= 50 and abs(self.written[0] - self.written[1]) <= total * 0.06, {}),
-            ("every_day", active == WEEK, {}),
-            ("start", self.days < WEEK, {}),
-            ("rare", active <= 2, {"n": active}),
-        )
-        return next(((key, params) for key, fits, params in rules if fits), ("quiet", {}))
-
-
-def build(rows: dict[date, dict[str, Any]], today: date) -> Recap | None:
-    """None: there is nothing in the last seven days."""
-    begins = today - timedelta(days=WEEK - 1)
-    first = min((day for day in rows), default=today)
-    start = max(begins, first)
-    span = [start + timedelta(days=n) for n in range((today - start).days + 1)]
-    week = [rows[day] for day in span if day in rows]
-    if not week:
-        return None
-
-    def pair(key: str) -> tuple[int, int]:
-        return sum(row[key][0] for row in week), sum(row[key][1] for row in week)
-
-    def speed(who: int) -> float | None:
-        answers = sum(row["a"][who][0] for row in week)
-        return sum(row["a"][who][1] for row in week) / answers if answers else None
-
-    emoji: Counter[str] = Counter()
-    for row in week:
-        emoji.update(row["e"])
-    streak, day = 0, today if today in rows and all(rows[today]["w"]) else today - timedelta(days=1)
-    while day in rows and all(rows[day]["w"]):
-        streak, day = streak + 1, day - timedelta(days=1)
-    earlier = [begins - timedelta(days=n) for n in range(1, WEEK + 1)]
-    voices, voice_seconds = pair("v")
-    return Recap(
-        days=len(span),
-        start=start,
-        end=today,
-        written=pair("w"),
-        by_day=[(day, sum(rows[day]["w"]) if day in rows else 0) for day in (begins + timedelta(days=n) for n in range(WEEK))],
-        night=sum(row["n"] for row in week),
-        starts=pair("s"),
-        speed=(speed(0), speed(1)),
-        voices=voices,
-        voice_seconds=voice_seconds,
-        emoji=emoji,
-        streak=streak,
-        before=sum(sum(rows[day]["w"]) for day in earlier if day in rows) if first <= earlier[-1] else None,
-    )
-
-
 class RecapService:
-    def __init__(self, bot: Bot, db: Database, settings: SettingsService, business: BusinessService, pro: ProService) -> None:
+    def __init__(
+        self, bot: Bot, db: Database, settings: SettingsService, business: BusinessService, pro: ProService, drawing: asyncio.Semaphore
+    ) -> None:
         self.bot = bot
         self.db = db
         self.settings = settings
@@ -185,7 +87,7 @@ class RecapService:
         self._unsaved: dict[tuple[int, int, date], dict[str, Any]] = {}
         self._loading = KeyedLock()
         self._saving = asyncio.Lock()
-        self._drawing = asyncio.Semaphore(1)  # a card takes the processor for a moment
+        self._drawing = drawing  # shared with the videos of `.say`: two at once are too much for the server
 
     # ------------------------------------------------------------------ counting
     async def count(self, user_id: int, prefs: Prefs, message: Message, outgoing: bool) -> None:
@@ -275,10 +177,16 @@ class RecapService:
             days = {row.day: {**empty(), **row.numbers} for row in rows}
         return build(days, datetime.now(ZoneInfo(tz)).date())
 
-    async def picture(self, lang: str, recap: Recap, names: tuple[str, str]) -> BufferedInputFile:
+    async def card(self, lang: str, recap: Recap, names: tuple[str, str]) -> Clip:
+        """The film, or the still picture if the film cannot be made now."""
+        card = Card(lang, recap, names)
         async with self._drawing:
-            data = await asyncio.to_thread(draw, Card(lang, recap, names))
-        return BufferedInputFile(data, filename="recap.png")
+            try:
+                data, cover = await film(card)
+            except FilmError as exc:
+                logger.warning("the card is sent as a picture, the film failed: %s", exc)
+                return Clip(BufferedInputFile(await asyncio.to_thread(draw, card), filename="recap.png"), moving=False)
+        return Clip(BufferedInputFile(data, filename="recap.mp4"), BufferedInputFile(cover, filename="cover.jpg"))
 
     # ------------------------------------------------------------------ on Sunday evening
     async def weekly(self) -> int:
@@ -307,9 +215,9 @@ class RecapService:
             if chat is not None and recap is not None and chat.is_allowed and recap.total >= WEEKLY_MESSAGES:
                 lang = self.settings.resolve_language(prefs, language_code)
                 name = first_word(chat.chat_title or "")
-                photo = await self.picture(lang, recap, (first_word(first_name or ""), name))
+                card = await self.card(lang, recap, (first_word(first_name or ""), name))
                 text = t(lang, "recap.weekly", name=h(name))
-                send = partial(self.bot.send_photo, telegram_id, photo, caption=text, reply_markup=self.markup(lang, chat.chat_id))
+                send = partial(send_clip, self.bot, telegram_id, card, caption=text, reply_markup=self.markup(lang, chat.chat_id))
                 try:
                     await call_with_retry(send)
                     sent += 1

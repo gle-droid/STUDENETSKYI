@@ -13,6 +13,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, TypeVar, cast
 
@@ -184,6 +185,21 @@ async def patient_answers(
         raise cast(TelegramRetryAfter, exc.__cause__) from None  # the handlers expect aiogram's own errors
 
 
+@dataclass(frozen=True)
+class Clip:
+    """A short film without sound that plays by itself, or a still picture."""
+
+    file: InputFile | str
+    cover: InputFile | None = None
+    moving: bool = True
+
+
+async def send_clip(bot: Bot, chat_id: int, clip: Clip, **more: Any) -> Message:
+    if clip.moving:
+        return await bot.send_animation(chat_id, clip.file, thumbnail=clip.cover, request_timeout=UPLOAD_TIMEOUT, **more)
+    return await bot.send_photo(chat_id, clip.file, request_timeout=UPLOAD_TIMEOUT, **more)
+
+
 class ChatSender:
     """Sends into a single chat, as the bot or on behalf of a business account."""
 
@@ -229,11 +245,8 @@ class ChatSender:
             max_flood_wait=self.max_flood_wait if max_flood_wait is None else max_flood_wait,
         )
 
-    async def send_photo(self, photo: InputFile | str) -> Message:
-        return await call_with_retry(
-            lambda: self.bot.send_photo(chat_id=self.chat_id, photo=photo, request_timeout=UPLOAD_TIMEOUT, **self._bc()),
-            max_flood_wait=self.max_flood_wait,
-        )
+    async def send_clip(self, clip: Clip) -> Message:
+        return await call_with_retry(lambda: send_clip(self.bot, self.chat_id, clip, **self._bc()), max_flood_wait=self.max_flood_wait)
 
     async def send_action(self, action: str = "typing") -> None:
         await call_with_retry(

@@ -1,4 +1,4 @@
-""".recap: the week of this chat in numbers, as a picture for both."""
+""".recap: the week of this chat in numbers, as a short film for both."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ async def recap(ctx: CommandContext, _: None) -> None:
     if numbers is None or numbers.total < MIN_MESSAGES:
         raise CommandError("recap.few", n=numbers.total if numbers else 0, need=MIN_MESSAGES)
     names = (first_word(ctx.user.first_name or ctx.user.username or ""), first_word(ctx.chat_title))
-    await ctx.sender.send_photo(await ctx.services.recap.picture(ctx.lang, numbers, names))
+    await ctx.sender.send_clip(await ctx.services.recap.card(ctx.lang, numbers, names))
 
 
 def register(registry: CommandRegistry) -> None:

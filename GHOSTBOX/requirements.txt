@@ -17,7 +17,7 @@ anthropic==2.23.0
 Jinja2==3.1.6
 cryptography==51.0.1
 tzdata>=2026.6  # not pinned on purpose: only data, the newest time zones are the right ones
-# The picture of .recap
+# The card of .recap
 pillow==13.0.0
 # Optional: FSM storage in Redis when REDIS_URL is set
 redis==8.2.1

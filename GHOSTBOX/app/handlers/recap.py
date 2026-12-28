@@ -6,18 +6,27 @@ import logging
 
 from aiogram import Bot, Router
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 
 from app.container import Services
 from app.database.models import User
 from app.handlers.common import answer, menu_message, start_refusal
 from app.i18n import t
-from app.integrations.telegram import SEND_ERRORS, ChatSender
+from app.integrations.telegram import SEND_ERRORS, ChatSender, Clip
 from app.keyboards.callbacks import RecapCb
 from app.services.recap_service import RECAP
 
 logger = logging.getLogger(__name__)
 router = Router(name="recap")
+
+
+def _card(message: Message | None) -> Clip | None:
+    """The very card the person sees above the button."""
+    if message is None:
+        return None
+    if message.animation:
+        return Clip(message.animation.file_id)
+    return Clip(message.photo[-1].file_id, moving=False) if message.photo else None
 
 
 async def _without_buttons(callback: CallbackQuery) -> None:
@@ -35,9 +44,9 @@ async def on_recap(callback: CallbackQuery, callback_data: RecapCb, bot: Bot, se
         await _without_buttons(callback)
         await answer(callback, t(lang, "recap.off_done"), show_alert=True)
         return
-    card = menu_message(callback)
+    card = _card(menu_message(callback))
     chat = await services.business.get_chat(user.id, callback_data.chat_id)
-    if callback_data.action != "send" or card is None or not card.photo or chat is None:
+    if callback_data.action != "send" or card is None or chat is None:
         await answer(callback, t(lang, "err.callback_expired"))
         return
     problem = await start_refusal(services, user, lang, RECAP)
@@ -51,7 +60,7 @@ async def on_recap(callback: CallbackQuery, callback_data: RecapCb, bot: Bot, se
         return
     await _without_buttons(callback)  # before the sending: a second press must not send it twice
     try:
-        await ChatSender(bot, chat.chat_id, connection.connection_id, max_flood_wait=10).send_photo(card.photo[-1].file_id)
+        await ChatSender(bot, chat.chat_id, connection.connection_id, max_flood_wait=10).send_clip(card)
     except SEND_ERRORS as exc:
         logger.info("the weekly card of user %s is not sent: %s", user.id, exc)
         await answer(callback, t(lang, "recap.cannot_send"), show_alert=True)
