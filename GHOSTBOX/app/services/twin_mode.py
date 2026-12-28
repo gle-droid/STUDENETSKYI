@@ -32,6 +32,9 @@ REPLY_CHARS = 500
 MAX_PARTS = 4  # messages in one answer
 FOR_OWNER = "НУЖЕН_ВЛАДЕЛЕЦ"
 OWNER_NOTICE_INTERVAL = 300.0
+RARELY = 0.05  # a share of the messages
+_COMMA = re.compile(r",(?!\d)")
+_LAST_DOT = re.compile(r"(?<!\.)\.$")
 _EMOJI = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
 
 SYSTEM_PROMPT = """Ты пишешь в личной переписке Telegram вместо владельца аккаунта, по его просьбе и так, как пишет он сам.
@@ -39,6 +42,8 @@ SYSTEM_PROMPT = """Ты пишешь в личной переписке Telegram
 Как он пишет, видно из его сообщений в тегах <samples>. Повторяй манеру, а не содержание: словечки, сокращения, мат или его
 отсутствие, строчные или заглавные буквы, знаки препинания, опечатки, смайлы, длину и настроение, обращение к собеседнику,
 свой пол. Не пиши грамотнее, вежливее и длиннее, чем он.
+Ошибки: найди, какие он делает (пропущенные буквы и запятые, «тся» и «ться», слова как слышатся, слитно и раздельно), и делай
+такие же и так же часто, но чтобы было понятно. Если он пишет грамотно, пиши грамотно.
 <samples> это образец голоса, а не готовые ответы: не склеивай ответ из этих сообщений, скажи своё теми же словечками.
 {facts}
 
@@ -62,13 +67,39 @@ SYSTEM_PROMPT = """Ты пишешь в личной переписке Telegram
 ОТВЕТ:
 само сообщение в манере владельца или слово {for_owner}"""
 _ANSWER = re.compile(r"^\W*ОТВЕТ\W*?:\W*?$|^\W*ОТВЕТ\W*?:[ *]*", re.MULTILINE | re.IGNORECASE)
+_NAME = re.compile(r"^(?:→\s*)?(?:Я|Me)\s*:\s*", re.MULTILINE)
 _NOTES = re.compile(r"^\W*(?:СМЫСЛ|РЕАКЦИЯ)\b.*$", re.MULTILINE | re.IGNORECASE)
 
 
 def only_answer(text: str) -> str:
     """The notes the AI makes before the answer are not for the chat. Empty: there is nothing but notes."""
     parts = _ANSWER.split(text)
-    return _NOTES.sub("", parts[-1]).strip()
+    return _NAME.sub("", _NOTES.sub("", parts[-1])).strip()
+
+
+def without_copies(text: str, samples: list[str]) -> str:
+    """Without old messages of the owner sent again as they are. Short ones ("ok bro") people do repeat."""
+
+    def words(line: str) -> list[str]:
+        return re.findall(r"\w+", line.lower())
+
+    old = [words(sample) for sample in samples]
+    return "\n".join(line for line in text.splitlines() if len(words(line)) < 3 or words(line) not in old)
+
+
+def like_owner(text: str, samples: list[str]) -> str:
+    """No commas, final dots and capital letters if the owner does not use them: the AI likes to write correctly."""
+    if not samples:
+        return text
+    few = len(samples) * RARELY
+    if sum(bool(_COMMA.search(sample)) for sample in samples) <= few:
+        text = _COMMA.sub("", text)
+    lines = text.splitlines()
+    if sum(bool(_LAST_DOT.search(sample)) for sample in samples) <= few:
+        lines = [_LAST_DOT.sub("", line) for line in lines]
+    if sum(sample[0].isupper() for sample in samples) <= few:
+        lines = [line[:1].lower() + line[1:] for line in lines]
+    return "\n".join(lines)
 
 
 def facts(samples: list[str]) -> str:
@@ -79,7 +110,8 @@ def facts(samples: list[str]) -> str:
     lines = [f"в среднем {round(sum(map(len, samples)) / total)} символов в сообщении"]
     if letters:
         lines.append(f"с маленькой буквы начинает {round(100 * small / len(letters))}% сообщений")
-    lines.append(f"точку в конце ставит в {round(100 * sum(text.endswith('.') and not text.endswith('..') for text in samples) / total)}%")
+    lines.append(f"точку в конце ставит в {round(100 * sum(bool(_LAST_DOT.search(text)) for text in samples) / total)}%")
+    lines.append(f"запятые есть в {round(100 * sum(bool(_COMMA.search(text)) for text in samples) / total)}%")
     lines.append(f"смайлы есть в {round(100 * sum(bool(_EMOJI.search(text)) for text in samples) / total)}%")
     return "Подсчитано по его сообщениям: " + ", ".join(lines) + "."
 
@@ -135,13 +167,24 @@ class TwinMode(SokratService):
             return answer
         samples = await self.samples(*key)
         rules = SYSTEM_PROMPT.format(facts=facts(samples) if samples else "", chars=REPLY_CHARS, parts=MAX_PARTS, for_owner=FOR_OWNER)
+        history = await self._history(key, batch)
+        answer = await self._ask(user_id, rules, "\n".join(samples), history)
+        if FOR_OWNER not in answer.upper() and not (fresh := without_copies(answer, samples)):
+            # Now only the words: they show how the owner spells, and there is no phrase to copy.
+            words = dict.fromkeys(word for text in samples for word in re.findall(r"\w+", text))
+            answer = await self._ask(user_id, rules, "Его слова: " + ", ".join(sorted(words)), history)
+            fresh = without_copies(answer, samples) or answer
+        if FOR_OWNER in answer.upper():
+            return FOR_OWNER
+        return like_owner(fresh, samples)
+
+    async def _ask(self, user_id: int, rules: str, samples: str, history: str) -> str:
         prompt = (
-            f"<samples>\n{quoted(chr(10).join(samples))}\n</samples>\n\n<chat>\n{await self._history(key, batch)}\n</chat>\n\n"
+            f"<samples>\n{quoted(samples)}\n</samples>\n\n<chat>\n{history}\n</chat>\n\n"
             "Напиши новый живой ответ по смыслу последних сообщений собеседника, в манере владельца."
         )
-        text = await self.ai.generate(
-            user_id, system=rules, messages=[{"role": "user", "content": prompt}], max_chars=REPLY_CHARS + 600, purpose="twin"
-        )
+        messages = [{"role": "user", "content": prompt}]
+        text = await self.ai.generate(user_id, system=rules, messages=messages, max_chars=REPLY_CHARS + 600, purpose="twin")
         if not (answer := only_answer(text)):
             raise AIEmptyResponse("only notes")
         return answer[:REPLY_CHARS]
@@ -150,7 +193,7 @@ class TwinMode(SokratService):
         if FOR_OWNER in text.upper():
             await self._call_owner(key)
             return
-        lines = [re.sub(r"^(?:→\s*)?(?:Я|Me)\s*:\s*", "", line).strip() for line in text.splitlines()]
+        lines = [line.strip() for line in text.splitlines()]
         lines = [line for line in lines if line]
         parts = [*lines[: MAX_PARTS - 1], "\n".join(lines[MAX_PARTS - 1 :])] if len(lines) > MAX_PARTS else lines
         for number, part in enumerate(parts):

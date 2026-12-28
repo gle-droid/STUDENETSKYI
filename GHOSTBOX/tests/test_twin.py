@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.integrations.ai_provider import AIResponse
-from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, only_answer
+from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, like_owner, only_answer, without_copies
 from tests.conftest import PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -149,3 +149,42 @@ async def test_clearing_the_archive_erases_the_phrases_too(twin: App, chat_id: i
     assert await twin.services.modes.get(user_id, PARTNER_ID, "twin") == (False, {})
     assert await twin.services.twin_mode.samples(user_id, PARTNER_ID) == []
     assert (await twin.services.modes.is_enabled(user_id, 777, "twin")) is (chat_id is not None)
+
+
+@pytest.mark.parametrize(
+    "samples, text, expected",
+    [
+        (MINE, "Ну да, капец.\nЯ в шоке, бро", "ну да капец\nя в шоке бро"),
+        (MINE, "ну... 1,5 часа, ок?", "ну... 1,5 часа ок?"),
+        (
+            ["Привет, как ты?", "Да, конечно.", "Хорошо, договорились."],
+            "Ой, здорово. Рада, что всё так.",
+            "Ой, здорово. Рада, что всё так.",
+        ),
+        ([], "Привет, как ты.", "Привет, как ты."),
+    ],
+)
+def test_no_commas_dots_and_capitals_when_the_owner_does_not_use_them(samples: list[str], text: str, expected: str) -> None:
+    assert like_owner(text, samples) == expected
+
+
+async def test_an_answer_that_is_too_correct_is_made_like_the_owners(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    says(fake_ai, "ОТВЕТ:\nНу, ты даёшь, конечно.")
+    await twin.partner_in_business_chat().send("прикинь")
+    await asyncio.sleep(0.3)
+    assert to_partner(twin) == ["ну ты даёшь конечно"]
+    assert "запятые есть в 0%" in fake_ai.provider.requests[-1].system
+
+
+def test_old_messages_are_not_sent_again() -> None:
+    assert without_copies("Не ну норм!\nок бро\nа как зовут", MINE) == "ок бро\nа как зовут"
+
+
+async def test_a_copy_of_an_old_message_is_asked_for_again_once(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    says(fake_ai, "не ну норм")
+    await twin.partner_in_business_chat().send("прикинь")
+    await asyncio.sleep(0.3)
+    assert len(fake_ai.provider.requests) == 2
+    again = fake_ai.provider.requests[-1].messages[0]["content"].split("<chat>")[0]
+    assert "норм" in again and "не ну норм" not in again, "only the words"
+    assert to_partner(twin) == ["не ну норм"], "still a copy: better than silence"
