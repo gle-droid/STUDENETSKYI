@@ -91,7 +91,7 @@ docker compose logs -f bot
 Redis для состояний диалогов (необязательно): `REDIS_URL=redis://redis:6379/0` и `docker compose --profile redis up -d`.
 
 ### 3. Подключи бота к своему Telegram
-Нужен Telegram Premium. В приложении: **Настройки → Telegram для бизнеса → Чат-боты** → введи имя бота → выбери чаты → включи права:
+Telegram Premium не нужен (с мая 2026). В приложении: **Настройки → Telegram для бизнеса → Чат-боты** → введи имя бота → выбери чаты → включи права:
 - «Отвечать на сообщения» — для `.afk`, `.auto`, `.echo`, `.sokrat`, `.spam`, `.print`, `.burn`, `.bull`, `.sound`, `.say`, `.mic`, `.art`, `.anim`, `.geo`, `.font`, `.flip`, `.zalgo`, `.morze` и ответов из `.ghost`;
 - «Отмечать сообщения прочитанными» — для кнопки «👁 Прочитать» в `.ghost`;
 - «Удалять любые сообщения» — для `.mute`, `.say` и `.mic` (убрать прежнее), `.antimat`, `.antigif`, `.ban`, `.del`, `.ghost 5m`, `.burn` и чтобы команды исчезали из чата.

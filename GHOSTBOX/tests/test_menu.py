@@ -234,3 +234,10 @@ async def test_no_hint_without_a_new_rich_menu(app: App, how: str) -> None:
         await app.owner.send("/simple")
         await app.owner.send("/menu")
     assert t("ru", "simple.hint") not in dm_texts(app)
+
+
+async def test_the_guide_does_not_ask_for_premium(app: App) -> None:
+    """Bot API, May 2026: business bots work for accounts without Telegram Premium."""
+    await app.owner.send("/start")
+    guide = text_of(await tap(app, "Подключ"))
+    assert "Premium не нужен" in guide and "Нужен Telegram Premium" not in guide

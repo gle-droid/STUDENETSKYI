@@ -240,7 +240,7 @@ STRINGS: dict[str, str] = {
     # ---------------------------------------------------------------- business
     "biz.not_connected": "<b>The bot is not connected yet</b>",
     "biz.howto_title": "<b>How to connect the bot</b>",
-    "biz.howto": "1. In Telegram open Settings → <b>Telegram Business</b> → <b>Chatbots</b>.\n2. Enter <code>@{bot_username}</code>.\n3. Pick the chats: all private ones or only some.\n4. Allow it to <b>reply to messages</b> and <b>delete messages</b>. Without the second one your commands stay visible in the chat.\n\n<i>You need Telegram Premium. The bot sees only the chats you pick and only new messages.</i>",
+    "biz.howto": "1. In Telegram open Settings → <b>Telegram Business</b> → <b>Chatbots</b>.\n2. Enter <code>@{bot_username}</code>.\n3. Pick the chats: all private ones or only some.\n4. Allow it to <b>reply to messages</b> and <b>delete messages</b>. Without the second one your commands stay visible in the chat.\n\n<i>Telegram Premium is not needed. If there is no such section, update Telegram. The bot sees only the chats you pick and only new messages.</i>",
     "biz.connected": "<b>Connected since {since}</b>",
     "biz.disabled": "<b>Disconnected {since}</b>\n\nWhile the bot is disconnected, it sees and sends nothing.",
     "biz.rights": "<b>Bot rights</b>",
