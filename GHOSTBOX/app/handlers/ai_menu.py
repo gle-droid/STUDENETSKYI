@@ -124,6 +124,9 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         await ai.set_length(user.id, _next(list(LENGTHS), view.length))
     elif action in {"model", "key"}:
         view = await ai.view(user.id)
+        if action == "key" and (problem := await start_refusal(services, user, lang)):  # a key opens nothing without Pro
+            await answer(callback, problem, show_alert=True)
+            return
         if action == "key" and not services.secrets.available:
             await answer(callback, t(lang, "ai.key_no_encryption"), show_alert=True)
             return
@@ -224,6 +227,10 @@ async def on_api_key(message: Message, services: Services, user: User, lang: str
         await message.delete()
     except TelegramBadRequest:
         logger.info("could not delete the message with an API key")
+    if problem := await start_refusal(services, user, lang):  # Pro may have ended since the button was pressed
+        await state.clear()
+        await message.answer(problem)
+        return
     try:
         masked = await services.ai.set_api_key(user.id, value)
     except SecretBoxError:

@@ -7,6 +7,7 @@ import time
 
 import pytest
 from aiogram.methods import DeleteBusinessMessages
+from cryptography.fernet import Fernet
 
 from app.commands.registry import ChatKind
 from app.keyboards.callbacks import ArcCb, ChatCb, GhostCb
@@ -248,3 +249,26 @@ async def test_a_wipe_does_not_give_more_guesses_of_promo_codes(connected: App) 
         await app.services.privacy.wipe_user(user.id)
     user = await users.get_by_telegram_id(OWNER_ID)
     assert user is not None and (await growth.use_code(user, "SECRET")).status == "too_many"
+
+
+async def test_ones_own_ai_key_does_not_replace_pro(connected: App) -> None:
+    app = connected
+    app.services.secrets._fernet = Fernet(Fernet.generate_key())
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "ai:key:")  # the question is open, and then Pro ends
+    user_id = await pro_is_over(app)
+    await app.owner.send("AIzaSy-a-key-of-my-own-0123456789")
+    assert OVER in dm_texts(app)[-1]
+    assert (await app.services.ai.view(user_id)).key_state != "own"
+    await app.services.ai.set_api_key(user_id, "AIzaSy-a-key-of-my-own-0123456789")  # or it was there before
+    await app.owner.send('.roast "опаздывает"')
+    assert OVER in dm_texts(app)[-1]
+    await app.services.modes.set(user_id, PARTNER_ID, "twin", True, {"samples": ["ну да"] * 10})
+    app.services.twin_mode.debounce = 0.01
+    await app.partner_in_business_chat().send("привет")
+    await asyncio.sleep(0.2)
+    assert not app.services.ai.factory.provider.requests
+    await app.services.ai.delete_api_key(user_id)
+    await app.owner.send("/menu")
+    answers = await press(app, OWNER_ID, last_menu(app), "ai:key:")
+    assert OVER in (answers[-1].text or "")

@@ -392,7 +392,7 @@ STRINGS: dict[str, str] = {
     "ai.model_own_key": "You can choose another model after you add your own key.",
     "ai.model_invalid": "Invalid model name.",
     "ai.model_done": "Model: <code>{value}</code>",
-    "ai.key_gemini": "<b>🔑 My own AI</b>\n\nAdd your own Google Gemini key, and the daily limit of the bot no longer applies to you. Only Google's own limit is left. In one chat the bot can answer up to 500 times a day instead of 100.\n\n1. Press “Get a key” and sign in to your Google account (18+ only)\n2. Create a key (Create API key) and copy it\n3. Send it here\n\nThe bot deletes the message with the key right away and keeps the key encrypted. Do not show it to anybody else. You can delete the key at any time.\n\n<i>/cancel to stop.</i>",
+    "ai.key_gemini": "<b>🔑 My own AI</b>\n\nAdd your own Google Gemini key, and the daily limit of the bot no longer applies to you. Only Google's own limit is left. In one chat the bot can answer up to 500 times a day instead of 100.\n\n1. Press “Get a key” and sign in to your Google account (18+ only)\n2. Create a key (Create API key) and copy it\n3. Send it here\n\nThe bot deletes the message with the key right away and keeps the key encrypted. Do not show it to anybody else. You can delete the key at any time. A key does not replace Pro: without Pro the bot does not answer.\n\n<i>/cancel to stop.</i>",
     "ai.btn_key_get": "🔗 Get a key",
     "ai.key_refused": "❌ Google did not accept this key, so I have not saved it. Copy the whole key and send it again.",
     "ai.key_prompt": "<b>Send your API key</b>\n\nProvider: {provider}. The bot deletes the message right away and keeps the key encrypted.\n\n<i>/cancel to stop.</i>",
