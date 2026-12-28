@@ -13,7 +13,7 @@ from app.database.models import User
 from app.database.repositories import ChatRepo, MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.i18n import count, number, t
-from app.keyboards.callbacks import CatCb, FeatCb, NavCb
+from app.keyboards.callbacks import AiCb, CatCb, FeatCb, NavCb
 from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, rows
 from app.services.ai_service import AIView
 from app.services.settings_service import Prefs
@@ -105,6 +105,8 @@ async def category_screen(services: Services, user: User, lang: str, category: C
     if category is Category.AI:
         view = await services.ai.view(user.id)
         text += "\n\n" + (t(lang, "ai.note", used=requests_today(lang, view)) if view.available else t(lang, "ai.not_configured"))
+        if services.secrets.available and view.key_state != "own":
+            layout.append([btn(t(lang, "ai.btn_key_set"), AiCb(action="key").pack(), PRIMARY)])
         layout.append([btn(t(lang, "ai.btn_settings"), NavCb(to="ai_settings").pack())])
     if from_main:
         layout.append([back_button(lang, "main")])

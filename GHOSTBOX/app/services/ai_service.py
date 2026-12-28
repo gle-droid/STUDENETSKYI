@@ -27,6 +27,7 @@ from app.integrations.ai_provider import (
     AIEmptyResponse,
     AINotConfigured,
     AIQuotaExceeded,
+    AIQuotaOwnKey,
     AIRateLimited,
     AIRequest,
     AITimeout,
@@ -103,6 +104,9 @@ class AIView:
     requests_a_day: int | None  # what this person may use; None: as many as they like
 
 
+OWN_KEY_REPLIES = 5  # times more automatic answers in a chat
+
+
 class AIService:
     def __init__(self, db: Database, config: Settings, secrets: SecretBox, factory: ProviderFactory | None = None):
         self.db = db
@@ -160,6 +164,12 @@ class AIService:
             creativity=creativity_label(row.temperature if row else None),
             length=length_label(row.max_tokens if row else None),
         )
+
+    async def replies_per_chat(self, user_id: int) -> int:
+        """Automatic answers a day in one chat. More on one's own key: it is only their requests that are spent."""
+        most = self.config.sokrat_daily_replies_per_chat
+        resolved = await self.resolve(user_id)
+        return most * OWN_KEY_REPLIES if resolved is not None and resolved.own_key else most
 
     async def is_available(self, user_id: int) -> bool:
         return await self.resolve(user_id) is not None
@@ -249,12 +259,12 @@ class AIService:
         """Count the request before it is sent."""
         requests = await self._requests_a_day(user_id, own_key)
         if requests == 0:
-            raise AIQuotaExceeded("AI needs Pro")
+            raise (AIQuotaOwnKey if self.secrets.available else AIQuotaExceeded)("AI needs Pro")
         tokens = 0 if own_key else self.config.ai_daily_tokens_per_user
         async with self.db.session() as s:
             allowed = await AIUsageRepo(s).reserve(user_id, day, requests or 0, tokens)
         if not allowed:
-            raise AIQuotaExceeded("daily limit")
+            raise (AIQuotaOwnKey if self.secrets.available and not own_key else AIQuotaExceeded)("daily limit")
 
     async def _correct_usage(self, user_id: int, day: date, **changes: int) -> None:
         """The answer (or the real reason of a failure) must reach the user even if this cannot be written."""

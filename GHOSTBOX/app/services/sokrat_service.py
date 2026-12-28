@@ -180,7 +180,7 @@ class SokratService:
             return
         today = datetime.now(UTC).date().isoformat()
         used = int(config.get("count", 0)) if config.get("day") == today else 0
-        if used >= self.config.sokrat_daily_replies_per_chat:
+        if used >= await self.ai.replies_per_chat(user_id):
             if config.get("limit_notified") != today:
                 await self.modes.update_config(user_id, chat_id, self.mode, limit_notified=today)
                 await notify_user(self.bot, target.owner_telegram_id, t(target.lang, f"{self.name}.daily_limit", chat=h(target.chat_title)))

@@ -7,7 +7,7 @@ import logging
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 
 from app.container import Services
 from app.database.models import User
@@ -15,7 +15,7 @@ from app.handlers.common import answer, menu_message, start_refusal
 from app.handlers.menu import requests_today
 from app.handlers.states import AiInput
 from app.i18n import number, t
-from app.integrations.ai_provider import AIError
+from app.integrations.ai_provider import AIAuthError, AIError
 from app.keyboards.callbacks import AiCb, NavCb
 from app.keyboards.common import PRIMARY, back_button, btn, confirm_row
 from app.services.ai_service import CREATIVITY, LENGTHS
@@ -26,6 +26,7 @@ from app.utils.formatting import h, one_line, truncate
 logger = logging.getLogger(__name__)
 router = Router(name="ai_menu")
 
+GEMINI_KEYS = "https://aistudio.google.com/apikey"
 MODEL_EXAMPLES = {
     "anthropic": "claude-opus-5-5",
     "openai": "gpt-5",
@@ -79,11 +80,13 @@ async def ai_settings_screen(services: Services, user: User, lang: str, notice: 
         buttons.append([btn(t(lang, "ai.btn_provider", value=provider_label(lang, view.provider)), AiCb(action="provider").pack())])
     own_key = view.key_state == "own"
     model = [btn(t(lang, "ai.btn_model"), AiCb(action="model").pack())] if view.own_model else []
+    if own_key:
+        key_button = [btn(t(lang, "ai.btn_key_delete"), AiCb(action="key_delete").pack())]
+    else:  # without the encryption key of the bot it cannot be kept
+        key_button = [btn(t(lang, "ai.btn_key_set"), AiCb(action="key").pack())] if services.secrets.available else []
+    if row := [*model, *key_button]:
+        buttons.append(row)
     buttons += [
-        [
-            *model,
-            btn(t(lang, "ai.btn_key_delete" if own_key else "ai.btn_key_set"), AiCb(action="key_delete" if own_key else "key").pack()),
-        ],
         [btn(t(lang, "ai.btn_test"), AiCb(action="test").pack(), PRIMARY)],
         [btn(t(lang, "ai.btn_reset_ctx"), AiCb(action="reset_ctx").pack())],
         [btn(t(lang, "ai.btn_reset"), AiCb(action="reset").pack())],
@@ -134,8 +137,11 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         if action == "model":
             text = t(lang, "ai.model_prompt", example=MODEL_EXAMPLES.get(view.provider or "", "model-name"))
         else:
-            text = t(lang, "ai.key_prompt", provider=provider_label(lang, view.provider))
-        screen = Screen("ai_settings", text, [[btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())]])
+            text = t(lang, "ai.key_gemini" if view.provider == "gemini" else "ai.key_prompt", provider=provider_label(lang, view.provider))
+        rows: list[Row] = [[btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())]]
+        if action == "key" and view.provider == "gemini":
+            rows.insert(0, [InlineKeyboardButton(text=t(lang, "ai.btn_key_get"), url=GEMINI_KEYS)])
+        screen = Screen("ai_settings", text, rows)
         message = await services.ui.show(callback.from_user.id, lang, screen, edit=edit)
         if message is not None:
             await state.update_data(menu_id=message.message_id)
@@ -227,5 +233,16 @@ async def on_api_key(message: Message, services: Services, user: User, lang: str
     except ValueError:
         await message.answer(t(lang, "ai.key_invalid") + "\n" + t(lang, "ai.cancel_hint"))
         return
+    notice = t(lang, "ai.key_saved", masked=h(masked))
+    try:  # a real request: a wrong key is found out now, not in the middle of a talk
+        await services.ai.generate(
+            user.id, system="Reply with one word.", messages=[{"role": "user", "content": "ok?"}], max_chars=50, purpose="key_test"
+        )
+    except AIAuthError:
+        await services.ai.delete_api_key(user.id)
+        await message.answer(t(lang, "ai.key_refused") + "\n" + t(lang, "ai.cancel_hint"))
+        return
+    except AIError as exc:  # the key may be right, only the AI is busy
+        notice += "\n⚠️ " + t(lang, exc.key)
     await services.audit.log(user.id, "ai.key_saved")
-    await _finish_input(message, services, user, lang, state, t(lang, "ai.key_saved", masked=h(masked)))
+    await _finish_input(message, services, user, lang, state, notice)

@@ -81,6 +81,7 @@ async def test_openai_provider_drops_unsupported_temperature(max_retries: int) -
         ([httpx.ConnectTimeout("no route")], AIUnavailable, 3),
         ([httpx.ReadTimeout("slow model")], AITimeout, 1),
         ([httpx.Response(401)], AIAuthError, 1),
+        ([httpx.Response(400, text="Please pass a valid API key")], AIAuthError, 1),
         ([httpx.Response(404, text="no such model")], AIBadRequest, 1),
     ],
 )

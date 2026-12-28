@@ -34,6 +34,12 @@ class AIQuotaExceeded(AIError):
     key = "aierr.quota"
 
 
+class AIQuotaOwnKey(AIQuotaExceeded):
+    """The same, when the person may go on with their own key."""
+
+    key = "aierr.quota_own"
+
+
 class AITimeout(AIError):
     key = "aierr.timeout"
 
@@ -148,7 +154,7 @@ class OpenAICompatibleProvider:
                 status = response.status_code
                 if status == 200:
                     return self._parse(response, model)
-                if status in (401, 403):
+                if status in (401, 403) or (status == 400 and "api key" in response.text.lower()):  # 400 is what Gemini says
                     raise AIAuthError(f"status {status}")
                 if status not in _RETRYABLE_STATUS:
                     raise AIBadRequest(f"status {status}: {response.text[:200]}")

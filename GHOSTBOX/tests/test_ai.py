@@ -31,7 +31,7 @@ from app.integrations.ai_provider import (
     AIUnavailable,
 )
 from tests.conftest import OWNER_ID, PARTNER_ID, App, until
-from tests.crawler import press
+from tests.crawler import callback_buttons, press
 from tests.screens import button, last_menu, menu_text
 from tests.test_business import connect, dm_texts
 
@@ -140,7 +140,7 @@ async def test_auto_roast_answers_every_partner_message_until_unroast(app: App, 
 
 async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, fake_ai: FakeFactory) -> None:
     await app.owner.send("/menu")
-    for label in ("🤖 ИИ", "Настройки ИИ", "ключ"):
+    for label in ("🤖 ИИ", "Настройки ИИ", "Свой ИИ"):
         await app.owner.click(button(last_menu(app), label), message=last_menu(app))
     await app.owner.send(PERSONAL_KEY)
     key_message_id = (
@@ -425,3 +425,41 @@ async def test_an_answer_being_written_is_not_sent_after_switching_off(app: App,
     await chat.send("ау")
     await asyncio.sleep(0.1)
     assert not [m for m in chat.chat.messages if "Ответ от ИИ" in (m.text or "")]
+
+
+async def test_a_key_that_is_refused_is_not_kept(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "n:ai")
+    await app.owner.click(button(last_menu(app), "Свой ИИ"), message=last_menu(app))
+    fake_ai.provider.answer = AIAuthError("status 400")
+    await app.owner.send(PERSONAL_KEY)
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert "не принял" in app.env.chat(OWNER_ID).messages[-1].text
+    assert (await app.services.ai.view(user.id)).key_state == "shared"
+    fake_ai.provider.answer = AIRateLimited("status 429")
+    await app.owner.send(PERSONAL_KEY)  # still waiting for the key; the AI is only busy now
+    assert (await app.services.ai.view(user.id)).key_state == "own"
+
+
+async def test_the_own_key_is_offered_only_when_it_can_be_kept(app: App, fake_ai: FakeFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    monkeypatch.setattr(app.config, "free_ai_daily_requests", 0)
+    await app.services.settings.set(user.id, "pro.until", 1)
+    for available in (True, False):
+        if not available:
+            app.services.ai.secrets._fernet = None
+        with pytest.raises(AIQuotaExceeded) as error:
+            await app.services.ai.generate(user.id, system="", messages=[], purpose="test")
+        assert (error.value.key == "aierr.quota_own") is available
+        await app.owner.send("/menu")
+        await press(app, OWNER_ID, last_menu(app), "n:ai")
+        assert ("ai:key:" in callback_buttons(last_menu(app))) is available
+
+
+async def test_more_automatic_answers_on_ones_own_key(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert await app.services.ai.replies_per_chat(user.id) == 100
+    await app.services.ai.set_api_key(user.id, PERSONAL_KEY)
+    assert await app.services.ai.replies_per_chat(user.id) == 500
