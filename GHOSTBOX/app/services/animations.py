@@ -150,83 +150,8 @@ def fireworks() -> Iterable[Canvas]:
         yield canvas
 
 
-ROCKET = ("..rr..", ".wwww.", ".wkkw.", ".wwww.", "rwwwwr", "r....r")
-
-
-def rocket() -> Iterable[Canvas]:
-    dice = random.Random(3)
-    stars = ((0, 2), (8, 0), (1, 6), (9, 4), (0, 9), (8, 8))
-    ground = SIZE - 1
-    for step in range(43):
-        flight = max(0, step - 12)
-        canvas = _canvas(BLUE)
-        for row in range(SIZE):  # the higher, the darker: from the sky to space
-            if row < flight - 6:
-                canvas[row] = [BLACK] * SIZE
-        for x, y in stars:
-            row = (y + flight) % SIZE
-            if canvas[row][x] == BLACK:
-                canvas[row][x] = "⭐"
-        shake = 0 if step < 9 or flight > 3 else step % 2
-        top = max(1, ground - len(ROCKET) - flight * 0.5) if flight else ground - len(ROCKET)
-        if flight < 3:
-            canvas[ground] = [GREEN] * SIZE
-        if step < 9:
-            _put(canvas, 0, 0, "🔴🟡🟢"[step // 3])
-        else:
-            for row in range(3):
-                for column in range(2) if row else range(-1, 3):
-                    if row < 2 or dice.random() < 0.6:
-                        cell = dice.choice((YELLOW, ORANGE)) if row < 2 else RED
-                        _put(canvas, 4 + column, round(top) + 5 + row, cell)
-            if flight < 4:
-                for x in (0, 1, 8, 9):
-                    _put(canvas, x, ground - 1, WHITE if (x + step) % 2 else "💨")
-        _draw(canvas, 2 + shake, round(top), ROCKET)
-        yield canvas
-
-
-CAT = (
-    "o........o",
-    "oo......oo",
-    "oroooooroo",
-    "oooonnoooo",
-    "oooooooooo",
-    "oooooooooo",
-    "ooowrrwooo",
-    "oowwwwwwoo",
-    ".oowwwwoo.",
-    "..oooooo..",
-)
-
-
-def cat() -> Iterable[Canvas]:
-    for step in range(41):
-        canvas, happy = _canvas(), step >= 32
-        _draw(canvas, 0, 0, CAT)
-        canvas[2][8], canvas[2][7] = RED, ORANGE
-        look = step // 5 % 2
-        for eye in (1, 7):
-            if happy:
-                _draw(canvas, eye - (eye == 7), 4, (".k.", "k.k"))
-            elif step % 9 == 7:  # blinks
-                _draw(canvas, eye, 5, ("kk",))
-            else:
-                _draw(canvas, eye, 4, ("wk", "wk") if look else ("kw", "kw"))
-        if step % 12 in (3, 5):  # an ear twitches
-            canvas[0][0] = BLACK
-        if step % 12 in (9, 11):
-            canvas[0][9] = BLACK
-        if step % 10 in (2, 3, 4) or (happy and step % 2):  # licks its lips
-            _draw(canvas, 4, 8, ("rr",))
-        if happy:
-            _put(canvas, 3 + step % 2, (40 - step) % 3, "💗")
-            _put(canvas, 6 - step % 2, (41 - step) % 3, "💗")
-        yield canvas
-
-
 ANIMATIONS: dict[str, Callable[[], Iterable[Canvas]]] = {
-    "❤": heart, "🍩": donut, "🧊": cube, "🔥": fire, "💻": matrix, "🎆": fireworks, "🚀": rocket, "🐈": cat,
+    "❤": heart, "🍩": donut, "🧊": cube, "🔥": fire, "💻": matrix, "🎆": fireworks,
 }  # fmt: skip
 
 

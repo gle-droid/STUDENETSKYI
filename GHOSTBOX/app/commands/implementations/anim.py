@@ -24,8 +24,6 @@ PICTURES = {
     "🔥": "огонь костёр костер fire",
     "💻": "матрица хакер hacker matrix",
     "🎆": "салют фейерверк fireworks",
-    "🚀": "ракета rocket",
-    "🐈": "кот кошка cat",
 }
 NAMES = {name: emoji for emoji, names in PICTURES.items() for name in [emoji, *names.split()]}
 assert PICTURES.keys() == ANIMATIONS.keys()

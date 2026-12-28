@@ -58,17 +58,6 @@ def disc(cx: float, cy: float, rx: float, ry: float | None = None) -> Shape:
     return lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
 
 
-def poly(points: list[tuple[float, float]]) -> Shape:
-    def inside(x, y):
-        c = False
-        for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1], strict=True):
-            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-                c = not c
-        return c
-
-    return inside
-
-
 def shade(x: int, y: int, light: float) -> bool:
     return light * 16 > BAYER[y % 4][x % 4] + 0.5
 
@@ -80,7 +69,7 @@ def text(g: Grid) -> str:
     )
 
 
-FONT = {"0": "111101101101111", "1": "010110010010111", "2": "111001111100111", "3": "111001111001111"}
+FONT = {"0": "111101101101111", "1": "010110010010111"}
 
 
 def digit(g: Grid, ch: str, x: int, y: int, k: int = 1) -> None:
@@ -260,108 +249,6 @@ def fireworks() -> Iterable[Grid]:
         yield g
 
 
-def rocket() -> Iterable[Grid]:
-    r = random.Random(3)
-    stars = [(r.randrange(N), r.randrange(N)) for _ in range(16)]
-    for t in times(43):
-        g = blank()
-        fl = max(0, t - 12)
-        cx = C + ((round(t / STEP) % 2 - 0.5) if 9 <= t < 16 else 0)
-        for x, y in stars:
-            Y = (y + fl * 2.2) % N
-            if fl or Y < 38:
-                dot(g, x, Y)
-                (fl > 6) and dot(g, x, Y - 1)
-                (fl > 14) and dot(g, x, Y - 2)
-        top = max(5, 14 - fl * 0.8)
-
-        def body(x, y):
-            return 0 <= y - top <= 26 and abs(x - cx) <= 5.6 * min(1, ((y - top + 0.5) / 9) ** 0.7)
-
-        fill(g, lambda x, y: abs(x - cx) < 7.5 and top <= y < top + 27, 0)
-        fill(g, poly([(cx - 7, top + 17), (cx - 11.6, top + 22), (cx - 11.6, top + 31), (cx - 7, top + 26)]))
-        fill(g, poly([(cx + 7, top + 17), (cx + 11.6, top + 22), (cx + 11.6, top + 31), (cx + 7, top + 26)]))
-        fill(g, body)
-        fill(g, disc(cx, top + 11, 3.2), 0)
-        fill(g, disc(cx, top + 11, 1.3))
-        fill(g, lambda x, y: abs(x - cx) <= 5.6 and round(top + 18) == y, 0)
-        if t < 9:
-            digit(g, "321"[int(t // 3)], 2, 3, 3)
-        else:
-            L = (7 + (t % 3) * 1.5) if fl else 4
-            fill(
-                g,
-                lambda x, y: (
-                    top + 26.5 < y < top + 27 + L
-                    and abs(x - cx) <= 4.4 * max(0, 1 - (y - top - 26.5) / L) ** 0.6
-                    and not (y < top + 27 + L * 0.45 and abs(x - cx) < 1.8)
-                ),
-            )
-            if fl:
-                for k in range(3):
-                    fill(g, disc(cx + 2 * math.sin(t * 2 + k * 2), top + 39 + k * 4, 1.2 + k * 0.5))
-        if fl < 5:
-            for x in range(N):
-                g[47][x] = g[46][x] = 1
-            if t >= 9:
-                sp = (t - 8) * 1.5
-                for k in range(4):
-                    for sd in (-1, 1):
-                        fill(g, disc(cx + sd * (9 + k * 3.2 + sp * 0.5), 44 - (k % 2) * 2, 3 - k * 0.2))
-        yield g
-
-
-def cat() -> Iterable[Grid]:
-    for t in times(41):
-        g = blank()
-        happy = t >= 31
-        tw = 3 if int(t) % 13 in (4, 6) else 0
-        wag = math.sin(t * 0.75)
-        cx = 20
-        for i in range(60):  # tail
-            u = i / 59
-            X = 30 + 11 * math.sin(u * 1.9) + wag * 5 * u * u
-            Y = 44 - 25 * u
-            if i % 3 == 0:
-                fill(g, disc(X, Y, 2.1))
-        fill(g, disc(cx, 41, 12.5, 11))
-        fill(g, disc(cx, 19, 16.5, 13.2), 0)
-        fill(g, poly([(5, 17), (5.5 - tw * 0.6, 1 + tw), (18, 9)]))
-        fill(g, poly([(35, 17), (34.5, 1), (22, 9)]))
-        fill(g, disc(cx, 19, 15.4, 12.2))
-        fill(g, poly([(8, 12), (8 - tw * 0.4, 5 + tw), (13, 9)]), 0)
-        fill(g, poly([(32, 12), (32, 5), (27, 9)]), 0)
-        look = 1.6 * math.sin(t * 0.33)
-        for sx in (-6.5, 6.5):
-            ex = cx + sx
-            if happy:
-                for d in (0, 1):
-                    line(g, ex - 3, 19 + d, ex, 15.6 + d, 0)
-                    line(g, ex, 15.6 + d, ex + 3, 19 + d, 0)
-            elif int(t) % 11 == 8:
-                for d in (0, 1):
-                    line(g, ex - 3, 17 + d, ex + 3, 17 + d, 0)
-            else:
-                fill(g, disc(ex, 17, 3.7, 4.2), 0)
-                fill(g, disc(ex + look, 17, 1.4, 3))
-        fill(g, poly([(cx - 2, 22), (cx + 2.6, 22), (cx + 0.3, 25)]), 0)
-        line(g, cx, 24, cx, 26, 0)
-        line(g, cx, 26, cx - 3, 27.4, 0)
-        line(g, cx, 26, cx + 3, 27.4, 0)
-        for sd in (-1, 1):
-            for dy in (-1.8, 1.6):
-                line(g, cx + sd * 8, 24 + dy * 0.3, cx + sd * 15, 24 + dy, 0)
-                line(g, cx + sd * 16, 24 + dy, cx + sd * 20, 24 + dy * 1.7)
-        line(g, cx, 36, cx, 47, 0)
-        for sx in (-6, 6):
-            fill(g, disc(cx + sx, 46, 5, 2.6), 0)
-            fill(g, disc(cx + sx, 46.4, 4.2, 2))
-        if happy:
-            for k, x in enumerate((40, 44)):
-                fill(g, in_heart(x, 15 - (t - 31 + k * 4) % 10 * 1.2, 2.6))
-        yield g
-
-
 ANIMATIONS: dict[str, Callable[[], Iterable[Grid]]] = {
     "❤": heart,
     "🍩": donut,
@@ -369,8 +256,6 @@ ANIMATIONS: dict[str, Callable[[], Iterable[Grid]]] = {
     "🔥": fire,
     "💻": matrix,
     "🎆": fireworks,
-    "🚀": rocket,
-    "🐈": cat,
 }
 
 

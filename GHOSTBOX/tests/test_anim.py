@@ -47,10 +47,10 @@ def test_every_frame_of_dots_is_a_full_square_of_braille(emoji: str) -> None:
 async def test_the_word_emoji_makes_it_colourful(app: App) -> None:
     await connect(app)
     app.services.anim.frame_seconds = {"dots": 0, "emoji": 0}
-    await app.owner_in_business_chat().send(".anim кот эмодзи")
+    await app.owner_in_business_chat().send(".anim салют эмодзи")
     await finished(app)
     sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
-    assert [c.text for c in sent] == [frames("🐈")[0]] and not sent[0].entities
+    assert [c.text for c in sent] == [frames("🎆")[0]] and not sent[0].entities
 
 
 async def test_many_animations_at_once_go_slower(app: App) -> None:
@@ -114,7 +114,7 @@ async def test_one_at_a_time_and_stop(app: App) -> None:
     await app.owner_in_business_chat().send(".anim огонь")
     await asyncio.sleep(0.05)
     app.services.dispatcher._last_use.clear()
-    await app.owner_in_business_chat().send(".anim кот")
+    await app.owner_in_business_chat().send(".anim салют")
     assert "ещё идёт" in dm_texts(app)[-1]
     await app.owner_in_business_chat().send(".stop")
     assert not app.services.tasks.find(await owner_user_id(app))
