@@ -88,6 +88,7 @@ class AIRequest:
     messages: list[dict[str, str]]  # [{"role": "user"|"assistant", "content": "..."}]
     max_tokens: int
     temperature: float | None = None
+    retries: int | None = None  # None: as many as the provider is set to; 0 when another model can answer at once
 
 
 @dataclass(frozen=True)
@@ -186,7 +187,7 @@ class OpenAICompatibleProvider:
             _rename(payload, name, instead)
 
         delay = RETRY_DELAY
-        retries_left = self.max_retries
+        retries_left = self.max_retries if request.retries is None else request.retries
         error: AIError
         while True:
             try:

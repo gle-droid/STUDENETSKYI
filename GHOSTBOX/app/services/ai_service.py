@@ -10,9 +10,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -36,6 +37,7 @@ from app.integrations.ai_provider import (
     AIRateLimited,
     AIRefusal,
     AIRequest,
+    AIResponse,
     AITimeout,
     AIUnavailable,
     ProviderFactory,
@@ -112,6 +114,7 @@ class AIView:
     requests_a_day: int | None  # what this person may use; None: as many as they like
 
 
+REST, LONGEST_REST = 60, 3600  # seconds a model out of its limit is left alone; twice as long each time in a row
 OWN_KEY_REPLIES = 5  # times more automatic answers in a chat
 
 
@@ -131,6 +134,8 @@ class AIService:
         self._global_limit = asyncio.Semaphore(8)
         self._own_keys_limit = asyncio.Semaphore(24)  # a slow service of somebody's own does not hold up the others
         self._user_limits = KeyedLock(slots=2)
+        # By whose key it is (0: the bot's), service and model: until when it is left alone, and how many times in a row.
+        self._resting: RecentDict[tuple[int, str, str], tuple[float, int]] = RecentDict(2000)
         self._models: RecentDict[int, tuple[str, list[str]]] = RecentDict(500)  # by user: the service and what it has
 
     # ------------------------------------------------------------------ resolution
@@ -205,6 +210,7 @@ class AIService:
         messages: list[dict[str, str]],
         max_chars: int | None = None,
         purpose: str = "generic",
+        backups: bool = True,
     ) -> str:
         resolved = await self.resolve(user_id)
         if resolved is None:
@@ -220,15 +226,11 @@ class AIService:
             max_tokens=self.config.ai_max_tokens,
             temperature=CREATIVITY[resolved.creativity] if resolved.provider != "anthropic" else None,
         )
-        overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
         async with self._turn(user_id, own_key=resolved.own_key):
-            provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
             day = datetime.now(UTC).date()
             await self._reserve(user_id, day, own_key=resolved.own_key)
             try:
-                response = await asyncio.wait_for(provider.complete(request, model=resolved.model), timeout=overall_timeout)
-            except TimeoutError as exc:
-                raise AITimeout("overall timeout") from exc
+                response, resolved = await self._answer(user_id, request, resolved, backups=backups)
             except NOT_SPENT:
                 await self._correct_usage(user_id, day, requests=-1)
                 raise
@@ -248,6 +250,51 @@ class AIService:
             raise AIEmptyResponse("empty")
         text, _ = trim_to_sentence(text, limit)
         return text
+
+    async def _answer(self, user_id: int, request: AIRequest, first: ResolvedAI, *, backups: bool) -> tuple[AIResponse, ResolvedAI]:
+        """The answer and who gave it: while a model is out of its limit or does not work, the next one is asked at once."""
+        chain = [first, *self._backups(first)] if backups else [first]
+        payer = user_id if first.own_key else 0
+        now = time.monotonic()
+        if len(chain) > 1:
+            resting = {one: self._resting.get((payer, one.provider, one.model), (0.0, 0))[0] for one in chain}
+            chain = [one for one in chain if resting[one] <= now] or sorted(chain, key=lambda one: resting[one])
+        overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
+        reason: AIError | None = None
+        for one in chain:
+            place = (payer, one.provider, one.model)
+            provider = self.factory.get(ProviderSpec(one.provider, one.api_key, self._base_url(one)))
+            attempt = request if one is chain[-1] else replace(request, retries=0)
+            try:
+                response = await asyncio.wait_for(provider.complete(attempt, model=one.model), timeout=overall_timeout)
+            except TimeoutError as exc:
+                raise AITimeout("overall timeout") from exc
+            except NOT_SPENT as exc:
+                reason = reason or exc
+                if first.own_key and isinstance(exc, AIAuthError | AINoMoney):
+                    break  # it is the same key for all of them
+                if not isinstance(exc, AIBadRequest):
+                    times = self._resting.get(place, (0.0, 0))[1]
+                    self._resting[place] = (time.monotonic() + min(REST * 2**times, LONGEST_REST), min(times + 1, 10))
+                if one is not chain[-1]:
+                    logger.info("ai %s %s: %s, the next model is asked", one.provider, one.model, type(exc).__name__)
+            else:
+                self._resting.pop(place, None)
+                return response, one
+        assert reason is not None
+        raise reason
+
+    def _backups(self, first: ResolvedAI) -> list[ResolvedAI]:
+        """The bot's key: every backup there is a key for. One's own key: only models of the same service, on the same key."""
+        found = []
+        for backup in self.config.ai_backups:
+            service, _, model = backup.partition(":")
+            key = first.api_key if first.own_key and service == first.provider else None
+            if not first.own_key:
+                key = self.config.backup_key(service)
+            if key and (service, model) != (first.provider, first.model):
+                found.append(replace(first, provider=service, model=model, api_key=key))
+        return found
 
     @asynccontextmanager
     async def _turn(self, user_id: int, *, own_key: bool) -> AsyncIterator[None]:
@@ -396,7 +443,12 @@ class AIService:
         await self.set_model(user_id, model)
         try:
             await self.generate(
-                user_id, system="Reply with one word.", messages=[{"role": "user", "content": "ok?"}], max_chars=50, purpose="model_test"
+                user_id,
+                system="Reply with one word.",
+                messages=[{"role": "user", "content": "ok?"}],
+                max_chars=50,
+                purpose="model_test",
+                backups=False,
             )
         except (AIRateLimited, AIRefusal):
             return  # it is there and it works, only not at this moment

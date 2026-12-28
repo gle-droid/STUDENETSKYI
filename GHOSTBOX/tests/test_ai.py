@@ -11,6 +11,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import DeleteMessage, SendMessage, SendPhoto
 from aiogram.types import PhotoSize
 from cryptography.fernet import Fernet
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.database.models import AISettings
@@ -550,3 +551,80 @@ async def test_a_model_without_a_key_is_not_promised(app: App, fake_ai: FakeFact
     await app.owner.send("smart-1")
     assert "свой ключ" in menu_text(app)
     assert (await app.services.ai.view(user_id)).key_state == "shared"
+
+
+class Chain:
+    """Models that are out of their limit, and those that answer."""
+
+    def __init__(self, factory: FakeFactory, limited: set[str]) -> None:
+        self.limited, self.asked = limited, []
+        self.error: AIError = AIRateLimited("status 429")
+        factory.provider.complete = self.complete  # type: ignore[method-assign]
+
+    async def complete(self, request: AIRequest, *, model: str) -> AIResponse:
+        self.asked.append((model, request.retries))
+        if model in self.limited:
+            raise self.error
+        return AIResponse(text=f"from {model}", model=model, input_tokens=1, output_tokens=1)
+
+
+def with_backups(app: App) -> None:
+    app.config.ai_backups = ["groq:big", "mistral:no-key", "groq:small"]
+    app.config.ai_groq_api_key = SecretStr("gsk_backup")
+
+
+async def ask(app: App, user_id: int) -> str:
+    return await app.services.ai.generate(user_id, system="s", messages=[{"role": "user", "content": "hi"}])
+
+
+async def test_another_model_answers_when_the_limit_is_over(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    with_backups(app)
+    first = app.config.ai_model
+    chain = Chain(fake_ai, {first, "big"})
+    assert await ask(app, user.id) == "from small"
+    assert chain.asked == [(first, 0), ("big", 0), ("small", None)], "nobody waits for a limited model; one without a key is left out"
+    assert await app.services.ai.usage_today(user.id) == (1, 2), "one answer is one request"
+    chain.asked.clear()
+    assert await ask(app, user.id) == "from small"
+    assert [model for model, _ in chain.asked] == ["small"], "the limited ones have a rest"
+    app.services.ai._resting.clear()
+    chain.limited.clear()
+    assert await ask(app, user.id) == f"from {first}", "back to the first one after the rest"
+
+
+async def test_all_models_are_out_of_their_limits(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    with_backups(app)
+    Chain(fake_ai, {app.config.ai_model, "big", "small"})
+    for _ in range(2):
+        with pytest.raises(AIRateLimited):
+            await ask(app, user.id)
+    assert (await app.services.ai.usage_today(user.id))[0] == 0
+
+
+async def test_ones_own_key_changes_the_model_only_in_its_own_service(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app, "groq")
+    with_backups(app)
+    app.config.ai_backups.append("gemini:foreign")
+    chain = Chain(fake_ai, set())
+    await app.services.ai.try_model(user_id, "smart-1")
+    chain.limited = {"smart-1", "big", "small"}
+    fake_ai.keys.clear()
+    with pytest.raises(AIRateLimited):
+        await ask(app, user_id)
+    assert [model for model, _ in chain.asked[1:]] == ["smart-1", "big", "small"]
+    assert set(fake_ai.keys) == {PERSONAL_KEY}, "nobody else pays"
+    chain.asked.clear()
+    chain.error = AINoMoney("status 402")
+    app.services.ai._resting.clear()
+    with pytest.raises(AINoMoney):
+        await ask(app, user_id)
+    assert [model for model, _ in chain.asked] == ["smart-1"]
+    chain.asked.clear()
+    chain.error = AIBadRequest("status 404")
+    with pytest.raises(AIBadRequest):
+        await app.services.ai.try_model(user_id, "small")
+    assert [model for model, _ in chain.asked] == ["small"], "a check of a model is about this model"

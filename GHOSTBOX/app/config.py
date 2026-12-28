@@ -33,6 +33,9 @@ class ConfigError(RuntimeError):
     """Raised when the environment does not contain a usable configuration."""
 
 
+BACKUP_SERVICES = ("gemini", "groq", "mistral", "openrouter")  # those with a free limit
+
+
 class AIProviderName(StrEnum):
     NONE = "none"
     ANTHROPIC = "anthropic"
@@ -110,6 +113,20 @@ class Settings(BaseSettings):
     ai_daily_requests_per_user: int = Field(default=30, ge=0)
     ai_daily_requests_total: int = Field(default=500, ge=0)  # the provider's daily limit, only shown in /admin; 0 = hidden
     ai_daily_tokens_per_user: int = Field(default=300_000, ge=0)
+    # "service:model" that answer, in this order, while AI_MODEL is out of its limit. One without a key is left out.
+    ai_backups: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [
+            "gemini:gemini-3.1-flash-lite",
+            "gemini:gemini-3-flash-preview",
+            "gemini:gemini-3.5-flash",
+            "groq:openai/gpt-oss-120b",
+            "mistral:mistral-small-latest",
+            "openrouter:openrouter/free",
+        ]
+    )
+    ai_groq_api_key: SecretStr | None = None
+    ai_mistral_api_key: SecretStr | None = None
+    ai_openrouter_api_key: SecretStr | None = None
     ai_allowed_providers: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["anthropic", "openai", "gemini", "openai_compatible"]
     )
@@ -187,6 +204,16 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown providers {unknown}; valid: {sorted(valid)}")
         return providers
 
+    @field_validator("ai_backups", mode="before")
+    @classmethod
+    def _parse_backups(cls, value: object) -> list[str]:
+        backups = _split_strs(value)
+        for backup in backups:
+            service, _, model = backup.partition(":")
+            if service not in BACKUP_SERVICES or not model:
+                raise ValueError(f"'{backup}' is not service:model; services: {', '.join(BACKUP_SERVICES)}")
+        return backups
+
     @field_validator("bot_token")
     @classmethod
     def _check_token(cls, value: SecretStr) -> SecretStr:
@@ -215,7 +242,9 @@ class Settings(BaseSettings):
     def _empty_effort(cls, value: object) -> object:
         return None if value in ("", None) else value
 
-    @field_validator("ai_api_key", "encryption_key", "webhook_secret", mode="before")
+    @field_validator(
+        "ai_api_key", "ai_groq_api_key", "ai_mistral_api_key", "ai_openrouter_api_key", "encryption_key", "webhook_secret", mode="before"
+    )
     @classmethod
     def _empty_secret(cls, value: object) -> object:
         return None if value in ("", None) else value
@@ -282,10 +311,16 @@ class Settings(BaseSettings):
     def ai_enabled(self) -> bool:
         return self.ai_provider is not AIProviderName.NONE
 
+    def backup_key(self, service: str) -> str | None:
+        """The bot's own key for a service of `ai_backups`."""
+        secret = self.ai_api_key if service == self.ai_provider.value else getattr(self, f"ai_{service}_api_key", None)
+        return secret.get_secret_value() if secret is not None else None
+
     def secret_values(self) -> list[str]:
         """Secrets that must never appear in logs."""
         values = [self.bot_token.get_secret_value()]
-        for secret in (self.ai_api_key, self.encryption_key, self.webhook_secret):
+        backups = (self.ai_groq_api_key, self.ai_mistral_api_key, self.ai_openrouter_api_key)
+        for secret in (self.ai_api_key, *backups, self.encryption_key, self.webhook_secret):
             if secret is not None:
                 values.append(secret.get_secret_value())
         for address in (self.database_url, self.redis_url):
