@@ -17,6 +17,7 @@ from app.commands.implementations import (
     ghost,
     groups,
     humor,
+    info,
     letters,
     messages,
     mic,
@@ -45,6 +46,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     art.register(registry)
     messages.register(registry)
     stalk.register(registry)
+    info.register(registry)
     ghost.register(registry)
     burn.register(registry)
     groups.register(registry)

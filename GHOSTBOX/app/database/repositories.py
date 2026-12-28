@@ -394,6 +394,13 @@ class MessageRepo:
             query = query.limit(limit)
         return (await self.s.scalars(query)).all()
 
+    async def chat_totals(self, user_id: int, chat_id: int) -> tuple[int, int, datetime | None]:
+        """How many messages of a chat are saved, how many of them the owner wrote, and when the first one came."""
+        m = StoredMessage
+        query = select(func.count(m.id), func.count(m.id).filter(m.is_outgoing), func.min(m.timestamp))
+        total, own, first = (await self.s.execute(query.where(m.user_id == user_id, m.chat_id == chat_id))).one()
+        return total, own, first
+
     async def for_dossier(self, user_id: int, chat_id: int, limit: int) -> list[DossierRow]:
         """The newest messages of a chat, newest first."""
         m = StoredMessage
