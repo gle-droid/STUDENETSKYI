@@ -13,6 +13,7 @@ from app.database.database import Database
 from app.services.admin_stats import AdminStats
 from app.services.afk_service import AfkService
 from app.services.ai_service import AIService
+from app.services.anim_service import AnimService
 from app.services.antidelete_service import AntideleteService
 from app.services.archive_service import ArchiveService
 from app.services.audit import AuditLog
@@ -92,6 +93,7 @@ class Services:
     ai: AIService
     tasks: TaskManager
     spam: SpamService
+    anim: AnimService
     typing: TypingService
     echo: EchoService
     sokrat: SokratService
@@ -189,6 +191,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         ai=ai,
         tasks=tasks,
         spam=SpamService(bot, tasks, config, audit),
+        anim=AnimService(bot, tasks, audit),
         typing=TypingService(bot, tasks, config, audit),
         auto_answers=answers,
         echo=EchoService(modes, answers),

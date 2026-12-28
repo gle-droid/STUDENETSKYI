@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.commands.implementations import (
     afk,
     ai,
+    anim,
     antigif,
     antimat,
     art,
@@ -44,6 +45,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     mic.register(registry)
     sound.register(registry)
     art.register(registry)
+    anim.register(registry)
     messages.register(registry)
     stalk.register(registry)
     info.register(registry)

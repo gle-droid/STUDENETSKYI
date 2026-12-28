@@ -59,6 +59,7 @@ COMMON_WRONG = [
     (".help nope", usage("help")), (".help spam bull", usage("help")), (".help .roast", "feat.roast.desc"), (".help", "help.title"),
 ]  # fmt: skip
 PERSONAL_CASES = [
+    (".anim привет", usage("anim")), (".anim list", "anim.list"),
     (".echo x", usage("echo")), (".unecho", "echo.already_off"), (".echo", "echo.enabled"), (".unecho", "echo.disabled"),
     (".print 0", usage("print")), (".print 99999", usage("print")), (".print 5 5", usage("print")), (".unprint", "print.none"),
     (".unprint x", usage("unprint")), (".unroast", "roast.already_off"), (".unsokrat", "sokrat.already_off"),

@@ -425,6 +425,8 @@ async def on_business_edit(message: Message, bot: Bot, services: Services) -> No
 
 async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -> None:
     await turn.wait()
+    if message.sender_business_bot is not None and message.sender_business_bot.id == bot.id:
+        return  # a frame of `.anim`: nobody has edited anything
     info = await services.business.get(str(message.business_connection_id))
     if info is None or not info.is_enabled:
         return
