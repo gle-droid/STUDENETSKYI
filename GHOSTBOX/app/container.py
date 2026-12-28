@@ -48,7 +48,7 @@ from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
 from app.services.role_mode import RoleMode
 from app.services.say_service import SayService
-from app.services.settings_service import SettingsService
+from app.services.settings_service import MAX_CATCH_CHATS, SettingsService
 from app.services.sokrat_service import SokratService
 from app.services.sound_service import SoundService
 from app.services.spam_service import SpamService
@@ -121,16 +121,28 @@ class Services:
 
     async def antidelete_offered(self, user: User) -> bool:
         """Whether to show the button of anti-delete: it is off, and would work (the bot is paid)."""
-        return not (await self.settings.prefs(user.id)).antidelete_on and await self._paid(user)
+        return not (await self.settings.prefs(user.id)).antidelete_any and await self._paid(user)
 
-    async def catch_deleted(self, user: User, on: bool) -> bool:
-        """Switch anti-delete for all chats. False: it was not switched on, because without Pro it would catch nothing."""
+    async def catch_deleted(self, user: User, on: bool, chat_id: int | None = None) -> bool:
+        """Switch anti-delete for one chat or, without `chat_id`, for all. False: not switched on, without Pro it would catch nothing.
+
+        On in one chat means "not everywhere"; off in one chat while it is on everywhere switches it off everywhere.
+        """
         if on:
             if not await self._paid(user):
                 return False
             await self.switch.set(user.id, "antidelete", True)
-        await self.settings.set(user.id, "antidelete.enabled", on)
-        await self.audit.log(user.id, "antidelete", state=on)
+        if chat_id is None:
+            await self.settings.set_many(user.id, {"antidelete.enabled": on, "antidelete.chats": []})
+        else:
+
+            def change(chats: list[str]) -> list[str]:
+                rest = [chat for chat in chats if chat != str(chat_id)]
+                return [*rest, str(chat_id)][-MAX_CATCH_CHATS:] if on else rest
+
+            await self.settings.change(user.id, "antidelete.chats", change)
+            await self.settings.set(user.id, "antidelete.enabled", False)
+        await self.audit.log(user.id, "antidelete", state=on, chat_id=chat_id)
         return True
 
     async def _paid(self, user: User) -> bool:

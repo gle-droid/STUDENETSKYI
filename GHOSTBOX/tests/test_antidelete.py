@@ -13,6 +13,7 @@ from sqlalchemy import event, select
 
 from app.database.models import MediaFile, StoredMessage
 from app.i18n import t
+from app.keyboards.callbacks import ChatCb
 from app.services.archive_service import ArchiveRequest
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import callback_buttons, press
@@ -263,3 +264,102 @@ async def test_without_pro_it_is_not_said_to_be_on(app: App) -> None:
     await press(app, OWNER_ID, last_menu(app), "f:antidelete:on")
     assert not (await app.services.settings.prefs(user_id)).antidelete_on
     assert "Pro" in (app.env.calls.last(AnswerCallbackQuery).text or "")
+
+
+async def stored(app: App) -> int:
+    async with app.services.db.session() as s:
+        return len((await s.scalars(select(StoredMessage))).all())
+
+
+async def choose(app: App, action: str, chat_id: int = PARTNER_ID) -> None:
+    """`.antidelete` in the chat, then a button of the question that came to the DM."""
+    await app.owner_in_business_chat().send(".antidelete")
+    question = app.env.chat(OWNER_ID).messages[-1]
+    assert "Где ловить" in (question.text or "")
+    await press(app, OWNER_ID, question, ChatCb(action=action, chat_id=chat_id).pack())
+
+
+async def test_the_command_asks_where_and_catches_in_this_chat_only(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await partner_writes(app, "до выбора")
+    await choose(app, "catch_here")
+    assert "в чате «" in dm_texts(app)[-1] and "сейчас их: 1" in dm_texts(app)[-1]
+    prefs = await app.services.settings.prefs(user_id)
+    assert not prefs.antidelete_on and prefs.antidelete_in(PARTNER_ID) and prefs.keeps_in(PARTNER_ID)
+    assert not prefs.antidelete_in(555) and not prefs.keeps_in(555), "in the other chats nothing is kept"
+    await delete(app, await partner_writes(app, "секрет"))
+    await reported(app)
+    assert "секрет" in dm_texts(app)[-1] and await stored(app) == 1
+
+
+async def test_another_chat_is_neither_kept_nor_reported(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.services.settings.set(user_id, "antidelete.chats", ["555"])
+    await delete(app, await partner_writes(app, "секрет"))
+    await reported(app)
+    assert await stored(app) == 0 and not any("секрет" in text for text in dm_texts(app))
+    await app.services.settings.set(user_id, "storage.enabled", True)
+    await delete(app, await partner_writes(app, "архив"))
+    await reported(app)
+    assert await stored(app) == 1 and not any("архив" in text for text in dm_texts(app)), "kept for the archive only"
+
+
+async def test_from_all_chats_to_one_and_back(antidelete: App) -> None:
+    app = antidelete
+    user_id = await owner_user_id(app)
+    settings = app.services.settings
+    await choose(app, "catch_here")
+    prefs = await settings.prefs(user_id)
+    assert not prefs.antidelete_on and prefs.get("antidelete.chats") == [str(PARTNER_ID)]
+    await choose(app, "catch_all")
+    prefs = await settings.prefs(user_id)
+    assert prefs.antidelete_on and prefs.get("antidelete.chats") == [] and prefs.antidelete_in(555)
+    await choose(app, "catch_off")
+    assert not (await settings.prefs(user_id)).antidelete_any
+
+
+async def test_words_after_the_command_and_off_in_one_chat(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    owner, settings = app.owner_in_business_chat(), app.services.settings
+    await settings.set(user_id, "antidelete.chats", ["555"])
+    await owner.send(".antidelete тут")
+    assert (await settings.prefs(user_id)).get("antidelete.chats") == ["555", str(PARTNER_ID)]
+    await owner.send(".antidelete status")
+    assert "в выбранных чатах: 2" in dm_texts(app)[-1]
+    await owner.send(".antidelete off")
+    assert (await settings.prefs(user_id)).get("antidelete.chats") == ["555"], "the other chat goes on"
+    await owner.send(".antidelete все")
+    assert (await settings.prefs(user_id)).antidelete_on
+    await owner.send(".antidelete off")
+    assert not (await settings.prefs(user_id)).antidelete_any
+
+
+async def test_the_card_tells_about_chosen_chats_and_switches_them_off(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.services.settings.set(user_id, "antidelete.chats", [str(PARTNER_ID)])
+    await app.owner.send("/menu")
+    assert "s:catch:" not in callback_buttons(last_menu(app)), "the person has chosen already"
+    await press(app, OWNER_ID, last_menu(app), "n:functions")
+    await press(app, OWNER_ID, last_menu(app), "c:messages")
+    assert button(last_menu(app), "Антиудаление").style == "success"
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:show")
+    assert "в выбранных чатах: 1" in menu_text(app) and button(last_menu(app), "Ловить удалённые во всех чатах")
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:off")
+    assert not (await app.services.settings.prefs(user_id)).antidelete_any
+
+
+async def test_the_question_works_in_the_dm_and_refuses_a_foreign_chat_or_no_pro(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.owner.send(".antidelete")
+    question = app.env.chat(OWNER_ID).messages[-1]
+    assert "catch_here" not in str(question.reply_markup), "there is no chat to speak of"
+    await press(app, OWNER_ID, question, ChatCb(action="catch_here", chat_id=555).pack())
+    assert not (await app.services.settings.prefs(user_id)).antidelete_any
+    await app.services.settings.set(user_id, "pro.until", 1)
+    await press(app, OWNER_ID, question, ChatCb(action="catch_all").pack())
+    assert not (await app.services.settings.prefs(user_id)).antidelete_any

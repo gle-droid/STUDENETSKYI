@@ -103,7 +103,7 @@ async def privacy_screen(services: Services, user: User, lang: str, prefs: Prefs
         [_switch(lang, "privacy.btn_media", prefs.get("storage.media"), "media")],
         [btn(t(lang, "privacy.btn_retention", days=days), SetCb(key="retention").pack(), PRIMARY)],
         t(lang, "privacy.group_deleted"),
-        [_switch(lang, "privacy.btn_antidelete", prefs.antidelete_on, "antidelete")],
+        [_switch(lang, "privacy.btn_antidelete", prefs.antidelete_any, "antidelete")],
         [_switch(lang, "privacy.btn_edits", prefs.get("antidelete.edits"), "edits")],
         [_switch(lang, "privacy.btn_own", prefs.get("antidelete.own"), "own")],
         t(lang, "privacy.group_data"),
@@ -215,10 +215,13 @@ async def on_setting(
     edit = menu_message(callback)
 
     if key in TOGGLES:
-        if key == "antidelete" and not prefs.feature_on("antidelete"):
-            # Shown as "off" because the whole feature is off: turning it on here means both switches.
-            await services.switch.set(user.id, "antidelete", True)
-            new_value = await settings.set(user.id, TOGGLES[key], True)
+        if key == "antidelete":
+            new_value = not prefs.antidelete_any
+            if new_value and not prefs.feature_on("antidelete") and prefs.get("antidelete.chats"):
+                await services.switch.set(user.id, "antidelete", True)  # it was paused: the chosen chats are caught again
+            elif not await services.catch_deleted(user, new_value):
+                await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+                return
         else:
             new_value = await settings.toggle(user.id, TOGGLES[key])
         await services.audit.log(user.id, "setting", key=TOGGLES[key], value=new_value)

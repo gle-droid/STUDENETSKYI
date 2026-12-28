@@ -9,7 +9,7 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n import t
-from app.keyboards.callbacks import NavCb, SetCb
+from app.keyboards.callbacks import ChatCb, NavCb, SetCb
 
 SUCCESS = "success"  # green
 PRIMARY = "primary"  # blue
@@ -34,6 +34,19 @@ def renew_markup(lang: str) -> InlineKeyboardMarkup:
 def catch_button(lang: str) -> InlineKeyboardButton:
     """Switches anti-delete on for every chat of the bot."""
     return btn(t(lang, "antidelete.btn_on"), SetCb(key="catch").pack(), SUCCESS)
+
+
+def catch_markup(lang: str, chat_id: int | None, is_on: bool) -> InlineKeyboardMarkup:
+    """Under "where to catch deleted messages?". `chat_id`: the chat the command was written in."""
+
+    def choice(key: str, action: str, style: str | None = None) -> list[InlineKeyboardButton]:
+        return [btn(t(lang, key), ChatCb(action=action, chat_id=chat_id or 0).pack(), style)]
+
+    layout = [choice("antidelete.btn_here", "catch_here", SUCCESS)] if chat_id is not None else []
+    layout.append(choice("antidelete.btn_all", "catch_all", PRIMARY if layout else SUCCESS))
+    if is_on:
+        layout.append(choice("antidelete.btn_off", "catch_off"))
+    return InlineKeyboardMarkup(inline_keyboard=layout)
 
 
 def promo_markup(lang: str) -> InlineKeyboardMarkup:

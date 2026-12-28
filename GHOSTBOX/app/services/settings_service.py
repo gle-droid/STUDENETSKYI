@@ -110,6 +110,7 @@ def _auto(value: Any) -> dict[str, Any]:
 
 
 MAX_USED_CODES = 1000
+MAX_CATCH_CHATS = 1000
 
 
 @dataclass(frozen=True)
@@ -129,7 +130,8 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "storage.enabled": SettingDef(False, _bool),
         "storage.media": SettingDef(True, _bool),
         "storage.retention_days": SettingDef(config.message_retention_days, _int_range(1, 365)),
-        "antidelete.enabled": SettingDef(False, _bool),
+        "antidelete.enabled": SettingDef(False, _bool),  # in every chat
+        "antidelete.chats": SettingDef([], _str_list(MAX_CATCH_CHATS, 20)),  # or only in these, while it is not on everywhere
         "antidelete.edits": SettingDef(True, _bool),
         "antidelete.own": SettingDef(False, _bool),
         "antidelete.caught": SettingDef(0, _int_range(0, 2**31)),  # deleted messages of other people sent to the owner
@@ -186,12 +188,20 @@ class Prefs:
 
     @property
     def antidelete_on(self) -> bool:
+        """Deleted messages are caught in every chat."""
         return bool(self.get("antidelete.enabled")) and self.feature_on("antidelete")
 
     @property
-    def keeps_messages(self) -> bool:
+    def antidelete_any(self) -> bool:
+        """They are caught at least in one chat."""
+        return self.antidelete_on or (bool(self.get("antidelete.chats")) and self.feature_on("antidelete"))
+
+    def antidelete_in(self, chat_id: int) -> bool:
+        return self.antidelete_on or (str(chat_id) in self.get("antidelete.chats") and self.feature_on("antidelete"))
+
+    def keeps_in(self, chat_id: int) -> bool:
         """Messages are only saved for an archive or for the notices about deleted ones."""
-        return bool(self.get("storage.enabled")) or self.antidelete_on
+        return bool(self.get("storage.enabled")) or self.antidelete_in(chat_id)
 
 
 class SettingsService:

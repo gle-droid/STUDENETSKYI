@@ -9,37 +9,47 @@ from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
 from app.database.repositories import MessageRepo
+from app.keyboards.common import catch_markup
+from app.ui.texts import catch_done, catch_state
+
+WORDS = {
+    **dict.fromkeys(("here", "тут", "здесь"), "here"),
+    **dict.fromkeys(("all", "все", "on", "вкл"), "all"),
+    **dict.fromkeys(("off", "выкл"), "off"),
+    **dict.fromkeys(("status", "статус"), "status"),
+}
 
 
 def parse_antidelete(parsed: ParsedCommand) -> str:
     values = [t.value.lower() for t in parsed.tokens]
     if not values:
-        return "toggle"
-    if len(values) == 1 and values[0] in {"on", "off", "status", "вкл", "выкл", "статус"}:
-        return {"вкл": "on", "выкл": "off", "статус": "status"}.get(values[0], values[0])
-    raise UsageError("usage.onoff")
+        return "ask"
+    if len(values) == 1 and values[0] in WORDS:
+        return WORDS[values[0]]
+    raise UsageError("usage.antidelete")
 
 
 async def antidelete(ctx: CommandContext, action: str) -> None:
-    settings = ctx.services.settings
+    here = ctx.chat_id if ctx.is_business else None
     if action == "status":
         async with ctx.services.db.session() as s:
             count = await MessageRepo(s).count(ctx.user.id)
-        await ctx.reply(
-            ctx.t(
-                "antidelete.status",
-                state=ctx.t("on" if ctx.prefs.get("antidelete.enabled") else "off"),
-                count=count,
-                days=ctx.prefs.get("storage.retention_days"),
-            )
-        )
+        state = catch_state(ctx.lang, ctx.prefs)
+        await ctx.reply(ctx.t("antidelete.status", state=state, count=count, days=ctx.prefs.get("storage.retention_days")))
         return
-    if action == "toggle":
-        new_value = await settings.toggle(ctx.user.id, "antidelete.enabled")
-    else:
-        new_value = await settings.set(ctx.user.id, "antidelete.enabled", action == "on")
-    await ctx.services.audit.log(ctx.user.id, "antidelete", state=new_value)
-    await ctx.reply(ctx.t("antidelete.on" if new_value else "antidelete.off"))
+    if action == "ask" or (action == "here" and here is None):  # in the DM there is no "here"
+        text = ctx.t("antidelete.ask", state=catch_state(ctx.lang, ctx.prefs))
+        if here is None:
+            text += "\n\n" + ctx.t("antidelete.ask_dm")
+        await ctx.reply(text, reply_markup=catch_markup(ctx.lang, here, ctx.prefs.antidelete_any))
+        return
+    on = action != "off"
+    one_chat = here if action == "here" or (not on and not ctx.prefs.antidelete_on) else None
+    if not await ctx.services.catch_deleted(ctx.user, on, one_chat):
+        await ctx.reply(ctx.t("pro.required", price=ctx.services.config.pro_price_stars))
+        return
+    prefs = await ctx.services.settings.prefs(ctx.user.id)
+    await ctx.reply(catch_done(ctx.lang, prefs, on, ctx.chat_title if one_chat is not None else None))
 
 
 async def antichat(ctx: CommandContext, _: None) -> None:

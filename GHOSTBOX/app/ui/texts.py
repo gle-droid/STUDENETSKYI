@@ -33,7 +33,24 @@ def feature_enabled(prefs: Prefs, feature: Feature) -> bool:
 
 def feature_working(prefs: Prefs, feature: Feature) -> bool:
     """Anti-delete does nothing until the person switches it on; the other functions wait for their commands."""
-    return prefs.antidelete_on if feature.key == "antidelete" else feature_enabled(prefs, feature)
+    return prefs.antidelete_any if feature.key == "antidelete" else feature_enabled(prefs, feature)
+
+
+def catch_state(lang: str, prefs: Prefs) -> str:
+    """Where anti-delete works now."""
+    if prefs.antidelete_on:
+        return t(lang, "antidelete.state_on")
+    if prefs.antidelete_any:
+        return t(lang, "antidelete.state_some", count=len(prefs.get("antidelete.chats")))
+    return t(lang, "antidelete.state_off")
+
+
+def catch_done(lang: str, prefs: Prefs, on: bool, chat: str | None) -> str:
+    """What a switch of anti-delete has done; `prefs` are the new ones, `chat` is the title when it was about one chat."""
+    chosen = len(prefs.get("antidelete.chats"))
+    if on:
+        return t(lang, "antidelete.on") if chat is None else t(lang, "antidelete.here", chat=h(chat), count=chosen)
+    return t(lang, "antidelete.off_here", count=chosen) if prefs.antidelete_any else t(lang, "antidelete.off")
 
 
 def where_text(lang: str, registry: CommandRegistry, feature: Feature) -> str:
@@ -65,7 +82,7 @@ def feature_card(lang: str, registry: CommandRegistry, feature: Feature, prefs: 
     if not feature_enabled(prefs, feature):
         parts.append(t(lang, "card.state_off"))
     elif feature.key == "antidelete":
-        parts.append(t(lang, "antidelete.state_on" if prefs.antidelete_on else "antidelete.state_off"))
+        parts.append(catch_state(lang, prefs))
     parts.append(t(lang, f"feat.{feature.key}.desc"))
     specs = registry.commands_of(feature.key)
     commands = [f"• <code>{h(t(lang, f'cmd.{s.name}.syntax'))}</code> — {h(t(lang, f'cmd.{s.name}.short'))}" for s in specs]

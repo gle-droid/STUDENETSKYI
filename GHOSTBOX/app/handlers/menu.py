@@ -129,10 +129,10 @@ def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, detail
     )
     buttons = []
     if key == "antidelete":
-        if prefs.antidelete_on:
-            buttons.append([btn(t(lang, "antidelete.btn_off"), FeatCb(key=key, action="off").pack())])
-        else:
+        if not prefs.antidelete_on:
             buttons.append([btn(t(lang, "antidelete.btn_on"), FeatCb(key=key, action="on").pack(), SUCCESS)])
+        if prefs.antidelete_any:
+            buttons.append([btn(t(lang, "antidelete.btn_off"), FeatCb(key=key, action="off").pack())])
     elif services.switch.switchable(key):
         if feature_enabled(prefs, feature):
             buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack())])

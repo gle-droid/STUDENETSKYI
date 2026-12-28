@@ -60,7 +60,7 @@ async def test_without_the_right_nothing_is_deleted(app: App) -> None:
 
 async def test_own_deletion_is_not_reported_as_the_partner_deleting(app: App) -> None:
     await connect(app)
-    await app.owner_in_business_chat().send(".antidelete")
+    await app.owner_in_business_chat().send(".antidelete on")
     partner = app.partner_in_business_chat()
     await partner.send("первое")
     await partner.send("второе")
@@ -133,7 +133,7 @@ async def test_nothing_known_means_nothing_deleted(app: App) -> None:
 
 async def test_the_archive_helps_after_a_restart(app: App) -> None:
     await connect(app)
-    await app.owner_in_business_chat().send(".antidelete")
+    await app.owner_in_business_chat().send(".antidelete on")
     await app.partner_in_business_chat().send("раз")
     await app.partner_in_business_chat().send("два")
     app.services.context_cache.clear_owner(await owner_user_id(app))

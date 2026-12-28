@@ -25,7 +25,7 @@ from app.services.ghost_service import REPLY_TTL, ghost_markup, ghost_prompt_mar
 from app.services.one_mode_tip import answering_modes, tip
 from app.services.settings_service import Prefs
 from app.ui.screen import Screen
-from app.ui.texts import feature_title
+from app.ui.texts import catch_done, feature_title
 from app.utils.formatting import fmt_datetime, h, one_line, truncate
 
 router = Router(name="business_menu")
@@ -179,6 +179,16 @@ async def on_nav(callback: CallbackQuery, callback_data: NavCb, services: Servic
     await answer(callback, notice, show_alert=bool(notice))
 
 
+async def _catch(callback: CallbackQuery, services: Services, user: User, lang: str, on: bool, chat: Chat | None = None) -> None:
+    """The answer to "where to catch deleted messages?": everywhere, nowhere or in this chat."""
+    if not await services.catch_deleted(user, on, chat.chat_id if chat is not None else None):
+        await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+        return
+    prefs = await services.settings.prefs(user.id)
+    await replace_text(callback, catch_done(lang, prefs, on, chat_title(chat) if chat is not None else None))
+    await answer(callback)
+
+
 @router.callback_query(ChatCb.filter())
 async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Services, user: User, lang: str, prefs: Prefs) -> None:
     action, chat_id, page = callback_data.action, callback_data.chat_id, callback_data.page
@@ -198,9 +208,15 @@ async def on_chat(callback: CallbackQuery, callback_data: ChatCb, services: Serv
         await answer(callback)
         return
 
+    if action in {"catch_all", "catch_off"}:  # the question of `.antidelete`
+        await _catch(callback, services, user, lang, action == "catch_all")
+        return
     chat = await business.get_chat(user.id, chat_id)
     if chat is None:  # ownership check: only the user's own chats
         await answer(callback, t(lang, "err.not_found"), show_alert=True)
+        return
+    if action == "catch_here":
+        await _catch(callback, services, user, lang, True, chat)
         return
     if action == "allow_now":  # button under "chat not allowed" notice
         await business.set_chat_allowed(user.id, chat_id, True)

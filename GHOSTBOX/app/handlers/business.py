@@ -311,7 +311,7 @@ async def _replace(services: Services, bot: Bot, info: ConnectionInfo, user: Use
         await services.ghost.schedule_vanish(user.id, info, sent)
 
     async def failed() -> None:
-        if prefs.keeps_messages:
+        if prefs.keeps_in(message.chat.id):
             await _keep(services, info, message, True, with_media=bool(prefs.get("storage.media")))
         await services.ghost.schedule_vanish(user.id, info, message)
 
@@ -358,7 +358,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
             speaker.forget(user.id, message.chat.id)
         return  # not saved: something else takes its place
     services.context_cache.note_id(user.id, message.chat.id, message.message_id)
-    if prefs.keeps_messages:
+    if prefs.keeps_in(message.chat.id):
         await _keep(services, info, message, outgoing, with_media=bool(prefs.get("storage.media")))
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
@@ -451,10 +451,10 @@ async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -
     if text:
         services.context_cache.update_text(user.id, message.chat.id, message.message_id, text)
 
-    if prefs.keeps_messages:
+    if prefs.keeps_in(message.chat.id):
         result = await services.store.record_edit(user.id, message)
         turn.done()
-        notify = prefs.antidelete_on and prefs.get("antidelete.edits") and (not outgoing or prefs.get("antidelete.own"))
+        notify = prefs.antidelete_in(message.chat.id) and prefs.get("antidelete.edits") and (not outgoing or prefs.get("antidelete.own"))
         if result is not None and notify:
             await services.antidelete.notify_edited(
                 owner_telegram_id=user.telegram_id, lang=lang, chat_title=chat_title(message.chat), result=result
@@ -476,11 +476,11 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     services.context_cache.forget_ids(user.id, event.chat.id, event.message_ids)
     if not await services.pro.has_access(user.id, user.telegram_id):
         return
-    if not prefs.keeps_messages or not await services.business.is_chat_allowed(user.id, event.chat.id):
+    if not prefs.keeps_in(event.chat.id) or not await services.business.is_chat_allowed(user.id, event.chat.id):
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
     rows = [r for r in rows if not services.store.take_own_deletion(user.id, event.chat.id, r.message_id)]
-    if rows and prefs.antidelete_on:
+    if rows and prefs.antidelete_in(event.chat.id):
         if caught := sum(not r.is_outgoing for r in rows):
             await services.settings.change(user.id, "antidelete.caught", lambda now: now + caught)
         await services.antidelete.deleted(
