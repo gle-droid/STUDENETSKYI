@@ -22,6 +22,7 @@ from app.integrations.ai_provider import (
     AIBusy,
     AIEmptyResponse,
     AIError,
+    AINoMoney,
     AIQuotaExceeded,
     AIRateLimited,
     AIRefusal,
@@ -29,10 +30,11 @@ from app.integrations.ai_provider import (
     AIResponse,
     AITimeout,
     AIUnavailable,
+    for_text,
 )
 from tests.conftest import OWNER_ID, PARTNER_ID, App, until
 from tests.crawler import callback_buttons, press
-from tests.screens import button, last_menu, menu_text
+from tests.screens import button, buttons_of, last_menu, menu_text
 from tests.test_business import connect, dm_texts
 
 PERSONAL_KEY = "sk-personal-test-key-0123456789abcdef"
@@ -52,6 +54,7 @@ class FakeProvider:
     name = "fake"
 
     def __init__(self) -> None:
+        self.models = ["smart-1", "smart-2-mini", "text-embedding-3", *(f"zoo-{n:02}" for n in range(12))]
         self.requests: list[AIRequest] = []
         self.answer: AIResponse | AIError | None = None
 
@@ -60,6 +63,11 @@ class FakeProvider:
         if isinstance(self.answer, AIError):
             raise self.answer
         return self.answer or AIResponse(text="Ответ от ИИ. Всё работает.", model=model, input_tokens=10, output_tokens=5)
+
+    async def list_models(self) -> list[str]:
+        if isinstance(self.answer, AIError):
+            raise self.answer
+        return self.models
 
     async def close(self) -> None:
         return None
@@ -142,6 +150,7 @@ async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, 
     await app.owner.send("/menu")
     for label in ("🤖 ИИ", "Настройки ИИ", "Свой ИИ"):
         await app.owner.click(button(last_menu(app), label), message=last_menu(app))
+    await press(app, OWNER_ID, last_menu(app), "ai:svc:anthropic")
     await app.owner.send(PERSONAL_KEY)
     key_message_id = (
         max(m.message_id for m in app.env.chat(OWNER_ID).stored_messages() if m.text == PERSONAL_KEY)
@@ -153,7 +162,8 @@ async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, 
     async with app.services.db.session() as s:
         row = (await s.execute(select(AISettings))).scalar_one()
     assert row.api_key_encrypted and PERSONAL_KEY not in row.api_key_encrypted
-    assert "свой" in menu_text(app)
+    await app.owner.click(button(last_menu(app), "smart-1"), message=last_menu(app))
+    assert "свой" in menu_text(app) and "smart-1" in menu_text(app)
     await app.owner.send('.roast "проверка ключа"')
     assert fake_ai.keys[-1] == PERSONAL_KEY
 
@@ -248,10 +258,11 @@ async def test_zero_free_requests_mean_no_ai_without_pro(app: App, fake_ai: Fake
 async def test_a_picture_instead_of_the_key_is_explained(app: App, fake_ai: FakeFactory) -> None:
     await app.owner.send("/menu")
     await press(app, OWNER_ID, last_menu(app), "ai:key:")
+    await press(app, OWNER_ID, last_menu(app), "ai:svc:anthropic")
     await app.owner.send(None, fields={"photo": [PhotoSize(file_id="p", file_unique_id="p", width=1, height=1)]})
     assert t("ru", "ai.key_invalid") in dm_texts(app)[-1]
     await app.owner.send(PERSONAL_KEY)
-    assert "свой" in menu_text(app), "the question stays open"
+    assert "Ключ сохранён" in menu_text(app), "the question stays open"
 
 
 async def test_deleting_my_data_does_not_give_more_ai_requests(app: App, fake_ai: FakeFactory) -> None:
@@ -431,13 +442,18 @@ async def test_a_key_that_is_refused_is_not_kept(app: App, fake_ai: FakeFactory)
     await app.owner.send("/menu")
     await press(app, OWNER_ID, last_menu(app), "n:ai")
     await app.owner.click(button(last_menu(app), "Свой ИИ"), message=last_menu(app))
+    await press(app, OWNER_ID, last_menu(app), "ai:svc:openai")
     fake_ai.provider.answer = AIAuthError("status 400")
     await app.owner.send(PERSONAL_KEY)
     user = await app.services.users.get_by_telegram_id(OWNER_ID)
     assert "не принял" in app.env.chat(OWNER_ID).messages[-1].text
     assert (await app.services.ai.view(user.id)).key_state == "shared"
     fake_ai.provider.answer = AIRateLimited("status 429")
-    await app.owner.send(PERSONAL_KEY)  # still waiting for the key; the AI is only busy now
+    await app.owner.send(PERSONAL_KEY)
+    assert "сейчас не отвечает" in app.env.chat(OWNER_ID).messages[-1].text
+    assert (await app.services.ai.view(user.id)).key_state == "shared"
+    fake_ai.provider.answer = None
+    await app.owner.send(PERSONAL_KEY)  # still waiting for the key
     assert (await app.services.ai.view(user.id)).key_state == "own"
 
 
@@ -463,3 +479,74 @@ async def test_more_automatic_answers_on_ones_own_key(app: App, fake_ai: FakeFac
     assert await app.services.ai.replies_per_chat(user.id) == 100
     await app.services.ai.set_api_key(user.id, PERSONAL_KEY)
     assert await app.services.ai.replies_per_chat(user.id) == 500
+
+
+async def open_models(app: App, service: str = "openrouter") -> int:
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "ai:key:")
+    await press(app, OWNER_ID, last_menu(app), f"ai:svc:{service}")
+    await app.owner.send(PERSONAL_KEY)
+    return (await app.services.users.get_by_telegram_id(OWNER_ID)).id
+
+
+def labels(app: App) -> list[str]:
+    return [str(one.text) for one in buttons_of(last_menu(app))]
+
+
+async def test_any_model_of_the_service_can_be_chosen(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app)
+    assert "smart-1" in labels(app) and "text-embedding-3" not in labels(app) and "1/2" in labels(app)
+    resolved = await app.services.ai.resolve(user_id)
+    assert resolved is not None and not resolved.own_key and resolved.provider == "anthropic", "no model yet: the bot's AI answers"
+    await press(app, OWNER_ID, last_menu(app), "ai:models:1")
+    assert "zoo-11" in labels(app) and "smart-1" not in labels(app)
+    await app.owner.send("mini smart")
+    assert "smart-2-mini" in labels(app) and "smart-1" not in labels(app)
+    await app.owner.click(button(last_menu(app), "smart-2-mini"), message=last_menu(app))
+    resolved = await app.services.ai.resolve(user_id)
+    assert resolved is not None and (resolved.provider, resolved.model, resolved.own_key) == ("openrouter", "smart-2-mini", True)
+    await press(app, OWNER_ID, last_menu(app), "ai:model:")
+    await app.owner.send("company/new-model:free")  # not in the list
+    assert (await app.services.ai.resolve(user_id)).model == "company/new-model:free"
+    fake_ai.provider.answer = AINoMoney("status 402")
+    await press(app, OWNER_ID, last_menu(app), "ai:model:")
+    await app.owner.send("smart-1")
+    assert "закончились деньги" in menu_text(app)
+    assert (await app.services.ai.resolve(user_id)).model == "company/new-model:free", "the one that worked stays"
+    await app.services.ai.delete_api_key(user_id)
+    resolved = await app.services.ai.resolve(user_id)
+    assert resolved is not None and resolved.provider == "anthropic" and not resolved.own_key
+
+
+async def test_a_key_sent_too_early_is_deleted_and_its_service_is_seen(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "ai:key:")
+    await app.owner.send("some-key-without-a-known-beginning")
+    assert "Выбери сервис" in dm_texts(app)[-1]
+    await app.owner.send("gsk_0123456789abcdefghij")
+    texts = [message.text or "" for message in app.env.chat(OWNER_ID).stored_messages()]
+    assert not any("0123456789abcdefghij" in text or "without-a-known" in text for text in texts)
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert (await app.services.ai.view(user.id)).provider == "groq"
+
+
+async def test_a_key_never_goes_to_another_service(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app, "openai")
+    await app.services.ai.set_model(user_id, "smart-1")
+    await app.services.ai.set_provider(user_id, "gemini")
+    fake_ai.keys.clear()
+    resolved = await app.services.ai.resolve(user_id)
+    assert resolved is None or resolved.api_key != PERSONAL_KEY
+
+
+def test_the_models_that_write_texts() -> None:
+    models = ["gpt-5", "gpt-5-audio", "text-embedding-3", "whisper-1", "meta/llama-4:free", "gemini-3.5-flash-image", "claude-opus-5-5"]
+    assert for_text(models) == ["claude-opus-5-5", "gpt-5", "meta/llama-4:free"]
+
+
+async def test_a_model_without_a_key_is_not_promised(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app)
+    await app.services.ai.delete_api_key(user_id)
+    await app.owner.send("smart-1")
+    assert "свой ключ" in menu_text(app)
+    assert (await app.services.ai.view(user_id)).key_state == "shared"

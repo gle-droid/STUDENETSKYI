@@ -255,7 +255,8 @@ async def test_ones_own_ai_key_does_not_replace_pro(connected: App) -> None:
     app = connected
     app.services.secrets._fernet = Fernet(Fernet.generate_key())
     await app.owner.send("/menu")
-    await press(app, OWNER_ID, last_menu(app), "ai:key:")  # the question is open, and then Pro ends
+    await press(app, OWNER_ID, last_menu(app), "ai:key:")
+    await press(app, OWNER_ID, last_menu(app), "ai:svc:gemini")  # the question is open, and then Pro ends
     user_id = await pro_is_over(app)
     await app.owner.send("AIzaSy-a-key-of-my-own-0123456789")
     assert OVER in dm_texts(app)[-1]

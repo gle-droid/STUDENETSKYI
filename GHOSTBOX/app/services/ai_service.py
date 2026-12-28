@@ -19,25 +19,33 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import AIProviderName, Settings
 from app.database.database import Database
+from app.database.models import AISettings
 from app.database.repositories import AISettingsRepo, AIUsageRepo
 from app.integrations.ai_provider import (
+    KEY_PAGES,
     AIAuthError,
     AIBadRequest,
     AIBusy,
     AIEmptyResponse,
+    AIError,
+    AINoMoney,
     AINotConfigured,
+    AIProvider,
     AIQuotaExceeded,
     AIQuotaOwnKey,
     AIRateLimited,
+    AIRefusal,
     AIRequest,
     AITimeout,
     AIUnavailable,
     ProviderFactory,
     ProviderSpec,
+    for_text,
 )
 from app.utils.crypto import SecretBox, SecretBoxError, mask_secret
 from app.utils.formatting import trim_to_sentence
 from app.utils.locks import KeyedLock
+from app.utils.recent import RecentDict
 from app.utils.validators import is_valid_model_name
 
 logger = logging.getLogger(__name__)
@@ -52,10 +60,10 @@ LENGTHS = {"short": 500, "medium": 1200, "long": 2500}
 DEFAULT_CREATIVITY = "medium"
 DEFAULT_LENGTH = "long"
 # The provider did no work, so the request is given back to the user. A refusal, an empty answer or a timeout is not: those may be billed.
-NOT_SPENT = (AIAuthError, AIBadRequest, AIRateLimited, AIUnavailable)
+NOT_SPENT = (AIAuthError, AIBadRequest, AINoMoney, AIRateLimited, AIUnavailable)
 
 
-_DATA_TAG = re.compile(r"</?\s*(chat|messages)\b[^>]*>", re.IGNORECASE)
+_DATA_TAG = re.compile(r"</?\s*(chat|messages|samples|comebacks|similar|portrait|data)\b[^>]*>", re.IGNORECASE)
 
 
 def quoted(text: str) -> str:
@@ -121,7 +129,9 @@ class AIService:
         )
         self.pro = None  # ProService, set by the container: free users get fewer shared-key requests
         self._global_limit = asyncio.Semaphore(8)
+        self._own_keys_limit = asyncio.Semaphore(24)  # a slow service of somebody's own does not hold up the others
         self._user_limits = KeyedLock(slots=2)
+        self._models: RecentDict[int, tuple[str, list[str]]] = RecentDict(500)  # by user: the service and what it has
 
     # ------------------------------------------------------------------ resolution
     def allowed_providers(self) -> list[str]:
@@ -132,35 +142,47 @@ class AIService:
             row = await AISettingsRepo(s).get(user_id)
         default_provider = None if self.config.ai_provider is AIProviderName.NONE else self.config.ai_provider.value
         allowed = self.config.ai_allowed_providers
+        own_key = self._own_key(user_id, row)
+        if row and own_key:
+            provider = row.provider or default_provider
+            model = row.model or (self.config.ai_model if provider == default_provider else None)
+            if provider and model and (provider in KEY_PAGES or provider in allowed):
+                return self._resolved(row, provider, model, own_key, own=True)
+        # No key of their own, or no model chosen for it yet: the bot's AI answers.
         # A provider choice that is no longer allowed (its model and key go with it) falls back to the bot's default.
-        choice = row if row and (not row.provider or row.provider in allowed) else None
-        provider = (choice.provider if choice and choice.provider else None) or default_provider
+        choice = row if row and not own_key and row.provider in allowed else None
+        provider = (choice.provider if choice else None) or default_provider
         if not provider or provider not in allowed:
             return None
-        own_key: str | None = None
-        if choice and choice.api_key_encrypted:
-            try:
-                own_key = self.secrets.decrypt(choice.api_key_encrypted)
-            except SecretBoxError:
-                logger.warning("cannot decrypt personal AI key of user %s", user_id)
         # What the bot's owner pays for runs on the model they have chosen: anybody could name the most expensive one there is.
-        model = choice.model if choice and (own_key or provider != default_provider) else None
-        if model is None and provider == default_provider:
-            model = self.config.ai_model
+        model = self.config.ai_model if provider == default_provider else (choice.model if choice else None)
         if not model:
             return None
-        key = own_key
-        if key is None and self.config.ai_shared_key_enabled and provider == default_provider and self.config.ai_api_key:
+        key = None
+        if self.config.ai_shared_key_enabled and provider == default_provider and self.config.ai_api_key:
             key = self.config.ai_api_key.get_secret_value()
-        if provider in ("anthropic", "openai", "gemini") and not key:
+        if provider != "openai_compatible" and not key:
             return None
         if provider == "openai_compatible" and not self.config.ai_base_url:
             return None
+        return self._resolved(row, provider, model, key, own=False)
+
+    def _own_key(self, user_id: int, row: AISettings | None) -> str | None:
+        if row is None or not row.api_key_encrypted:
+            return None
+        try:
+            return self.secrets.decrypt(row.api_key_encrypted)
+        except SecretBoxError:
+            logger.warning("cannot decrypt personal AI key of user %s", user_id)
+            return None
+
+    @staticmethod
+    def _resolved(row: AISettings | None, provider: str, model: str, key: str | None, *, own: bool) -> ResolvedAI:
         return ResolvedAI(
             provider=provider,
             model=model,
             api_key=key,
-            own_key=own_key is not None,
+            own_key=own,
             creativity=creativity_label(row.temperature if row else None),
             length=length_label(row.max_tokens if row else None),
         )
@@ -199,7 +221,7 @@ class AIService:
             temperature=CREATIVITY[resolved.creativity] if resolved.provider != "anthropic" else None,
         )
         overall_timeout = self.config.ai_timeout * (self.config.ai_max_retries + 1) + 10
-        async with self._turn(user_id):
+        async with self._turn(user_id, own_key=resolved.own_key):
             provider = self.factory.get(ProviderSpec(resolved.provider, resolved.api_key, self._base_url(resolved)))
             day = datetime.now(UTC).date()
             await self._reserve(user_id, day, own_key=resolved.own_key)
@@ -228,14 +250,14 @@ class AIService:
         return text
 
     @asynccontextmanager
-    async def _turn(self, user_id: int) -> AsyncIterator[None]:
+    async def _turn(self, user_id: int, *, own_key: bool) -> AsyncIterator[None]:
         """A place among the requests being made now. Nobody queues for it longer than they would wait for an answer."""
         async with AsyncExitStack() as places:
             try:
                 async with asyncio.timeout(self.config.ai_timeout):
                     # The user's own limit comes first: a burst from one person waits in their queue, not in everyone's.
                     await places.enter_async_context(self._user_limits.of(user_id))
-                    await places.enter_async_context(self._global_limit)
+                    await places.enter_async_context(self._own_keys_limit if own_key else self._global_limit)
             except TimeoutError as exc:
                 raise AIBusy("no free place") from exc
             yield
@@ -287,7 +309,8 @@ class AIService:
             row = await AISettingsRepo(s).get(user_id)
         resolved = await self.resolve(user_id)
         default_provider = None if self.config.ai_provider is AIProviderName.NONE else self.config.ai_provider.value
-        provider = (row.provider if row and row.provider else None) or default_provider
+        chosen = row.provider if row and (row.api_key_encrypted or row.provider in self.config.ai_allowed_providers) else None
+        provider = chosen or default_provider
         masked = None
         if row and row.api_key_encrypted:
             try:
@@ -327,6 +350,7 @@ class AIService:
             if row.provider != provider:
                 row.provider = provider
                 row.model = None  # model names are provider-specific
+                row.api_key_encrypted = None  # and a key is never sent to another company
 
     async def set_model(self, user_id: int, model: str) -> None:
         model = model.strip()
@@ -335,6 +359,51 @@ class AIService:
         async with self.db.session() as s:
             row = await AISettingsRepo(s).get_or_create(user_id)
             row.model = model
+
+    def _provider(self, name: str, key: str) -> AIProvider:
+        return self.factory.get(ProviderSpec(name, key, self.config.ai_base_url if name == "openai_compatible" else None))
+
+    async def connect(self, user_id: int, provider: str, api_key: str) -> str:
+        """Keep a person's own key after the service has taken it. Returns the key with its middle hidden."""
+        if provider not in KEY_PAGES:
+            raise ValueError(provider)
+        self._check_key(api_key)
+        models = await self._provider(provider, api_key.strip()).list_models()
+        self._models[user_id] = (provider, for_text(models))
+        async with self.db.session() as s:
+            row = await AISettingsRepo(s).get_or_create(user_id)
+            row.provider, row.model = provider, None
+        return await self.set_api_key(user_id, api_key)
+
+    async def models(self, user_id: int) -> list[str]:
+        """What a person's own key may use; asked of the service once, so new models come by themselves."""
+        async with self.db.session() as s:
+            row = await AISettingsRepo(s).get(user_id)
+        key = self._own_key(user_id, row)
+        if row is None or key is None:
+            return []
+        provider = row.provider or self.config.ai_provider.value
+        known = self._models.get(user_id)
+        if known is None or known[0] != provider:
+            known = self._models[user_id] = (provider, for_text(await self._provider(provider, key).list_models()))
+        return known[1]
+
+    async def try_model(self, user_id: int, model: str) -> None:
+        """Choose a model if it answers; otherwise everything stays as it was, and the reason is raised."""
+        async with self.db.session() as s:
+            row = await AISettingsRepo(s).get(user_id)
+            before = row.model if row else None
+        await self.set_model(user_id, model)
+        try:
+            await self.generate(
+                user_id, system="Reply with one word.", messages=[{"role": "user", "content": "ok?"}], max_chars=50, purpose="model_test"
+            )
+        except (AIRateLimited, AIRefusal):
+            return  # it is there and it works, only not at this moment
+        except AIError:
+            async with self.db.session() as s:
+                (await AISettingsRepo(s).get_or_create(user_id)).model = before
+            raise
 
     async def set_creativity(self, user_id: int, label: str) -> None:
         async with self.db.session() as s:
@@ -346,12 +415,15 @@ class AIService:
             row = await AISettingsRepo(s).get_or_create(user_id)
             row.max_tokens = LENGTHS[label]
 
-    async def set_api_key(self, user_id: int, api_key: str) -> str:
-        api_key = api_key.strip()
+    def _check_key(self, api_key: str) -> None:
         if not self.secrets.available:
             raise SecretBoxError("no encryption key")
-        if not re.fullmatch(r"[A-Za-z0-9._:\-]{16,256}", api_key):
+        if not re.fullmatch(r"[A-Za-z0-9._:\-]{16,256}", api_key.strip()):
             raise ValueError("invalid key format")
+
+    async def set_api_key(self, user_id: int, api_key: str) -> str:
+        api_key = api_key.strip()
+        self._check_key(api_key)
         encrypted = self.secrets.encrypt(api_key)
         async with self.db.session() as s:
             row = await AISettingsRepo(s).get_or_create(user_id)
@@ -362,7 +434,7 @@ class AIService:
         async with self.db.session() as s:
             row = await AISettingsRepo(s).get(user_id)
             if row is not None:
-                row.api_key_encrypted = None
+                row.api_key_encrypted = row.provider = row.model = None
 
     async def reset(self, user_id: int) -> None:
         async with self.db.session() as s:

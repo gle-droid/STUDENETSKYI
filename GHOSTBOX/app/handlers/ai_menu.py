@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from hashlib import sha256
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 
 from app.container import Services
@@ -15,18 +17,19 @@ from app.handlers.common import answer, menu_message, start_refusal
 from app.handlers.menu import requests_today
 from app.handlers.states import AiInput
 from app.i18n import number, t
-from app.integrations.ai_provider import AIAuthError, AIError
+from app.integrations.ai_provider import KEY_PAGES, AIAuthError, AIError, service_of
 from app.keyboards.callbacks import AiCb, NavCb
-from app.keyboards.common import PRIMARY, back_button, btn, confirm_row
+from app.keyboards.common import PRIMARY, back_button, btn, confirm_row, pager, rows
 from app.services.ai_service import CREATIVITY, LENGTHS
 from app.ui.screen import Row, Screen
 from app.utils.crypto import SecretBoxError
 from app.utils.formatting import h, one_line, truncate
+from app.utils.validators import is_valid_model_name
 
 logger = logging.getLogger(__name__)
 router = Router(name="ai_menu")
 
-GEMINI_KEYS = "https://aistudio.google.com/apikey"
+MODELS_ON_PAGE = 8
 MODEL_EXAMPLES = {
     "anthropic": "claude-opus-5-5",
     "openai": "gpt-5",
@@ -66,6 +69,8 @@ async def ai_settings_screen(services: Services, user: User, lang: str, notice: 
     ]
     if view.provider:
         parts.insert(1, t(lang, "ai.spends"))
+    if view.key_state == "own" and not view.model:
+        parts.append(t(lang, "ai.no_model_yet"))
     if notice:
         parts.append(notice)
 
@@ -93,6 +98,80 @@ async def ai_settings_screen(services: Services, user: User, lang: str, notice: 
         [back_button(lang, "ai")],
     ]
     return Screen("ai_settings", "\n\n".join(parts), buttons)
+
+
+def services_screen(lang: str) -> Screen:
+    buttons = [btn(t(lang, f"ai.provider.{name}"), AiCb(action="svc", value=name).pack()) for name in KEY_PAGES]
+    return Screen("ai_settings", t(lang, "ai.services"), [*rows(buttons, 2), [btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())]])
+
+
+def key_screen(lang: str, service: str) -> Screen:
+    text = t(lang, "ai.key_howto", provider=t(lang, f"ai.provider.{service}"), about=t(lang, f"ai.about.{service}"))
+    buttons: list[Row] = [
+        [InlineKeyboardButton(text=t(lang, "ai.btn_key_get"), url=KEY_PAGES[service])],
+        [btn(t(lang, "ai.btn_other_service"), AiCb(action="key").pack())],
+        [btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())],
+    ]
+    return Screen("ai_settings", text, buttons)
+
+
+def short(model: str) -> str:
+    """For a button: its data has 64 bytes, and names of models are up to 128 characters long."""
+    return sha256(model.encode()).hexdigest()[:16]
+
+
+async def _models(services: Services, user: User) -> list[str]:
+    try:
+        return await services.ai.models(user.id)
+    except AIError as exc:
+        logger.info("no list of models for user %s: %s", user.id, type(exc).__name__)
+        return []
+
+
+async def models_screen(services: Services, user: User, lang: str, query: str = "", page: int = 0, notice: str = "") -> Screen:
+    """The models of the person's own key; with `query` only those that have these words in their names."""
+    view = await services.ai.view(user.id)
+    models = [name for name in await _models(services, user) if all(word in name.lower() for word in query.lower().split())]
+    page = min(page, max(0, (len(models) - 1) // MODELS_ON_PAGE))
+    text = t(lang, "ai.models", provider=provider_label(lang, view.provider), total=len(models))
+    if not models:
+        text = t(lang, "ai.model_prompt", example=MODEL_EXAMPLES.get(view.provider or "", "model-name"))
+    if query:
+        text += "\n\n" + t(lang, "ai.models_found", query=h(query))
+    if notice:
+        text += "\n\n" + notice
+    buttons: list[Row] = [
+        [btn(truncate(("✅ " if name == view.model else "") + name, 60), AiCb(action="pick", value=short(name)).pack())]
+        for name in models[page * MODELS_ON_PAGE : (page + 1) * MODELS_ON_PAGE]
+    ]
+    buttons += pager(lang, page, len(models), MODELS_ON_PAGE, lambda number: AiCb(action="models", value=str(number)))
+    if query:
+        buttons.append([btn(t(lang, "ai.btn_all_models"), AiCb(action="models").pack())])
+    buttons.append([btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())])
+    return Screen("ai_settings", text, buttons)
+
+
+async def _choose(services: Services, user: User, lang: str, model: str) -> str | None:
+    """None: the model answers and is chosen now. Otherwise the reason why it is not."""
+    if not (await services.ai.view(user.id)).own_model:  # the key has been deleted since the list was shown
+        return t(lang, "ai.model_own_key")
+    try:
+        await services.ai.try_model(user.id, model)
+    except AIError as exc:
+        return t(lang, "ai.model_refused", value=h(model), reason=t(lang, exc.key))
+    await services.audit.log(user.id, "ai.model_set")
+    return None
+
+
+async def _ask(
+    services: Services, callback: CallbackQuery, lang: str, state: FSMContext, waits_for: State | None, screen: Screen, **data: str
+) -> None:
+    """Show a question that may be answered with a message."""
+    await state.set_state(waits_for)
+    message = await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
+    if message is not None:
+        await state.update_data(menu_id=message.message_id, **data)
+    await answer(callback)
 
 
 @router.callback_query(NavCb.filter(F.to == "ai_settings"))
@@ -136,19 +215,38 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
         if action == "model" and not view.own_model:
             await answer(callback, t(lang, "ai.model_own_key"), show_alert=True)
             return
-        await state.set_state(AiInput.model if action == "model" else AiInput.api_key)
-        if action == "model":
-            text = t(lang, "ai.model_prompt", example=MODEL_EXAMPLES.get(view.provider or "", "model-name"))
-        else:
-            text = t(lang, "ai.key_gemini" if view.provider == "gemini" else "ai.key_prompt", provider=provider_label(lang, view.provider))
-        rows: list[Row] = [[btn(t(lang, "btn.cancel"), AiCb(action="cancel").pack())]]
-        if action == "key" and view.provider == "gemini":
-            rows.insert(0, [InlineKeyboardButton(text=t(lang, "ai.btn_key_get"), url=GEMINI_KEYS)])
-        screen = Screen("ai_settings", text, rows)
-        message = await services.ui.show(callback.from_user.id, lang, screen, edit=edit)
-        if message is not None:
-            await state.update_data(menu_id=message.message_id)
-        await answer(callback)
+        await state.clear()
+        screen = await models_screen(services, user, lang) if action == "model" else services_screen(lang)
+        # A key sent before a service is chosen must not stay in the chat either.
+        await _ask(services, callback, lang, state, AiInput.model if action == "model" else AiInput.api_key, screen)
+        return
+    elif action == "models":  # another page of the list, or all of it again
+        query = (await state.get_data()).get("query", "") if callback_data.value else ""
+        screen = await models_screen(services, user, lang, query, int(callback_data.value) if callback_data.value.isdecimal() else 0)
+        await _ask(services, callback, lang, state, AiInput.model, screen, query=query)
+        return
+    elif action == "svc":
+        if callback_data.value not in KEY_PAGES or not services.secrets.available:
+            await answer(callback)
+            return
+        if problem := await start_refusal(services, user, lang):
+            await answer(callback, problem, show_alert=True)
+            return
+        await _ask(services, callback, lang, state, AiInput.api_key, key_screen(lang, callback_data.value), service=callback_data.value)
+        return
+    elif action == "pick":
+        model = next((name for name in await _models(services, user) if short(name) == callback_data.value), None)
+        if model is None:  # an old message: the list is different now
+            await _ask(services, callback, lang, state, AiInput.model, await models_screen(services, user, lang))
+            return
+        await answer(callback, t(lang, "ai.testing"))
+        problem = await _choose(services, user, lang, model)
+        if problem is not None:
+            await _ask(services, callback, lang, state, AiInput.model, await models_screen(services, user, lang, notice=problem))
+            return
+        await state.clear()
+        notice = t(lang, "ai.model_done", value=h(model))
+        await services.ui.show(callback.from_user.id, lang, await ai_settings_screen(services, user, lang, notice), edit=edit)
         return
     elif action == "cancel":
         await state.clear()
@@ -195,28 +293,37 @@ async def on_ai(callback: CallbackQuery, callback_data: AiCb, services: Services
     await answer(callback, alert, show_alert=bool(alert))
 
 
-async def _finish_input(message: Message, services: Services, user: User, lang: str, state: FSMContext, notice: str) -> None:
-    data = await state.get_data()
-    await state.clear()
-    menu_id = data.get("menu_id")
+async def _finish_input(message: Message, services: Services, lang: str, state: FSMContext, screen: Screen, **data: str) -> None:
+    """The next screen instead of the one with the question."""
+    menu_id = (await state.get_data()).get("menu_id")
     if menu_id:
         try:
             await services.bot.delete_message(message.chat.id, menu_id)
         except TelegramBadRequest:
             pass
-    await services.ui.show(message.chat.id, lang, await ai_settings_screen(services, user, lang, notice))
+    shown = await services.ui.show(message.chat.id, lang, screen)
+    await state.update_data(menu_id=shown.message_id if shown is not None else None, **data)
 
 
 @router.message(AiInput.model, F.text)
 async def on_model(message: Message, services: Services, user: User, lang: str, state: FSMContext) -> None:
-    value = (message.text or "").strip()
-    try:
-        await services.ai.set_model(user.id, value)
-    except ValueError:
+    """The name of a model, or words to look for in the list."""
+    value = one_line((message.text or "").strip())[:128]
+    models = await _models(services, user)
+    if value not in models:
+        found = [name for name in models if all(word in name.lower() for word in value.lower().split())]
+        if found:
+            await _finish_input(message, services, lang, state, await models_screen(services, user, lang, value), query=value)
+            return
+    if not is_valid_model_name(value):
         await message.answer(t(lang, "ai.model_invalid") + "\n" + t(lang, "ai.cancel_hint"))
         return
-    await services.audit.log(user.id, "ai.model_set")
-    await _finish_input(message, services, user, lang, state, t(lang, "ai.model_done", value=h(value)))
+    if problem := await _choose(services, user, lang, value):  # not in the list, but the service may know it
+        await _finish_input(message, services, lang, state, await models_screen(services, user, lang, notice=problem), query="")
+        return
+    notice = t(lang, "ai.model_done", value=h(value))
+    await _finish_input(message, services, lang, state, await ai_settings_screen(services, user, lang, notice))
+    await state.clear()
 
 
 @router.message(AiInput.api_key)
@@ -231,8 +338,12 @@ async def on_api_key(message: Message, services: Services, user: User, lang: str
         await state.clear()
         await message.answer(problem)
         return
+    service = (await state.get_data()).get("service") or service_of(value)
+    if service is None:
+        await message.answer(t(lang, "ai.which_service") + "\n" + t(lang, "ai.cancel_hint"))
+        return
     try:
-        masked = await services.ai.set_api_key(user.id, value)
+        masked = await services.ai.connect(user.id, service, value)
     except SecretBoxError:
         await state.clear()
         await message.answer(t(lang, "ai.key_no_encryption"))
@@ -240,16 +351,11 @@ async def on_api_key(message: Message, services: Services, user: User, lang: str
     except ValueError:
         await message.answer(t(lang, "ai.key_invalid") + "\n" + t(lang, "ai.cancel_hint"))
         return
-    notice = t(lang, "ai.key_saved", masked=h(masked))
-    try:  # a real request: a wrong key is found out now, not in the middle of a talk
-        await services.ai.generate(
-            user.id, system="Reply with one word.", messages=[{"role": "user", "content": "ok?"}], max_chars=50, purpose="key_test"
-        )
-    except AIAuthError:
-        await services.ai.delete_api_key(user.id)
-        await message.answer(t(lang, "ai.key_refused") + "\n" + t(lang, "ai.cancel_hint"))
+    except AIError as exc:
+        reason = t(lang, "ai.key_refused" if isinstance(exc, AIAuthError) else "ai.key_not_checked", provider=provider_label(lang, service))
+        await message.answer(reason + "\n" + t(lang, "ai.cancel_hint"))
         return
-    except AIError as exc:  # the key may be right, only the AI is busy
-        notice += "\n⚠️ " + t(lang, exc.key)
     await services.audit.log(user.id, "ai.key_saved")
-    await _finish_input(message, services, user, lang, state, notice)
+    await state.set_state(AiInput.model)
+    notice = t(lang, "ai.key_saved", masked=h(masked))
+    await _finish_input(message, services, lang, state, await models_screen(services, user, lang, notice=notice), query="")

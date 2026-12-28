@@ -17,6 +17,7 @@ from app.integrations.ai_provider import (
     HOSTED_OPENAI_STYLE,
     AIAuthError,
     AIBadRequest,
+    AINoMoney,
     AIRateLimited,
     AIRefusal,
     AIRequest,
@@ -43,7 +44,7 @@ class Server:
         self.bodies: list[dict[str, object]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.bodies.append(json.loads(request.content))
+        self.bodies.append(json.loads(request.content or b"{}"))
         step = self.steps.pop(0) if len(self.steps) > 1 else self.steps[0]
         if isinstance(step, Exception):
             raise step
@@ -141,7 +142,7 @@ class ClaudeServer:
         self.bodies: list[dict[str, object]] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.bodies.append(json.loads(request.content))
+        self.bodies.append(json.loads(request.content or b"{}"))
         if isinstance(self.answer, Exception):
             raise self.answer
         return httpx2.Response(self.answer[0], json=self.answer[1])
@@ -200,3 +201,64 @@ async def test_every_failure_of_claude_is_an_ordinary_ai_error(
 def test_the_claude_sdk_is_loaded_only_when_it_is_used() -> None:
     code = "import sys, app.main; sys.exit('anthropic' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], cwd=BASE_DIR, timeout=30, check=False).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        (httpx.Response(200, json={"data": [{"id": "models/gemini-9"}, {"id": "gpt-5"}]}), ["gemini-9", "gpt-5"]),
+        (httpx.Response(200, json=[{"id": "llama"}]), ["llama"]),
+        (httpx.Response(200, json={"error": "?"}), AIUnavailable),
+        (httpx.Response(200, text="<html>"), AIUnavailable),
+        (httpx.Response(401), AIAuthError),
+        (httpx.Response(429, json={"error": {"code": "insufficient_quota"}}), AINoMoney),
+        (httpx.ConnectError("no route"), AIUnavailable),
+    ],
+)
+async def test_the_list_of_models(reply: object, expected: list[str] | type[Exception]) -> None:
+    provider = Server(reply).provider(0)
+    if isinstance(expected, list):
+        assert await provider.list_models() == expected
+    else:
+        with pytest.raises(expected):
+            await provider.list_models()
+
+
+async def test_an_empty_account_is_not_asked_again() -> None:
+    server = Server(httpx.Response(429, json={"error": {"code": "insufficient_quota"}}))
+    with pytest.raises(AINoMoney):
+        await server.provider(2).complete(REQUEST, model="m")
+    assert len(server.bodies) == 1
+
+
+async def test_a_model_that_takes_no_temperature_is_asked_without_it() -> None:
+    no_temperature = httpx.Response(400, json={"error": {"message": "Unsupported value: 'temperature' does not support 0.9"}})
+    other_name = httpx.Response(400, json={"error": {"message": "Use 'max_completion_tokens' instead of 'max_tokens'."}})
+    server = Server(no_temperature, other_name, answer())
+    provider = server.provider(0)
+    provider.max_tokens_param = "max_tokens"
+    assert (await provider.complete(REQUEST, model="new")).text == "ok"
+    await provider.complete(REQUEST, model="new")
+    assert len(server.bodies) == 4, "it is known the next time"
+    assert "temperature" not in server.bodies[3] and server.bodies[3]["max_completion_tokens"] == 50
+    await provider.complete(REQUEST, model="old")
+    assert server.bodies[4]["temperature"] == 0.9
+
+
+async def test_a_refusal_about_something_else_is_final() -> None:
+    server = Server(httpx.Response(400, json={"error": {"message": "temperature"}}))
+    with pytest.raises(AIBadRequest):
+        await server.provider(0).complete(REQUEST, model="m")
+    assert len(server.bodies) == 2
+
+
+async def test_openrouter_shows_its_list_to_everybody_so_the_key_is_checked() -> None:
+    models = httpx.Response(200, json={"data": [{"id": "a/b"}]})
+    for key, accepted in ((httpx.Response(200, json={"data": {}}), True), (httpx.Response(401), False)):
+        provider = Server(models, key).provider(0)
+        provider.name = "openrouter"
+        if accepted:
+            assert await provider.list_models() == ["a/b"]
+        else:
+            with pytest.raises(AIAuthError):
+                await provider.list_models()

@@ -114,7 +114,7 @@ AI_PROVIDER=anthropic
 AI_API_KEY=...
 AI_MODEL=claude-opus-5-5
 ```
-ChatGPT: `AI_PROVIDER=openai`, `AI_MODEL=gpt-5`. Gemini: `AI_PROVIDER=gemini`, `AI_MODEL=gemini-3.5-flash-lite`. Или любой OpenAI-совместимый API: `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=...`, `AI_MODEL=...`. Личный ключ любого из провайдеров можно ввести прямо в боте (раздел «ИИ»).
+ChatGPT: `AI_PROVIDER=openai`, `AI_MODEL=gpt-5`. Gemini: `AI_PROVIDER=gemini`, `AI_MODEL=gemini-3.5-flash-lite`. Или любой OpenAI-совместимый API: `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=...`, `AI_MODEL=...`. Личный ключ можно ввести прямо в боте (раздел «ИИ»): Gemini, OpenRouter, OpenAI, Claude, DeepSeek, Grok, Groq или Mistral, с любой текстовой моделью этого сервиса. `AI_ALLOWED_PROVIDERS` на личные ключи не влияет.
 
 Для Claude по умолчанию включён серверный фолбэк при отказе модели (`AI_ANTHROPIC_FALLBACKS=true`). Пользователи могут указать свой ключ в меню «🤖 ИИ», если задан `ENCRYPTION_KEY`. Ключ хранится зашифрованным, а сообщение с ним бот сразу удаляет. Другую модель можно выбрать только со своим ключом: на ключе бота всегда работает `AI_MODEL`. Есть дневные лимиты на пользователя: `AI_DAILY_REQUESTS_PER_USER` и `AI_DAILY_TOKENS_PER_USER`.
 
