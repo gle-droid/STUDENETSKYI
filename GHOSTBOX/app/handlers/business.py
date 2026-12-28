@@ -27,6 +27,7 @@ from app.container import Services
 from app.database.models import User
 from app.handlers.recordings import remake
 from app.handlers.stop_word import stop_spam_on_request
+from app.handlers.subscribe import subscribe_buttons
 from app.i18n import count, t
 from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
@@ -93,7 +94,11 @@ async def on_connection(connection: BusinessConnection, services: Services) -> N
     if change.created or change.enabled_changed:
         await services.audit.log(user.id, "business.connected", rights=[k for k, v in info.rights.items() if v])
         text = t(lang, "biz.event_connected", rights=rights_lines(lang, info))
-        if await services.channel.allows(user.telegram_id) and await services.pro.start_trial(user.id):
+        if not await services.channel.allows(user.telegram_id, ask_again=True):
+            days = count(lang, "day", services.config.pro_trial_days)
+            text += "\n\n" + (t(lang, "sub.left_trial", days=days) if await services.pro.trial_waits(user.id) else t(lang, "sub.left"))
+            menu = InlineKeyboardMarkup(inline_keyboard=subscribe_buttons(services, lang))
+        elif await services.pro.start_trial(user.id):
             await services.audit.log(user.id, "pro.trial")
             text += "\n\n" + t(lang, "pro.trial_started", days=count(lang, "day", services.config.pro_trial_days))
         if await services.antidelete_offered(user):

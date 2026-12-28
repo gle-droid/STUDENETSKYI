@@ -128,3 +128,20 @@ async def test_the_link_of_a_promo_code_waits_for_the_subscription(app: App, sub
     assert user is not None
     days = (await app.services.pro.until(user.id) - time.time()) / 86400
     assert round(days) == app.config.pro_trial_days + 7
+
+
+async def test_whoever_connects_before_subscribing_is_told_what_is_left(app: App, subscribers: set[int]) -> None:
+    """One in five new people connected the bot, read that all was ready, and never got the trial."""
+    await app.owner_in_business_chat().enable_business_connection()
+    said = [m for m in app.env.chat(OWNER_ID).messages if "Бот подключён" in (m.text or "")][-1]
+    assert "подпишись на канал" in (said.text or "").lower() and "бесплатны 3 дня" in (said.text or "")
+    assert said.reply_markup is not None
+    assert any(b.url == app.services.channel.url for row in said.reply_markup.inline_keyboard for b in row)
+    check = next(b for row in said.reply_markup.inline_keyboard for b in row if b.callback_data == "n:sub_check")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    assert user is not None and not await app.services.pro.is_pro(user.id)
+
+    subscribers.add(OWNER_ID)
+    await app.owner.click(check, message=said)
+    assert await app.services.pro.is_pro(user.id)
+    assert "бесплатно на 3 дня" in menu_text(app, OWNER_ID)

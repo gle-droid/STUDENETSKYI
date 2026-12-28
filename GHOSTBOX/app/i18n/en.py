@@ -612,6 +612,8 @@ STRINGS: dict[str, str] = {
     "sub.btn_open": "📢 Open channel",
     "sub.btn_check": "✅ I subscribed",
     "sub.not_found": "Subscription not found. Subscribe to the channel and tap again.",
+    "sub.left_trial": "📢 <b>One step left:</b> join the channel and tap “I subscribed”. Then every feature is free for {days}.",
+    "sub.left": "📢 <b>One step left:</b> join the channel and tap “I subscribed”. The bot does not work without it.",
     "sub.thanks": "✅ Thanks for subscribing!",
     "sub.required_alert": "Subscribe to the GHOSTBOX channel first.",
     "sub.required": "📢 To use GHOSTBOX, subscribe to the channel: {url}",
