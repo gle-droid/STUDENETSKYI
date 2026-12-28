@@ -44,6 +44,7 @@ from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
 from app.services.promo_service import PromoNews
+from app.services.recap_service import RecapService
 from app.services.rhyme_service import RhymeMode
 from app.services.roast_mode import AutoRoastService
 from app.services.roast_service import RoastService
@@ -82,6 +83,7 @@ class Services:
     burn: BurnService
     afk: AfkService
     keywords: KeywordService
+    recap: RecapService
     rhyme_mode: RhymeMode
     role_mode: RoleMode
     twin_mode: TwinMode
@@ -166,6 +168,7 @@ class Services:
         await self.burn.shutdown()
         await self.antidelete.shutdown()
         await self.tasks.shutdown()
+        await self.recap.save()
         await self.store.stop_workers()
         await self.ai.close()
         await self.sound.close()
@@ -195,6 +198,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         return await business.active_for_user(user_id) is not None
 
     pro.connected = connected
+    recap = RecapService(bot, db, settings, business, pro)
     answers = AutoAnswers()
     sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
     roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)
@@ -224,6 +228,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         burn=BurnService(bot, modes),
         afk=AfkService(bot, settings, users, answers, audit),
         keywords=KeywordService(settings, answers),
+        recap=recap,
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
         twin_mode=twin_mode,
@@ -252,8 +257,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         antidelete=AntideleteService(bot, store, archive, audit),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
-        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit, pro),
-        retention=RetentionService(db, config, store, settings, archive),
+        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit, pro, recap),
+        retention=RetentionService(db, config, store, settings, archive, recap),
         maintenance=MaintenanceService(bot, db, config, disk),
         payment_restore=PaymentRestore(bot, db, pro, config),
         admin_stats=AdminStats(db, config.default_timezone),

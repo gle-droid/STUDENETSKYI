@@ -164,6 +164,18 @@ class ChatSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
+class ChatDay(Base):
+    """How much was written in a chat in one day, for `.recap`: only numbers and emoji, no messages."""
+
+    __tablename__ = "chat_days"
+    __table_args__ = (Index("ix_chat_days_day", "day"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    numbers: Mapped[dict[str, Any]] = mapped_column(JSONObject, default=dict)
+
+
 class StoredMessage(Base):
     """A copy of a message GHOSTBOX received (only when storage is enabled by the user)."""
 

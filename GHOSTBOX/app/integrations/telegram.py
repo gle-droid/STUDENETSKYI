@@ -40,7 +40,7 @@ from aiogram.methods import (
     TelegramMethod,
 )
 from aiogram.methods.base import TelegramType
-from aiogram.types import FSInputFile, InlineKeyboardMarkup, Message, MessageEntity
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputFile, Message, MessageEntity
 
 from app.i18n import t
 
@@ -227,6 +227,12 @@ class ChatSender:
                 **self._bc(),
             ),
             max_flood_wait=self.max_flood_wait if max_flood_wait is None else max_flood_wait,
+        )
+
+    async def send_photo(self, photo: InputFile | str) -> Message:
+        return await call_with_retry(
+            lambda: self.bot.send_photo(chat_id=self.chat_id, photo=photo, request_timeout=UPLOAD_TIMEOUT, **self._bc()),
+            max_flood_wait=self.max_flood_wait,
         )
 
     async def send_action(self, action: str = "typing") -> None:

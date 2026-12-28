@@ -21,6 +21,7 @@ from app.commands.implementations import (
     letters,
     messages,
     mic,
+    recap,
     say,
     sound,
     stalk,
@@ -45,6 +46,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     sound.register(registry)
     art.register(registry)
     anim.register(registry)
+    recap.register(registry)
     messages.register(registry)
     stalk.register(registry)
     ghost.register(registry)

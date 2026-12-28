@@ -14,8 +14,9 @@ from app.database.repositories import ChatRepo, MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.i18n import count, number, t
 from app.keyboards.callbacks import AiCb, CatCb, FeatCb, NavCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, catch_button, rows
+from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, catch_button, rows, toggle
 from app.services.ai_service import AIView
+from app.services.recap_service import RECAP
 from app.services.settings_service import Prefs
 from app.ui.screen import Fold, Row, Screen
 from app.ui.texts import (
@@ -140,6 +141,8 @@ def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, detail
             buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack())])
         else:
             buttons.append([btn(t(lang, "card.btn_enable"), FeatCb(key=key, action="on").pack(), SUCCESS)])
+    if key == RECAP and prefs.feature_on(RECAP):
+        buttons.append([toggle(t(lang, "recap.btn_weekly"), prefs.get("recap.weekly"), FeatCb(key=key, action="weekly").pack())])
     buttons.append([back_button(lang, CatCb(cat=feature.category.value))])
     return Screen(feature.category.value, feature_card(lang, services.registry, feature, prefs), buttons, fold)
 
@@ -229,6 +232,10 @@ async def on_feature(callback: CallbackQuery, callback_data: FeatCb, services: S
             return
         prefs = await services.settings.prefs(user.id)
         notice = t(lang, "antidelete.caught_on" if action == "on" else "antidelete.caught_off")
+    elif key == RECAP and action == "weekly":
+        on = await services.settings.toggle(user.id, "recap.weekly")
+        prefs = await services.settings.prefs(user.id)
+        notice = t(lang, "recap.weekly_on" if on else "recap.weekly_off")
     elif action in {"on", "off"}:
         enabled = await services.switch.set(user.id, key, action == "on")
         if enabled is None:

@@ -83,11 +83,12 @@ PRIVATE_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin",
+        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "recap",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
 BUSINESS_CASES = [
+    (".recap x", usage("recap")), (".recap", "recap.few"),
     *COMMON_WRONG, *PERSONAL_CASES, (".print", "print.started"), (".unprint", "print.stopped"),
     (".roast", "roast.enabled"), (".unroast", "roast.disabled"), (".meme", "meme.enabled"), (".unmeme", "meme.disabled"),
     (".unmeme", "meme.already_off"), (".meme x", usage("meme")), (".bull", "bull.auto_on_pro"), (".unbull", "bull.auto_off"),
@@ -115,7 +116,7 @@ GROUP_CASES = [
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del",
+        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del", "recap",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),

@@ -160,6 +160,8 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "ref.count": SettingDef(0, _int_range(0, 2**31)),  # people this user invited
         "ref.days": SettingDef(0, _int_range(0, 2**31)),  # Pro days earned by invites
         "code.used": SettingDef([], _str_list(MAX_USED_CODES, 32)),  # promo codes this user has had
+        "recap.weekly": SettingDef(True, _bool),  # on Sunday evening the owner gets the card of the busiest chat
+        "recap.told": SettingDef("", _start_payload),  # the last Sunday it was sent
         "start.pending": SettingDef("", _start_payload),  # a /start link opened before subscribing
     }
 
@@ -281,6 +283,7 @@ class SettingsService:
             "ref.count",
             "ref.days",
             "code.used",
+            "recap.told",
             "bull.custom",
             "sound.custom",
             "auto",

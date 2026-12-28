@@ -362,6 +362,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.afk.owner_wrote(user.id, user.telegram_id, prefs, lang, message)
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
+    if not message.sender_business_bot:
+        await services.recap.count(user.id, prefs, message, outgoing)
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
         for speaker in (services.role_mode, services.twin_mode):
             speaker.forget(user.id, message.chat.id)

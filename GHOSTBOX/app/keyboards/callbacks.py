@@ -71,6 +71,13 @@ class GhostCb(CallbackData, prefix="gh"):
     message_id: Id
 
 
+class RecapCb(CallbackData, prefix="rc"):
+    """Under the weekly card."""
+
+    action: str  # send / off
+    chat_id: Id = 0
+
+
 class CodeCb(CallbackData, prefix="pc"):
     """A promo code in the admin section."""
 

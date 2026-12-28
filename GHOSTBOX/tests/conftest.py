@@ -259,6 +259,7 @@ async def app(config: Settings, db: Database, trial_from_start: bool) -> AsyncIt
         print_menu,
         private,
         pro,
+        recap,
         settings,
         start,
         subscribe,
@@ -278,6 +279,7 @@ async def app(config: Settings, db: Database, trial_from_start: bool) -> AsyncIt
         menu,
         business_menu,
         print_menu,
+        recap,
         groups,
         private,
     ]

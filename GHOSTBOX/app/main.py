@@ -133,6 +133,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         print_menu,
         private,
         pro,
+        recap,
         start,
         subscribe,
     )
@@ -167,6 +168,7 @@ def configure_dispatcher(dp: Dispatcher, services: Services, throttle: ThrottleM
         menu.router,
         business_menu.router,
         print_menu.router,
+        recap.router,
         groups.router,
         private.router,
     )
@@ -224,6 +226,8 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     scheduler.add_job(services.ghost.process_vanish, "interval", seconds=15, id="vanish")
     scheduler.add_job(services.afk.end_in_time, "interval", seconds=30, id="afk")
     scheduler.add_job(services.pro.stop_unpaid, "interval", seconds=30, args=[services.tasks, services.users], id="unpaid")
+    scheduler.add_job(services.recap.save, "interval", seconds=30, id="recap_save")
+    scheduler.add_job(services.recap.weekly, "interval", minutes=10, id="recap_weekly")
     scheduler.add_job(services.maintenance.check_disk, "interval", minutes=10, id="disk")
     scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup")
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind")

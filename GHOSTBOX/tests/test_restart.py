@@ -31,7 +31,8 @@ VALUES = {  # a value different from the default for every setting
     "afk": {"since": 5, "until": 6, "reason": "сплю", "chats": {"7": ["Марина", 2, True]}},
     "pro.until": 2_000_000_000, "pro.trial_used": True, "pro.reminded_soon": 5, "pro.reminded_end": 6, "promo.told": "2027-01-01",
     "promo.off": True, "ref.by": 3, "ref.rewarded": True,
-    "ref.count": 4, "ref.days": 8, "start.pending": "ref_7", "code.used": ["GHOST"], "ui.simple": True, "ui.simple_offered": True,
+    "ref.count": 4, "ref.days": 8, "start.pending": "ref_7", "recap.weekly": False, "recap.told": "2027-01-03",
+    "code.used": ["GHOST"], "ui.simple": True, "ui.simple_offered": True,
 }  # fmt: skip
 
 

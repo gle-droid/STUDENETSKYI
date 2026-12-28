@@ -30,6 +30,7 @@ from app.services.context_cache import ContextCache
 from app.services.feature_switch import FeatureSwitch
 from app.services.message_store import MessageStore
 from app.services.pro_service import ProService
+from app.services.recap_service import RecapService
 from app.services.settings_service import SettingsService
 from app.services.task_manager import TaskManager
 from app.services.user_service import UserService
@@ -55,10 +56,12 @@ class PrivacyService:
     cache: ContextCache
     audit: AuditLog
     pro: ProService
+    recap: RecapService
 
     async def clear_archive(self, user_id: int, chat_id: int | None = None) -> int:
         count = await self.store.clear_user(user_id, chat_id)
         await self.modes.erase_twin(user_id, chat_id)  # it keeps phrases of the owner
+        await self.recap.erase(user_id, chat_id)
         if chat_id is None:
             self.cache.clear_owner(user_id)
         else:
@@ -95,6 +98,7 @@ class PrivacyService:
                 if usage:
                     counted = {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}
                     s.add(AIUsage(user_id=fresh.id, day=today, **counted))
+        await self.recap.erase(user_id)  # what was still in the memory
         self.users.forget(user_id)
         self.settings.forget(user_id)
         self.modes.forget_user(user_id)
@@ -110,11 +114,12 @@ class RetentionService:
     store: MessageStore
     settings: SettingsService
     archive: ArchiveService
+    recap: RecapService
 
     async def run(self) -> dict[str, int]:
         """Hourly job: remove what is too old or belongs to nobody, and ask again for the files Telegram did not give."""
         now = datetime.now(UTC)
-        stats = {"messages": 0, "logs": 0, "tasks": 0, "mutes": 0, "members": 0, "ai_days": 0, "tmp": 0, "orphans": 0}
+        stats = {"messages": 0, "logs": 0, "tasks": 0, "mutes": 0, "members": 0, "ai_days": 0, "tmp": 0, "orphans": 0, "recap": 0}
         chosen = await self.settings.of_everyone("storage.retention_days")
         async with self.db.session() as s:
             oldest = await MessageRepo(s).oldest_by_user()
@@ -133,6 +138,7 @@ class RetentionService:
             stats["mutes"] = await ModerationRepo(s).purge_finished(long_ago)
             stats["members"] = await GroupMemberRepo(s).purge_silent(long_ago)
             stats["ai_days"] = await AIUsageRepo(s).purge_older_than(long_ago.date())
+        stats["recap"] = await self.recap.purge()
         stats["tmp"] = await self.archive.purge_tmp()
         stats["orphans"] = await self.store.delete_orphans()
         if any(stats.values()):
