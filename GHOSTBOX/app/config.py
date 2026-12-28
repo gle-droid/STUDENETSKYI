@@ -44,6 +44,12 @@ class AIProviderName(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
 
 
+def _check_service_model(value: str) -> None:
+    service, _, model = value.partition(":")
+    if service not in BACKUP_SERVICES or not model:
+        raise ValueError(f"'{value}' is not service:model; services: {', '.join(BACKUP_SERVICES)}")
+
+
 def _split_ints(value: object) -> list[int]:
     if value is None or value == "":
         return []
@@ -124,6 +130,8 @@ class Settings(BaseSettings):
             "openrouter:openrouter/free",
         ]
     )
+    # "service:model" that writes like a person better than AI_MODEL, but slower: .twin asks it first. Empty = AI_MODEL.
+    ai_twin_model: str = "gemini:gemini-3-flash-preview"
     ai_groq_api_key: SecretStr | None = None
     ai_mistral_api_key: SecretStr | None = None
     ai_openrouter_api_key: SecretStr | None = None
@@ -209,10 +217,15 @@ class Settings(BaseSettings):
     def _parse_backups(cls, value: object) -> list[str]:
         backups = _split_strs(value)
         for backup in backups:
-            service, _, model = backup.partition(":")
-            if service not in BACKUP_SERVICES or not model:
-                raise ValueError(f"'{backup}' is not service:model; services: {', '.join(BACKUP_SERVICES)}")
+            _check_service_model(backup)
         return backups
+
+    @field_validator("ai_twin_model")
+    @classmethod
+    def _check_twin_model(cls, value: str) -> str:
+        if value := value.strip():
+            _check_service_model(value)
+        return value
 
     @field_validator("bot_token")
     @classmethod

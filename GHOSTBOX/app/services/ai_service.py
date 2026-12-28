@@ -134,6 +134,7 @@ class AIService:
         self._global_limit = asyncio.Semaphore(8)
         self._own_keys_limit = asyncio.Semaphore(24)  # a slow service of somebody's own does not hold up the others
         self._user_limits = KeyedLock(slots=2)
+        self.lively_timeout = 30.0
         # By whose key it is (0: the bot's), service and model: until when it is left alone, and how many times in a row.
         self._resting: RecentDict[tuple[int, str, str], tuple[float, int]] = RecentDict(2000)
         self._models: RecentDict[int, tuple[str, list[str]]] = RecentDict(500)  # by user: the service and what it has
@@ -211,6 +212,7 @@ class AIService:
         max_chars: int | None = None,
         purpose: str = "generic",
         backups: bool = True,
+        lively: bool = False,
     ) -> str:
         resolved = await self.resolve(user_id)
         if resolved is None:
@@ -230,7 +232,7 @@ class AIService:
             day = datetime.now(UTC).date()
             await self._reserve(user_id, day, own_key=resolved.own_key)
             try:
-                response, resolved = await self._answer(user_id, request, resolved, backups=backups)
+                response, resolved = await self._answer(user_id, request, resolved, backups=backups, lively=lively)
             except NOT_SPENT:
                 await self._correct_usage(user_id, day, requests=-1)
                 raise
@@ -251,9 +253,17 @@ class AIService:
         text, _ = trim_to_sentence(text, limit)
         return text
 
-    async def _answer(self, user_id: int, request: AIRequest, first: ResolvedAI, *, backups: bool) -> tuple[AIResponse, ResolvedAI]:
-        """The answer and who gave it: while a model is out of its limit or does not work, the next one is asked at once."""
+    async def _answer(
+        self, user_id: int, request: AIRequest, first: ResolvedAI, *, backups: bool, lively: bool
+    ) -> tuple[AIResponse, ResolvedAI]:
+        """The answer and who gave it: while a model is out of its limit or does not work, the next one is asked at once.
+
+        `lively`: on the bot's key, the model that writes like a person is asked before the usual one.
+        """
         chain = [first, *self._backups(first)] if backups else [first]
+        slow = self._with_key(first, self.config.ai_twin_model) if lively and not first.own_key else None
+        if slow is not None:
+            chain = [slow, *(one for one in chain if one != slow)]
         payer = user_id if first.own_key else 0
         now = time.monotonic()
         if len(chain) > 1:
@@ -265,10 +275,15 @@ class AIService:
             place = (payer, one.provider, one.model)
             provider = self.factory.get(ProviderSpec(one.provider, one.api_key, self._base_url(one)))
             attempt = request if one is chain[-1] else replace(request, retries=0)
+            hurry = one is slow and one is not chain[-1]
             try:
-                response = await asyncio.wait_for(provider.complete(attempt, model=one.model), timeout=overall_timeout)
+                timeout = self.lively_timeout if hurry else overall_timeout
+                response = await asyncio.wait_for(provider.complete(attempt, model=one.model), timeout=timeout)
             except TimeoutError as exc:
-                raise AITimeout("overall timeout") from exc
+                if not hurry:
+                    raise AITimeout("overall timeout") from exc
+                logger.info("ai %s %s: too slow, the next model is asked", one.provider, one.model)
+                self._resting[place] = (time.monotonic() + REST, 0)
             except NOT_SPENT as exc:
                 reason = reason or exc
                 if first.own_key and isinstance(exc, AIAuthError | AINoMoney):
@@ -286,15 +301,17 @@ class AIService:
 
     def _backups(self, first: ResolvedAI) -> list[ResolvedAI]:
         """The bot's key: every backup there is a key for. One's own key: only models of the same service, on the same key."""
-        found = []
-        for backup in self.config.ai_backups:
-            service, _, model = backup.partition(":")
-            key = first.api_key if first.own_key and service == first.provider else None
-            if not first.own_key:
-                key = self.config.backup_key(service)
-            if key and (service, model) != (first.provider, first.model):
-                found.append(replace(first, provider=service, model=model, api_key=key))
-        return found
+        found = (self._with_key(first, backup) for backup in self.config.ai_backups)
+        return [one for one in found if one is not None and one != first]
+
+    def _with_key(self, first: ResolvedAI, name: str) -> ResolvedAI | None:
+        """The model "service:model" paid for by the same side as `first`; None: there is no key for it."""
+        service, _, model = name.partition(":")
+        if first.own_key:
+            key = first.api_key if service == first.provider else None
+        else:
+            key = self.config.backup_key(service)
+        return replace(first, provider=service, model=model, api_key=key) if key and model else None
 
     @asynccontextmanager
     async def _turn(self, user_id: int, *, own_key: bool) -> AsyncIterator[None]:

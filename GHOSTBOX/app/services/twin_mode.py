@@ -307,7 +307,9 @@ class TwinMode(SokratService):
     async def _new_portrait(self, user_id: int, samples: list[str], pairs: list[Exchange]) -> str:
         data = f"<data>\n{quoted(chr(10).join(samples))}\n\n{shown(pairs[-FOR_PORTRAIT:])}\n</data>"
         messages = [{"role": "user", "content": data}]
-        return await self.ai.generate(user_id, system=PORTRAIT_PROMPT, messages=messages, max_chars=PORTRAIT_CHARS, purpose="twin_portrait")
+        return await self.ai.generate(
+            user_id, system=PORTRAIT_PROMPT, messages=messages, max_chars=PORTRAIT_CHARS, purpose="twin_portrait", lively=True
+        )
 
     async def _generate(self, user_id: int, key: tuple[int, int], batch: list[CachedMessage]) -> str:
         if answer := bot_question_answer(batch):
@@ -344,7 +346,7 @@ class TwinMode(SokratService):
             "Напиши новый живой ответ по смыслу последних сообщений собеседника, в манере владельца."
         )
         messages = [{"role": "user", "content": prompt}]
-        text = await self.ai.generate(user_id, system=rules, messages=messages, max_chars=REPLY_CHARS + 600, purpose="twin")
+        text = await self.ai.generate(user_id, system=rules, messages=messages, max_chars=REPLY_CHARS + 600, purpose="twin", lively=True)
         if not (answer := only_answer(text)):
             raise AIEmptyResponse("only notes")
         return answer[:REPLY_CHARS]

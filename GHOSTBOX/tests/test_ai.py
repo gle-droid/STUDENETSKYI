@@ -558,11 +558,14 @@ class Chain:
 
     def __init__(self, factory: FakeFactory, limited: set[str]) -> None:
         self.limited, self.asked = limited, []
+        self.slow: set[str] = set()
         self.error: AIError = AIRateLimited("status 429")
         factory.provider.complete = self.complete  # type: ignore[method-assign]
 
     async def complete(self, request: AIRequest, *, model: str) -> AIResponse:
         self.asked.append((model, request.retries))
+        if model in self.slow:
+            await asyncio.sleep(5)
         if model in self.limited:
             raise self.error
         return AIResponse(text=f"from {model}", model=model, input_tokens=1, output_tokens=1)
@@ -628,3 +631,42 @@ async def test_ones_own_key_changes_the_model_only_in_its_own_service(app: App, 
     with pytest.raises(AIBadRequest):
         await app.services.ai.try_model(user_id, "small")
     assert [model for model, _ in chain.asked] == ["small"], "a check of a model is about this model"
+
+
+async def test_the_twin_asks_a_livelier_model_first(app: App, fake_ai: FakeFactory) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    with_backups(app)
+    app.config.ai_twin_model = "groq:lively"
+    first = app.config.ai_model
+    chain = Chain(fake_ai, set())
+
+    async def twin() -> str:
+        return await app.services.ai.generate(
+            user.id, system="s", messages=[{"role": "user", "content": "hi"}], purpose="twin", lively=True
+        )
+
+    assert await twin() == "from lively"
+    assert await ask(app, user.id) == f"from {first}", "the others stay on the fast one"
+    chain.limited = {"lively"}
+    assert await twin() == f"from {first}"
+    app.services.ai._resting.clear()
+    app.services.ai.lively_timeout = 0.01
+    chain.limited = set()
+    chain.slow = {"lively"}
+    assert await twin() == f"from {first}", "nobody waits for a slow one"
+    app.services.ai._resting.clear()
+    app.config.ai_groq_api_key = None
+    chain.asked.clear()
+    assert await twin() == f"from {first}"
+    assert [model for model, _ in chain.asked] == [first], "no key: it is left out"
+
+
+async def test_ones_own_model_answers_for_the_twin_too(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app, "groq")
+    with_backups(app)
+    app.config.ai_twin_model = "groq:lively"
+    await app.services.ai.try_model(user_id, "smart-1")
+    Chain(fake_ai, set())
+    text = await app.services.ai.generate(user_id, system="s", messages=[{"role": "user", "content": "hi"}], lively=True)
+    assert text == "from smart-1"
