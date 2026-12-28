@@ -76,7 +76,7 @@ PRIVATE_CASES = [
     (".unmic", "mic.already_off_here"), (".mic рация", "mic.on_here"), (".unmic", "mic.off_here"), (".print", "print.no_chats"),
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
-        "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "info", "mute", "unmute", "antimat", "unantimat",
+        "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin",
     )],
@@ -88,8 +88,7 @@ BUSINESS_CASES = [
     (".unmeme", "meme.already_off"), (".meme x", usage("meme")), (".bull", "bull.auto_on_pro"), (".unbull", "bull.auto_off"),
     (".unbull", "bull.auto_not_on"), (".unghost", "ghost.not_on"), (".ghost 5s", usage("ghost")), (".ghost 48h", usage("ghost")),
     (".ghost 0", usage("ghost")), (".ghost", "ghost.on"), (".ghost 5m", "ghost.vanish_on"), (".unghost", "ghost.off"),
-    (".stalk", "stalk.not_enough"),
-    (".info x", usage("info")), (".unstalk", "stalk.not_on"), (".mute 0m", usage("mute")), (".mute @someone 1h", usage("mute")),
+    (".stalk", "stalk.not_enough"), (".unstalk", "stalk.not_on"), (".mute 0m", usage("mute")), (".mute @someone 1h", usage("mute")),
     (".unmute", "bmute.not_on"), (".mute 1h", "bmute.done"), (".unmute", "bmute.off"), (".mute", "bmute.done"), (".unmute", "bmute.off"),
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
     (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif он", "antigif.on"), (".antigif", "antigif.on_all"),
@@ -109,7 +108,7 @@ GROUP_CASES = [
     *COMMON_WRONG,
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
-        "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "info", "antimat", "unantimat",
+        "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del",
     )],

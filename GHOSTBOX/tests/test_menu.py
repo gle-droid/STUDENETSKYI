@@ -109,7 +109,7 @@ async def test_every_function_is_in_a_section(app: App) -> None:
     assert sum(len(registry.features(category)) for category in CATEGORY_ORDER) == len(registry.features())
     assert [feature.key for feature in registry.features(Category.FONTS)] == ["font", "flip", "zalgo", "morze"]
     assert [feature.key for feature in registry.features(Category.VOICE)] == ["say", "mic", "sound"]
-    assert [feature.key for feature in registry.features(Category.SECRET)] == ["ghost", "stalk", "info", "burn"]
+    assert [feature.key for feature in registry.features(Category.SECRET)] == ["ghost", "stalk", "burn"]
 
 
 async def test_what_uses_ai_is_in_the_ai_section(app: App) -> None:
