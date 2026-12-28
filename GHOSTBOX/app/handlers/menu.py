@@ -25,6 +25,7 @@ from app.ui.texts import (
     feature_details,
     feature_enabled,
     feature_title,
+    feature_working,
     functions_text,
 )
 from app.utils.formatting import display_name, fmt_datetime, human_size, one_line
@@ -99,7 +100,7 @@ async def category_screen(services: Services, user: User, lang: str, category: C
     text = category_text(lang, services.registry, category)
     buttons = []
     for feature in services.registry.features(category):
-        enabled = feature_enabled(prefs, feature)
+        enabled = feature_working(prefs, feature)
         label = feature_title(lang, feature) + ("" if enabled else " ❌")
         buttons.append(btn(label, FeatCb(key=feature.key).pack(), SUCCESS if enabled else None))
     layout = rows(buttons, 2)
@@ -127,7 +128,12 @@ def feature_screen(services: Services, lang: str, key: str, prefs: Prefs, detail
         is_open=details,
     )
     buttons = []
-    if services.switch.switchable(key):
+    if key == "antidelete":
+        if prefs.antidelete_on:
+            buttons.append([btn(t(lang, "antidelete.btn_off"), FeatCb(key=key, action="off").pack())])
+        else:
+            buttons.append([btn(t(lang, "antidelete.btn_on"), FeatCb(key=key, action="on").pack(), SUCCESS)])
+    elif services.switch.switchable(key):
         if feature_enabled(prefs, feature):
             buttons.append([btn(t(lang, "card.btn_disable"), FeatCb(key=key, action="off").pack())])
         else:
@@ -215,7 +221,13 @@ async def on_feature(callback: CallbackQuery, callback_data: FeatCb, services: S
         await answer(callback, t(lang, "err.callback_expired"))
         return
     notice = None
-    if action in {"on", "off"}:
+    if key == "antidelete" and action in {"on", "off"}:
+        if not await services.catch_deleted(user, action == "on"):
+            await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+            return
+        prefs = await services.settings.prefs(user.id)
+        notice = t(lang, "antidelete.caught_on" if action == "on" else "antidelete.caught_off")
+    elif action in {"on", "off"}:
         enabled = await services.switch.set(user.id, key, action == "on")
         if enabled is None:
             await answer(callback, t(lang, "err.callback_expired"))
@@ -225,4 +237,4 @@ async def on_feature(callback: CallbackQuery, callback_data: FeatCb, services: S
     screen = feature_screen(services, lang, key, prefs, details=action == "details")
     assert screen is not None
     await services.ui.show(callback.from_user.id, lang, screen, edit=menu_message(callback))
-    await answer(callback, notice)
+    await answer(callback, notice, show_alert=key == "antidelete" and action == "on")

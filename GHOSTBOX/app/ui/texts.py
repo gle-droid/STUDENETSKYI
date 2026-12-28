@@ -31,6 +31,11 @@ def feature_enabled(prefs: Prefs, feature: Feature) -> bool:
     return prefs.feature_on(feature.key)
 
 
+def feature_working(prefs: Prefs, feature: Feature) -> bool:
+    """Anti-delete does nothing until the person switches it on; the other functions wait for their commands."""
+    return prefs.antidelete_on if feature.key == "antidelete" else feature_enabled(prefs, feature)
+
+
 def where_text(lang: str, registry: CommandRegistry, feature: Feature) -> str:
     kinds: set[ChatKind] = set()
     for spec in registry.commands_of(feature.key):
@@ -59,6 +64,8 @@ def feature_card(lang: str, registry: CommandRegistry, feature: Feature, prefs: 
     parts = [f"<b>{feature_title(lang, feature)}</b>"]
     if not feature_enabled(prefs, feature):
         parts.append(t(lang, "card.state_off"))
+    elif feature.key == "antidelete":
+        parts.append(t(lang, "antidelete.state_on" if prefs.antidelete_on else "antidelete.state_off"))
     parts.append(t(lang, f"feat.{feature.key}.desc"))
     specs = registry.commands_of(feature.key)
     commands = [f"• <code>{h(t(lang, f'cmd.{s.name}.syntax'))}</code> — {h(t(lang, f'cmd.{s.name}.short'))}" for s in specs]

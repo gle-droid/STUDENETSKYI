@@ -121,8 +121,19 @@ class Services:
 
     async def antidelete_offered(self, user: User) -> bool:
         """Whether to show the button of anti-delete: it is off, and would work (the bot is paid)."""
-        if (await self.settings.prefs(user.id)).antidelete_on:
-            return False
+        return not (await self.settings.prefs(user.id)).antidelete_on and await self._paid(user)
+
+    async def catch_deleted(self, user: User, on: bool) -> bool:
+        """Switch anti-delete for all chats. False: it was not switched on, because without Pro it would catch nothing."""
+        if on:
+            if not await self._paid(user):
+                return False
+            await self.switch.set(user.id, "antidelete", True)
+        await self.settings.set(user.id, "antidelete.enabled", on)
+        await self.audit.log(user.id, "antidelete", state=on)
+        return True
+
+    async def _paid(self, user: User) -> bool:
         return user.telegram_id in self.config.admin_ids or await self.pro.is_pro(user.id)
 
     async def close(self) -> None:

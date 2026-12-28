@@ -229,10 +229,9 @@ async def on_setting(
     if key == "catch":  # the button after connecting and in the main menu
         from app.handlers.menu import main_screen
 
-        if not prefs.feature_on("antidelete"):
-            await services.switch.set(user.id, "antidelete", True)
-        await settings.set(user.id, "antidelete.enabled", True)
-        await services.audit.log(user.id, "antidelete", state=True)
+        if not await services.catch_deleted(user, True):
+            await answer(callback, t(lang, "pro.required", price=services.config.pro_price_stars), show_alert=True)
+            return
         await services.ui.show(callback.from_user.id, lang, await main_screen(services, user, lang), edit=edit)
         await answer(callback, t(lang, "antidelete.caught_on"), show_alert=True)
         return

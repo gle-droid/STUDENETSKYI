@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from aiogram.exceptions import TelegramNetworkError
-from aiogram.methods import SendDocument, SendMessage, SendPhoto
+from aiogram.methods import AnswerCallbackQuery, SendDocument, SendMessage, SendPhoto
 from sqlalchemy import event, select
 
 from app.database.models import MediaFile, StoredMessage
@@ -16,7 +16,7 @@ from app.i18n import t
 from app.services.archive_service import ArchiveRequest
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import callback_buttons, press
-from tests.screens import last_menu
+from tests.screens import button, last_menu, menu_text
 from tests.test_archive import fill
 from tests.test_business import connect, dm_texts, owner_user_id
 
@@ -226,3 +226,40 @@ async def test_the_reminder_about_pro_says_how_many_were_caught(antidelete: App)
     await settings.set(user_id, "pro.until", int(time.time()) - 60)
     await pro.remind(app.env.bot)
     assert "поймано: 2" in dm_texts(app)[-1] and "Pro закончился" in dm_texts(app)[-1]
+
+
+async def test_the_section_messages_switches_it_on_and_off(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+
+    async def on() -> bool:
+        return (await app.services.settings.prefs(user_id)).antidelete_on
+
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "n:functions")
+    await press(app, OWNER_ID, last_menu(app), "c:messages")
+    assert button(last_menu(app), "Антиудаление").text.endswith("❌"), "it catches nothing yet, so it is not green"
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:show")
+    assert "Сейчас выключено" in menu_text(app) and not await on()
+    assert button(last_menu(app), "Ловить удалённые во всех чатах")
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:on")
+    assert await on() and "Ловит удалённые во всех чатах" in menu_text(app)
+    await press(app, OWNER_ID, last_menu(app), "c:messages")
+    assert button(last_menu(app), "Антиудаление").style == "success"
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:show")
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:off")
+    assert not await on() and "Сейчас выключено" in menu_text(app)
+    assert (await app.services.settings.prefs(user_id)).feature_on("antidelete"), "the command still answers"
+
+
+async def test_without_pro_it_is_not_said_to_be_on(app: App) -> None:
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "n:functions")
+    await press(app, OWNER_ID, last_menu(app), "c:messages")
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:show")
+    await app.services.settings.set(user_id, "pro.until", 1)
+    await press(app, OWNER_ID, last_menu(app), "f:antidelete:on")
+    assert not (await app.services.settings.prefs(user_id)).antidelete_on
+    assert "Pro" in (app.env.calls.last(AnswerCallbackQuery).text or "")
