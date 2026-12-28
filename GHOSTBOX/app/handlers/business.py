@@ -30,7 +30,7 @@ from app.handlers.stop_word import stop_spam_on_request
 from app.i18n import t
 from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
-from app.keyboards.common import PRIMARY, SUCCESS, btn
+from app.keyboards.common import PRIMARY, SUCCESS, btn, catch_button
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
@@ -92,9 +92,11 @@ async def on_connection(connection: BusinessConnection, services: Services) -> N
         return
     if change.created or change.enabled_changed:
         await services.audit.log(user.id, "business.connected", rights=[k for k, v in info.rights.items() if v])
-        await notify_user(
-            services.bot, user.telegram_id, t(lang, "biz.event_connected", rights=rights_lines(lang, info)), reply_markup=menu
-        )
+        text = t(lang, "biz.event_connected", rights=rights_lines(lang, info))
+        if await services.antidelete_offered(user):
+            text += "\n\n" + t(lang, "antidelete.offer")
+            menu.inline_keyboard.insert(0, [catch_button(lang)])
+        await notify_user(services.bot, user.telegram_id, text, reply_markup=menu)
         return
     if change.added_rights or change.removed_rights:
         changes = [t(lang, "biz.right_added", right=t(lang, f"right.{k}")) for k in change.added_rights]
@@ -479,6 +481,8 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
     rows = [r for r in rows if not services.store.take_own_deletion(user.id, event.chat.id, r.message_id)]
     if rows and prefs.antidelete_on:
+        if caught := sum(not r.is_outgoing for r in rows):
+            await services.settings.change(user.id, "antidelete.caught", lambda now: now + caught)
         await services.antidelete.deleted(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,

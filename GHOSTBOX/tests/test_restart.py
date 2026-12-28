@@ -23,7 +23,7 @@ from tests.test_business import connect, dm_texts, owner_user_id
 
 VALUES = {  # a value different from the default for every setting
     "lang": "en", "timezone": "Asia/Almaty", "notifications": False, "storage.enabled": True, "storage.media": False,
-    "storage.retention_days": 7, "antidelete.enabled": True, "antidelete.edits": False, "antidelete.own": True,
+    "storage.retention_days": 7, "antidelete.enabled": True, "antidelete.edits": False, "antidelete.own": True, "antidelete.caught": 3,
     "business.chat_mode": "whitelist", "business.delete_commands": False, "ai.profanity": False, "bull.min": 1, "bull.max": 6,
     "bull.custom": ["своя фраза"], "sound.custom": ["имя\tfile-id"], "spam.interval": 2.5, "print.minutes": 30,
     "commands.disabled": ["echo"], "auto": {"on": True, "rules": [["цена, прайс", "1500"]]},

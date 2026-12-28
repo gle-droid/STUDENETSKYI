@@ -14,7 +14,7 @@ from app.database.repositories import ChatRepo, MediaRepo, MessageRepo
 from app.handlers.common import answer, menu_message
 from app.i18n import count, number, t
 from app.keyboards.callbacks import AiCb, CatCb, FeatCb, NavCb
-from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, rows
+from app.keyboards.common import DANGER, PRIMARY, SUCCESS, back_button, btn, catch_button, rows
 from app.services.ai_service import AIView
 from app.services.settings_service import Prefs
 from app.ui.screen import Fold, Row, Screen
@@ -60,13 +60,14 @@ async def main_screen(services: Services, user: User, lang: str) -> Screen:
     help_ = btn(t(lang, "menu.help"), NavCb(to="help").pack())
     donate = btn(t(lang, "menu.donate"), NavCb(to="donate").pack())
     if connected:
+        offer = [[catch_button(lang)]] if await services.antidelete_offered(user) else []
         table = [
             t(lang, "row.pro", value=until or t(lang, "pro.none")),
             t(lang, "row.ai", value=requests_today(lang, await services.ai.view(user.id))),
         ]
         text = t(lang, "start.connected") + "\n\n" + "\n".join(table)
         business = btn(t(lang, "menu.business_on"), NavCb(to="business").pack())
-        buttons = [functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
+        buttons = [*offer, functions, [pro, ai], [settings, profile], [invite, donate], [help_, business]]
     else:
         text = t(lang, "start.connect")
         business = btn(t(lang, "menu.business"), NavCb(to="business").pack(), SUCCESS)

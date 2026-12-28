@@ -15,6 +15,8 @@ from app.database.models import MediaFile, StoredMessage
 from app.i18n import t
 from app.services.archive_service import ArchiveRequest
 from tests.conftest import OWNER_ID, PARTNER_ID, App
+from tests.crawler import callback_buttons, press
+from tests.screens import last_menu
 from tests.test_archive import fill
 from tests.test_business import connect, dm_texts, owner_user_id
 
@@ -173,3 +175,54 @@ async def test_a_whole_big_chat_deleted_at_once(app: App) -> None:
     assert await app.services.store.mark_deleted(user_id, PARTNER_ID, list(range(1, 3001))) == [], "already known"
     async with app.services.db.session() as s:
         assert len((await s.scalars(select(StoredMessage.id).where(StoredMessage.deleted_at.is_not(None)))).all()) == 1500
+
+
+async def test_it_is_offered_right_after_the_connection_and_works_in_every_chat(app: App) -> None:
+    await connect(app)
+    offer = app.env.chat(OWNER_ID).messages[-1]
+    assert "Антиудаление" in (offer.text or "") and "сохран" in (offer.text or ""), "it says that messages are kept"
+    prefs = await app.services.settings.prefs(await owner_user_id(app))
+    assert not prefs.antidelete_on, "nothing is kept until the person says so"
+    await press(app, OWNER_ID, offer, "s:catch:")
+    assert (await app.services.settings.prefs(await owner_user_id(app))).antidelete_on
+    assert "s:catch:" not in callback_buttons(last_menu(app))
+    ids = await partner_writes(app, "секрет")
+    await delete(app, ids)
+    await reported(app)
+    assert "секрет" in dm_texts(app)[-1]
+
+
+async def test_the_menu_offers_it_while_it_is_off(app: App) -> None:
+    await app.owner.send("/start")
+    assert "s:catch:" not in callback_buttons(last_menu(app)), "first the bot is connected"
+    await connect(app)
+    user_id = await owner_user_id(app)
+    await app.services.switch.set(user_id, "antidelete", False)
+    await app.owner.send("/menu")
+    await press(app, OWNER_ID, last_menu(app), "s:catch:")
+    await press(app, OWNER_ID, last_menu(app), "n:business")
+    assert (await app.services.settings.prefs(user_id)).antidelete_on, "the switch of the whole function is on as well"
+    await app.owner.send("/menu")
+    assert "s:catch:" not in callback_buttons(last_menu(app))
+    await app.services.settings.set_many(user_id, {"antidelete.enabled": False, "pro.until": 1})
+    await app.owner.send("/menu")
+    assert "s:catch:" not in callback_buttons(last_menu(app)), "without Pro it would not work"
+
+
+async def test_the_reminder_about_pro_says_how_many_were_caught(antidelete: App) -> None:
+    app = antidelete
+    user_id = await owner_user_id(app)
+    pro, settings = app.services.pro, app.services.settings
+    await settings.set(user_id, "pro.until", int(time.time()) + 3600)
+    await pro.remind(app.env.bot)
+    assert "поймано" not in dm_texts(app)[-1], "nothing to boast of"
+    await delete(app, await partner_writes(app, "раз", "два"))
+    await app.owner_in_business_chat().send("моё")
+    await delete(app, [app.owner_in_business_chat().chat.messages[-1].message_id])
+    await reported(app)
+    await settings.set(user_id, "pro.until", int(time.time()) + 7200)
+    await pro.remind(app.env.bot)
+    assert "поймано: 2" in dm_texts(app)[-1]
+    await settings.set(user_id, "pro.until", int(time.time()) - 60)
+    await pro.remind(app.env.bot)
+    assert "поймано: 2" in dm_texts(app)[-1] and "Pro закончился" in dm_texts(app)[-1]

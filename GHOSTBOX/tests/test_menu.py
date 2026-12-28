@@ -52,7 +52,7 @@ async def test_the_menu_of_a_connected_person_shows_the_state(app: App) -> None:
     assert lines[0] == "Бот подключён"
     assert rows_of(menu)[-2:] == [["n:ref", "n:donate"], ["n:help", "n:business"]]
     assert lines[-2].startswith("Pro: до ") and lines[-1].startswith("ИИ сегодня: 0")
-    assert rows_of(menu)[0] == ["n:functions"] and "n:business" in callback_buttons(menu)
+    assert rows_of(menu)[:2] == [["s:catch:"], ["n:functions"]] and "n:business" in callback_buttons(menu)
     await app.services.settings.set(await owner_user_id(app), "pro.until", 1)
     await app.owner.send("/menu")
     assert "Pro: не активен" in menu_text(app) and button_for(last_menu(app), "n:pro").style == "success"

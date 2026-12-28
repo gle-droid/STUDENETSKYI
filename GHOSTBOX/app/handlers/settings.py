@@ -226,6 +226,16 @@ async def on_setting(
         await show(callback, services, user, lang, target)
         await answer(callback, t(lang, "settings.saved"))
         return
+    if key == "catch":  # the button after connecting and in the main menu
+        from app.handlers.menu import main_screen
+
+        if not prefs.feature_on("antidelete"):
+            await services.switch.set(user.id, "antidelete", True)
+        await settings.set(user.id, "antidelete.enabled", True)
+        await services.audit.log(user.id, "antidelete", state=True)
+        await services.ui.show(callback.from_user.id, lang, await main_screen(services, user, lang), edit=edit)
+        await answer(callback, t(lang, "antidelete.caught_on"), show_alert=True)
+        return
     if key == "lang":
         await settings.set(user.id, "lang", "en" if lang == "ru" else "ru")
         await show(callback, services, user, lang, "settings")

@@ -9,7 +9,7 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n import t
-from app.keyboards.callbacks import NavCb
+from app.keyboards.callbacks import NavCb, SetCb
 
 SUCCESS = "success"  # green
 PRIMARY = "primary"  # blue
@@ -29,6 +29,11 @@ def back_button(lang: str, to: str | CallbackData = "main") -> InlineKeyboardBut
 def renew_markup(lang: str) -> InlineKeyboardMarkup:
     """The button under a reminder: opens the Pro section with the periods."""
     return InlineKeyboardMarkup(inline_keyboard=[[btn(t(lang, "pro.btn_renew"), NavCb(to="pro").pack(), SUCCESS)]])
+
+
+def catch_button(lang: str) -> InlineKeyboardButton:
+    """Switches anti-delete on for every chat of the bot."""
+    return btn(t(lang, "antidelete.btn_on"), SetCb(key="catch").pack(), SUCCESS)
 
 
 def promo_markup(lang: str) -> InlineKeyboardMarkup:

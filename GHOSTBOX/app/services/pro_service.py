@@ -221,7 +221,10 @@ class ProService:
                 continue  # already told about this expiry
             lang = self.settings.resolve_language(prefs, language_code)
             date = datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y %H:%M UTC")
-            message = SendMessage(chat_id=telegram_id, text=t(lang, stage, until=date), reply_markup=renew_markup(lang))
+            text = t(lang, stage, until=date)
+            if caught := int(prefs.get("antidelete.caught")):
+                text += "\n\n" + t(lang, "pro.reminder_caught", count=caught)
+            message = SendMessage(chat_id=telegram_id, text=text, reply_markup=renew_markup(lang))
             try:
                 await call_with_retry(partial(bot, message))
                 sent += 1

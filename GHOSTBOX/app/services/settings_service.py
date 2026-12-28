@@ -132,6 +132,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "antidelete.enabled": SettingDef(False, _bool),
         "antidelete.edits": SettingDef(True, _bool),
         "antidelete.own": SettingDef(False, _bool),
+        "antidelete.caught": SettingDef(0, _int_range(0, 2**31)),  # deleted messages of other people sent to the owner
         # Business chats
         "business.chat_mode": SettingDef("all", _choice(*CHAT_MODES)),
         "business.delete_commands": SettingDef(True, _bool),
@@ -262,6 +263,7 @@ class SettingsService:
             "pro.trial_used",
             "pro.reminded_soon",
             "pro.reminded_end",
+            "antidelete.caught",
             "promo.told",
             "promo.off",
             "ref.by",
