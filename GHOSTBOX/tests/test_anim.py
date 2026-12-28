@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import unicodedata
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
@@ -28,7 +29,9 @@ def test_every_frame_has_the_same_size_and_survives_telegram(emoji: str) -> None
     assert 30 <= len(pictures) <= 45
     for before, text in zip(("", *pictures), pictures, strict=False):
         assert text != before, "Telegram refuses an edit that changes nothing"
-        assert text.isascii() and text == text.strip()
+        assert text == text.strip(), "Telegram cuts the spaces at the edges"
+        assert {unicodedata.east_asian_width(s) for s in text if s != "\n"} <= {"W", "F"}, "a narrow symbol would shift the line"
+        assert max(text) <= "\uffff", "the entity counts such a symbol as two"
         assert [len(line) for line in text.split("\n")] == [WIDTH] * HEIGHT
 
 
