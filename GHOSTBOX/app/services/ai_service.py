@@ -61,8 +61,9 @@ CREATIVITY_HINTS = {
 LENGTHS = {"short": 500, "medium": 1200, "long": 2500}
 DEFAULT_CREATIVITY = "medium"
 DEFAULT_LENGTH = "long"
-# The provider did no work, so the request is given back to the user. A refusal, an empty answer or a timeout is not: those may be billed.
-NOT_SPENT = (AIAuthError, AIBadRequest, AINoMoney, AIRateLimited, AIUnavailable)
+# Nothing came from the model: the next one is asked, and if none answers, the request is given back to the user.
+# A refusal or an empty answer is an answer: those are billed.
+NOT_SPENT = (AIAuthError, AIBadRequest, AINoMoney, AIRateLimited, AITimeout, AIUnavailable)
 
 
 _DATA_TAG = re.compile(r"</?\s*(chat|messages|samples|comebacks|similar|portrait|data)\b[^>]*>", re.IGNORECASE)
@@ -134,6 +135,7 @@ class AIService:
         self._global_limit = asyncio.Semaphore(8)
         self._own_keys_limit = asyncio.Semaphore(24)  # a slow service of somebody's own does not hold up the others
         self._user_limits = KeyedLock(slots=2)
+        self.patience = 20.0  # seconds for a model on the bot's key while there is another one to ask; they answer in 1-5
         self.lively_timeout = 30.0
         # By whose key it is (0: the bot's), service and model: until when it is left alone, and how many times in a row.
         self._resting: RecentDict[tuple[int, str, str], tuple[float, int]] = RecentDict(2000)
@@ -275,15 +277,14 @@ class AIService:
             place = (payer, one.provider, one.model)
             provider = self.factory.get(ProviderSpec(one.provider, one.api_key, self._base_url(one)))
             attempt = request if one is chain[-1] else replace(request, retries=0)
-            hurry = one is slow and one is not chain[-1]
+            timeout = overall_timeout
+            if one is not chain[-1] and not one.own_key:  # a model of one's own may think for as long as it needs
+                timeout = self.lively_timeout if one is slow else self.patience
             try:
-                timeout = self.lively_timeout if hurry else overall_timeout
-                response = await asyncio.wait_for(provider.complete(attempt, model=one.model), timeout=timeout)
-            except TimeoutError as exc:
-                if not hurry:
-                    raise AITimeout("overall timeout") from exc
-                logger.info("ai %s %s: too slow, the next model is asked", one.provider, one.model)
-                self._resting[place] = (time.monotonic() + REST, 0)
+                try:
+                    response = await asyncio.wait_for(provider.complete(attempt, model=one.model), timeout=timeout)
+                except TimeoutError as exc:
+                    raise AITimeout("no answer in time") from exc
             except NOT_SPENT as exc:
                 reason = reason or exc
                 if first.own_key and isinstance(exc, AIAuthError | AINoMoney):

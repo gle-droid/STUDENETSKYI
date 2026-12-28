@@ -178,7 +178,7 @@ async def test_personal_key_is_deleted_from_chat_and_stored_encrypted(app: App, 
     ("failure", "counted"),
     [
         (AIRefusal("refusal"), 1),
-        (AITimeout("read"), 1),
+        (AITimeout("read"), 0),  # the person got nothing
         (AIResponse(text="  ", model="m", input_tokens=7), 1),  # empty, but paid
         (AIRateLimited("429"), 0),
         (AIUnavailable("503"), 0),
@@ -564,13 +564,14 @@ class Chain:
     def __init__(self, factory: FakeFactory, limited: set[str]) -> None:
         self.limited, self.asked = limited, []
         self.slow: set[str] = set()
+        self.pause = 5.0
         self.error: AIError = AIRateLimited("status 429")
         factory.provider.complete = self.complete  # type: ignore[method-assign]
 
     async def complete(self, request: AIRequest, *, model: str) -> AIResponse:
         self.asked.append((model, request.retries))
         if model in self.slow:
-            await asyncio.sleep(5)
+            await asyncio.sleep(self.pause)
         if model in self.limited:
             raise self.error
         return AIResponse(text=f"from {model}", model=model, input_tokens=1, output_tokens=1)
@@ -600,6 +601,39 @@ async def test_another_model_answers_when_the_limit_is_over(app: App, fake_ai: F
     app.services.ai._resting.clear()
     chain.limited.clear()
     assert await ask(app, user.id) == f"from {first}", "back to the first one after the rest"
+
+
+async def test_a_model_that_hangs_or_gives_up_is_replaced(app: App, fake_ai: FakeFactory) -> None:
+    """It was the end: people waited for a minute, got nothing and lost a request, though the other models worked."""
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    with_backups(app)
+    first = app.config.ai_model
+    chain = Chain(fake_ai, {first})
+    chain.error = AITimeout("read")  # the connection ran out of time
+    assert await ask(app, user.id) == "from big"
+    app.services.ai._resting.clear()
+    chain.limited = set()
+    chain.slow = {first}  # silent
+    app.services.ai.patience = 0.01
+    assert await ask(app, user.id) == "from big"
+    chain.asked.clear()
+    assert await ask(app, user.id) == "from big"
+    assert [model for model, _ in chain.asked] == ["big"], "the silent one has a rest"
+    assert (await app.services.ai.usage_today(user.id))[0] == 3
+
+
+async def test_ones_own_model_may_think_for_longer(app: App, fake_ai: FakeFactory) -> None:
+    user_id = await open_models(app, "groq")
+    with_backups(app)
+    chain = Chain(fake_ai, set())
+    await app.services.ai.try_model(user_id, "smart-1")
+    app.services.ai.patience = 0.01
+    chain.slow = {"smart-1"}
+    chain.pause = 0.1
+    assert await ask(app, user_id) == "from smart-1", "the person chose it"
+    chain.limited, chain.error = {"smart-1"}, AITimeout("read")
+    assert await ask(app, user_id) == "from big"
 
 
 async def test_all_models_are_out_of_their_limits(app: App, fake_ai: FakeFactory) -> None:
