@@ -28,9 +28,10 @@ from app.i18n import t
 from app.integrations.telegram import FloodWaitTooLong, call_with_retry
 from app.keyboards.common import renew_markup
 from app.services.channel_gate import ChannelGate
-from app.services.settings_service import AlsoSave, SettingsService
+from app.services.settings_service import AlsoSave, Prefs, SettingsService
 from app.services.task_manager import TaskManager
 from app.services.user_service import UserService
+from app.utils.formatting import fmt_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +192,18 @@ class ProService:
                 stopped += len(await tasks.cancel_where(user_id))
         return stopped
 
+    def _reminder(self, lang: str, prefs: Prefs, stage: str, until: int) -> str:
+        """What is lost without Pro, what the bot has caught for this person, and the price."""
+        date = fmt_datetime(datetime.fromtimestamp(until, UTC), str(prefs.get("timezone")))
+        parts = [t(lang, stage, until=date), t(lang, "pro.reminder_blind" if prefs.antidelete_any else "pro.reminder_lost")]
+        if caught := int(prefs.get("antidelete.caught")):
+            parts.append(t(lang, "pro.reminder_caught", count=caught))
+        price = t(lang, "pro.reminder_price", price=self.config.pro_price_stars)
+        last = self.config.pro_promo_until
+        if last is not None and promo_on(self.config) and not prefs.get("promo.off"):
+            price += " " + t(lang, "pro.reminder_promo", until=last.strftime("%d.%m.%Y"))
+        return "\n\n".join([*parts, price])
+
     async def remind(self, bot: Bot) -> int:
         """Tell users a day before Pro (or the trial) ends, and once when it has ended. Returns messages sent."""
         now = int(time.time())
@@ -220,10 +233,7 @@ class ProService:
             if int(prefs.get(key) or 0) == until:
                 continue  # already told about this expiry
             lang = self.settings.resolve_language(prefs, language_code)
-            date = datetime.fromtimestamp(until, UTC).strftime("%d.%m.%Y %H:%M UTC")
-            text = t(lang, stage, until=date)
-            if caught := int(prefs.get("antidelete.caught")):
-                text += "\n\n" + t(lang, "pro.reminder_caught", count=caught)
+            text = self._reminder(lang, prefs, stage, until)
             message = SendMessage(chat_id=telegram_id, text=text, reply_markup=renew_markup(lang))
             try:
                 await call_with_retry(partial(bot, message))

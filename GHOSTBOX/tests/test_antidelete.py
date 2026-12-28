@@ -216,17 +216,17 @@ async def test_the_reminder_about_pro_says_how_many_were_caught(antidelete: App)
     pro, settings = app.services.pro, app.services.settings
     await settings.set(user_id, "pro.until", int(time.time()) + 3600)
     await pro.remind(app.env.bot)
-    assert "поймано" not in dm_texts(app)[-1], "nothing to boast of"
+    assert "поймал" not in dm_texts(app)[-1], "nothing to boast of"
     await delete(app, await partner_writes(app, "раз", "два"))
     await app.owner_in_business_chat().send("моё")
     await delete(app, [app.owner_in_business_chat().chat.messages[-1].message_id])
     await reported(app)
     await settings.set(user_id, "pro.until", int(time.time()) + 7200)
     await pro.remind(app.env.bot)
-    assert "поймано: 2" in dm_texts(app)[-1]
+    assert "удалённых: 2" in dm_texts(app)[-1]
     await settings.set(user_id, "pro.until", int(time.time()) - 60)
     await pro.remind(app.env.bot)
-    assert "поймано: 2" in dm_texts(app)[-1] and "Pro закончился" in dm_texts(app)[-1]
+    assert "удалённых: 2" in dm_texts(app)[-1] and "Pro закончился" in dm_texts(app)[-1]
 
 
 async def test_the_section_messages_switches_it_on_and_off(app: App) -> None:

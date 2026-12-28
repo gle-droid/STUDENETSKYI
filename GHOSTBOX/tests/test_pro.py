@@ -1,4 +1,6 @@
 import time
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from aiogram.methods import SendMessage
@@ -179,3 +181,34 @@ async def test_gift_link_works_once_and_not_for_the_buyer(app: App) -> None:
     assert plan_for(app.config, "gift_ghostbox_pro_3m").gift
     result = await app.services.growth.redeem(friend, code)
     assert result.status == "used"
+
+
+async def test_the_reminder_says_what_is_lost_when_and_for_how_much(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    await app.owner.send("/start")
+    user = await app.services.users.get_by_telegram_id(OWNER_ID)
+    pro, settings = app.services.pro, app.services.settings
+    shift = 3600
+
+    async def reminder(**values: object) -> str:
+        nonlocal shift
+        shift += 60  # another expiry: each is told about once
+        until = int(time.time()) + shift
+        await settings.set_many(user.id, {"pro.until": until, **{k.replace("_", ".", 1): v for k, v in values.items()}})
+        assert await pro.remind(app.env.bot) == 1
+        text = app.env.calls.last(SendMessage).text
+        assert datetime.fromtimestamp(until, ZoneInfo("Asia/Almaty")).strftime("%d.%m.%Y %H:%M") in text, "in the person's own time"
+        return text
+
+    await settings.set(user.id, "timezone", "Asia/Almaty")
+    text = await reminder()
+    assert "бот замолчит" in text and "99 ⭐" in text and "UTC" not in text
+    assert "не узнаешь" not in text and "два месяца" not in text and "поймал" not in text, "nothing that is not so"
+    text = await reminder(antidelete_chats=["7"], antidelete_caught=7)
+    assert "удалит сообщение" in text and "не узнаешь" in text and "поймал для тебя удалённых: 7" in text
+    monkeypatch.setattr(app.config, "pro_promo_until", date(2999, 1, 1))
+    assert "два месяца" in await reminder() and "01.01.2999" in app.env.calls.last(SendMessage).text
+    assert "два месяца" not in await reminder(promo_off=True), "no news about promotions was asked for"
+    await settings.set(user.id, "pro.until", int(time.time()) - 60)
+    assert await pro.remind(app.env.bot) == 1
+    text = app.env.calls.last(SendMessage).text
+    assert "Pro закончился, бот молчит" in text and "99 ⭐" in text and "поймал для тебя удалённых: 7" in text
