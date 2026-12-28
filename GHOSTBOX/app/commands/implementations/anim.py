@@ -1,8 +1,9 @@
-""".anim: moving pictures made of emoji."""
+""".anim: moving pictures made of dots or of emoji."""
 
 from __future__ import annotations
 
 import random
+from dataclasses import dataclass
 
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
@@ -14,6 +15,7 @@ from app.services.animations import ANIMATIONS
 from app.services.task_manager import TaskConflict, TooManyTasks
 
 LIST_WORDS = {"list", "список"}
+EMOJI_WORDS = {"эмодзи", "емодзи", "эмоджи", "emoji"}
 # emoji: names, the first is shown in the Russian list and the last in the English one
 PICTURES = {
     "❤": "сердце любовь love heart",
@@ -29,20 +31,28 @@ NAMES = {name: emoji for emoji, names in PICTURES.items() for name in [emoji, *n
 assert PICTURES.keys() == ANIMATIONS.keys()
 
 
-def parse_anim(parsed: ParsedCommand) -> str | None:
+@dataclass(frozen=True)
+class AnimArgs:
+    emoji: str
+    style: str  # dots / emoji
+
+
+def parse_anim(parsed: ParsedCommand) -> AnimArgs | None:
     """None = show the list."""
-    name = " ".join(t.value for t in parsed.tokens).lower().replace("\ufe0f", "")
+    words = [t.value.lower().replace("\ufe0f", "") for t in parsed.tokens]
+    style = "emoji" if words and words[-1] in EMOJI_WORDS else "dots"
+    name = " ".join(words[:-1] if style == "emoji" else words)
     if not name:
-        return random.choice(list(PICTURES))
+        return AnimArgs(random.choice(list(PICTURES)), style)
     if name in LIST_WORDS:
         return None
     if name not in NAMES:
         raise UsageError("usage.anim")
-    return NAMES[name]
+    return AnimArgs(NAMES[name], style)
 
 
-async def anim(ctx: CommandContext, emoji: str | None) -> None:
-    if emoji is None:
+async def anim(ctx: CommandContext, args: AnimArgs | None) -> None:
+    if args is None:
         place = -1 if ctx.lang == "en" else 0
         items = "\n".join(f"{emoji} <code>.anim {names.split()[place]}</code>" for emoji, names in PICTURES.items())
         await ctx.reply_dm(ctx.t("anim.list", items=items))
@@ -50,7 +60,7 @@ async def anim(ctx: CommandContext, emoji: str | None) -> None:
     if ctx.is_business and (ctx.connection is None or not ctx.connection.can("can_reply")):
         raise CommandError("dispatch.need_reply_right")
     try:
-        await ctx.services.anim.start(target_of(ctx), emoji)
+        await ctx.services.anim.start(target_of(ctx), args.emoji, args.style)
     except TaskConflict:
         raise CommandError("anim.already") from None
     except TooManyTasks:
