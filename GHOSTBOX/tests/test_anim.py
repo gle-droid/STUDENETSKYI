@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import unicodedata
+from itertools import pairwise
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import EditMessageText, SendMessage
 
 from app.commands.implementations.anim import NAMES, PICTURES
-from app.services.animations import HEIGHT, WIDTH, frames
+from app.services.animations import SIZE, frames
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, dm_texts, owner_user_id
 
@@ -24,15 +25,18 @@ async def finished(app: App) -> None:
 
 
 @pytest.mark.parametrize("emoji", list(PICTURES))
-def test_every_frame_has_the_same_size_and_survives_telegram(emoji: str) -> None:
+def test_every_frame_is_a_full_square_of_emoji(emoji: str) -> None:
     pictures = frames(emoji)
-    assert 30 <= len(pictures) <= 45
-    for before, text in zip(("", *pictures), pictures, strict=False):
-        assert text != before, "Telegram refuses an edit that changes nothing"
-        assert text == text.strip(), "Telegram cuts the spaces at the edges"
-        assert {unicodedata.east_asian_width(s) for s in text if s != "\n"} <= {"W", "F"}, "a narrow symbol would shift the line"
-        assert max(text) <= "\uffff", "the entity counts such a symbol as two"
-        assert [len(line) for line in text.split("\n")] == [WIDTH] * HEIGHT
+    assert 35 <= len(pictures) <= 45
+    assert len(edits_of(pictures)) >= 15, "it hardly moves"
+    for text in pictures:
+        assert [len(line) for line in text.split("\n")] == [SIZE] * SIZE
+        assert {unicodedata.east_asian_width(s) for s in text if s != "\n"} == {"W"}, "not an emoji by itself: the line would shift"
+
+
+def edits_of(pictures: tuple[str, ...]) -> list[str]:
+    """Telegram refuses an edit that changes nothing, so a picture that stands still is not sent again."""
+    return [text for before, text in pairwise(pictures) if text != before]
 
 
 def test_names_do_not_repeat() -> None:
@@ -46,9 +50,9 @@ async def test_one_message_goes_through_all_the_frames(app: App) -> None:
     await finished(app)
     sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
     edits = [c for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
-    assert (sent[0].text, *[c.text for c in edits]) == frames("❤") and len(sent) == 1
+    assert [c.text for c in sent] == [frames("❤")[0]] and [c.text for c in edits] == edits_of(frames("❤"))
     assert len({c.message_id for c in edits}) == 1
-    assert all(c.business_connection_id == CONNECTION_ID and c.entities[0].type == "pre" for c in [*sent, *edits])
+    assert all(c.business_connection_id == CONNECTION_ID for c in [*sent, *edits])
 
 
 async def test_it_goes_slower_when_telegram_asks(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,7 +63,7 @@ async def test_it_goes_slower_when_telegram_asks(app: App, monkeypatch: pytest.M
     await finished(app)
     shown = [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
     pictures = frames("🍩")
-    assert len(shown) == len(pictures) // 2 and shown[-1] == pictures[-1]
+    assert len(shown) == (len(pictures) + 1) // 2 and shown[-1] == pictures[-1]
 
 
 async def test_equal_pictures_are_not_sent_twice_when_frames_are_left_out(app: App, monkeypatch: pytest.MonkeyPatch) -> None:

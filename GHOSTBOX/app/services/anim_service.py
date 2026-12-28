@@ -1,4 +1,4 @@
-"""`.anim`: one message whose symbols move, because the bot edits it frame by frame."""
+"""`.anim`: one message whose emoji move, because the bot edits it frame by frame."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import asyncio
 import logging
 
 from aiogram import Bot
-from aiogram.types import MessageEntity
 
 from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
 from app.services.animations import frames
@@ -19,10 +18,6 @@ logger = logging.getLogger(__name__)
 TASK_TYPE = "anim"
 FRAME_SECONDS = 0.4
 SLOW_EDIT = 1.5  # an edit that took longer means that Telegram asks to go slower: every second frame, half as often
-
-
-def _entities(text: str) -> list[MessageEntity]:
-    return [MessageEntity(type="pre", offset=0, length=len(text))]  # only ASCII: 1 symbol = 1 unit
 
 
 class AnimService:
@@ -50,7 +45,7 @@ class AnimService:
         pictures = frames(handle.config["picture"])
         loop = asyncio.get_running_loop()
         try:
-            message = await sender.send_text(pictures[0], entities=_entities(pictures[0]))
+            message = await sender.send_text(pictures[0])
             next_at, shown, step = loop.time(), 0, 1
             while shown < len(pictures) - 1:
                 next_at = max(next_at + self.frame_seconds * step, loop.time())
@@ -59,7 +54,7 @@ class AnimService:
                 if pictures[shown] == pictures[before]:
                     continue  # Telegram refuses an edit that changes nothing
                 began = loop.time()
-                await sender.edit_text(message.message_id, pictures[shown], entities=_entities(pictures[shown]))
+                await sender.edit_text(message.message_id, pictures[shown])
                 if loop.time() - began > SLOW_EDIT:
                     step = 2
         except SEND_ERRORS as exc:  # the message was deleted or Telegram asks to wait: the picture stays as it is

@@ -1,4 +1,4 @@
-""".anim: moving pictures made of symbols."""
+""".anim: moving pictures made of emoji."""
 
 from __future__ import annotations
 
