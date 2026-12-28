@@ -365,6 +365,9 @@ class ChatSettingsRepo:
         await self.s.execute(delete(ChatSetting).where(ChatSetting.user_id == user_id))
 
 
+type TalkLine = tuple[bool, bool, str]  # is it from the owner's side, did a bot send it, the text
+
+
 class MessageRepo:
     def __init__(self, session: AsyncSession) -> None:
         self.s = session
@@ -409,16 +412,16 @@ class MessageRepo:
         total, own, first = (await self.s.execute(query.where(m.user_id == user_id, m.chat_id == chat_id))).one()
         return total, own, first
 
-    async def recent_texts(self, user_id: int, chat_id: int, limit: int, *, typed_by_owner: bool = False) -> list[tuple[bool, str]]:
-        """The newest texts of a chat, oldest first: did the owner's side write it, and the text."""
+    async def recent_texts(self, user_id: int, chat_id: int, limit: int, *, typed_by_owner: bool = False) -> list[TalkLine]:
+        """The newest texts of a chat, oldest first."""
         m = StoredMessage
-        query = select(m.is_outgoing, m.text).where(
+        query = select(m.is_outgoing, m.by_bot, m.text).where(
             m.user_id == user_id, m.chat_id == chat_id, m.message_type == "text", m.text.is_not(None), m.deleted_at.is_(None)
         )
         if typed_by_owner:
             query = query.where(m.is_outgoing, m.by_bot.is_(False))
         rows = await self.s.execute(query.order_by(m.timestamp.desc(), m.message_id.desc()).limit(limit))
-        return [(outgoing, text) for outgoing, text in rows][::-1]
+        return [(outgoing, by_bot, text) for outgoing, by_bot, text in rows][::-1]
 
     async def for_dossier(self, user_id: int, chat_id: int, limit: int) -> list[DossierRow]:
         """The newest messages of a chat, newest first."""

@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.integrations.ai_provider import AIResponse
-from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, like_owner, only_answer, only_pieces, without_copies
+from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, comebacks, facts, is_dig, like_owner, only_answer, only_pieces, without_copies
 from tests.conftest import PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -196,3 +196,31 @@ def test_pieces_of_the_examples_are_no_answer() -> None:
     assert only_pieces("Науй пылесос\nДомбаи", odd) and only_pieces("", odd)
     assert only_pieces("Быбилиин\nпробка домбай", [*odd, "Быбил"]), "changed a little"
     assert not only_pieces("да", odd) and not only_pieces("Домбаи\nсижу дома", odd)
+
+
+def test_what_is_a_dig_at_the_owner() -> None:
+    assert all(is_dig(text) for text in ["ты че еблан", "ну ты и клоун", "тупой что ли?", "Завали", "долбаёб", "you idiot"])
+    assert not any(is_dig(text) for text in ["го в доту", "лошадь купил", "как дела", "плохо себя чувствую"])
+
+
+def test_comebacks_are_paired_with_what_they_answer() -> None:
+    talk = [
+        (True, False, "привет"), (False, False, "ты клоун"), (False, False, "слыш"), (True, False, "от клоуна слышу"),
+        (True, False, "ахах"),
+        (False, False, "как дела"), (True, False, "норм"), (False, False, "ты дебил"), (True, True, "Быбил"), (False, False, "еблан"),
+        (True, False, ".mute 1h"),
+    ]  # fmt: skip
+    assert comebacks(talk) == [("ты клоун / слыш", "от клоуна слышу / ахах")], "not by the bot, and not a command"
+
+
+async def test_the_ai_sees_how_the_owner_snaps_back_only_when_teased(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    await twin.partner_in_business_chat().send("ты клоун")
+    await twin.owner_in_business_chat().send("от клоуна слышу")
+    says(fake_ai, "ясно")
+    await twin.partner_in_business_chat().send("чем занят")
+    await asyncio.sleep(0.3)
+    assert "<comebacks>" not in fake_ai.provider.requests[-1].messages[0]["content"]
+    await twin.partner_in_business_chat().send("ну ты и дебил")
+    await asyncio.sleep(0.3)
+    shown = fake_ai.provider.requests[-1].messages[0]["content"].split("<comebacks>")[1].split("</comebacks>")[0]
+    assert "Ему: ты клоун\nОн: от клоуна слышу" in shown
