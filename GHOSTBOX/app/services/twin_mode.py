@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from collections import Counter
 from typing import Any
 
 from app.database.database import Database
@@ -45,11 +46,15 @@ SYSTEM_PROMPT = """Ты пишешь в личной переписке Telegram
 Ошибки: найди, какие он делает (пропущенные буквы и запятые, «тся» и «ться», слова как слышатся, слитно и раздельно), и делай
 такие же и так же часто, но чтобы было понятно. Если он пишет грамотно, пиши грамотно.
 <samples> это образец голоса, а не готовые ответы: не склеивай ответ из этих сообщений, скажи своё теми же словечками.
+Среди них бывают шутки, случайные слова и бессмыслица: такие слова не бери вообще, даже если их много и они есть в переписке.
+Если нормальных сообщений почти нет, отвечай просто, коротко и по-дружески, как обычный человек в чате.
 {facts}
 
 Правила:
 - Главное: ответь именно на то, что написал собеседник (отмечено «→»). Зацепись за его слова, отреагируй на новость или спроси
-  о ней, поддержи разговор. Пустая отписка вроде «хз» или «ок» годится, только если сказать правда нечего.
+  о ней, поддержи разговор. Ответ должен быть понятен
+  собеседнику: если он не понял («что?», «ты о чём?»)
+  или удивлён, объяснись или отшутись по-человечески. Пустая отписка вроде «хз» или «ок» годится, только если сказать правда нечего.
 - Учитывай переписку. Не больше {chars} символов.
 - Если он обычно шлёт несколько коротких сообщений подряд, пиши каждое с новой строки, не больше {parts}. Без имён и кавычек.
 - Пиши на языке, на котором он общается с этим человеком.
@@ -77,14 +82,25 @@ def only_answer(text: str) -> str:
     return _NAME.sub("", _NOTES.sub("", parts[-1])).strip()
 
 
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
 def without_copies(text: str, samples: list[str]) -> str:
-    """Without old messages of the owner sent again as they are. Short ones ("ok bro") people do repeat."""
+    """Without old messages of the owner sent again as they are. Short ones that they said more than once ("ok bro") are a habit."""
+    old = [_words(sample) for sample in samples]
 
-    def words(line: str) -> list[str]:
-        return re.findall(r"\w+", line.lower())
+    def is_copy(line: str) -> bool:
+        times = old.count(_words(line)) if _words(line) else 0
+        return times > 0 and (times == 1 or len(_words(line)) > 2)
 
-    old = [words(sample) for sample in samples]
-    return "\n".join(line for line in text.splitlines() if len(words(line)) < 3 or words(line) not in old)
+    return "\n".join(line for line in text.splitlines() if not is_copy(line))
+
+
+def only_pieces(text: str, samples: list[str]) -> bool:
+    """Every line is a piece of a message that the owner sent once: not an answer, but an echo of the examples."""
+    old = [f" {' '.join(_words(sample))} " for sample in samples]
+    return all(sum(f" {' '.join(_words(line))} " in sample for sample in old) == 1 for line in text.splitlines() if _words(line))
 
 
 def like_owner(text: str, samples: list[str]) -> str:
@@ -169,10 +185,13 @@ class TwinMode(SokratService):
         rules = SYSTEM_PROMPT.format(facts=facts(samples) if samples else "", chars=REPLY_CHARS, parts=MAX_PARTS, for_owner=FOR_OWNER)
         history = await self._history(key, batch)
         answer = await self._ask(user_id, rules, "\n".join(samples), history)
-        if FOR_OWNER not in answer.upper() and not (fresh := without_copies(answer, samples)):
-            # Now only the words: they show how the owner spells, and there is no phrase to copy.
-            words = dict.fromkeys(word for text in samples for word in re.findall(r"\w+", text))
-            answer = await self._ask(user_id, rules, "Его слова: " + ", ".join(sorted(words)), history)
+        fresh = without_copies(answer, samples)
+        if FOR_OWNER not in answer.upper() and only_pieces(fresh, samples):
+            # Now only the owner's usual words: no phrase to copy, and no word that they wrote once as a joke.
+            count = Counter(word for text in samples for word in set(_words(text)))
+            usual = sorted(word for word, times in count.items() if times > 1)
+            theirs = "\n".join(line for line in history.splitlines() if not line.startswith("Я: "))
+            answer = await self._ask(user_id, rules, "Его обычные слова: " + ", ".join(usual), theirs)
             fresh = without_copies(answer, samples) or answer
         if FOR_OWNER in answer.upper():
             return FOR_OWNER

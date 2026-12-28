@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.integrations.ai_provider import AIResponse
-from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, like_owner, only_answer, without_copies
+from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, like_owner, only_answer, only_pieces, without_copies
 from tests.conftest import PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -177,7 +177,8 @@ async def test_an_answer_that_is_too_correct_is_made_like_the_owners(twin: App, 
 
 
 def test_old_messages_are_not_sent_again() -> None:
-    assert without_copies("Не ну норм!\nок бро\nа как зовут", MINE) == "ок бро\nа как зовут"
+    assert without_copies("Не ну норм!\nок бро\nа как зовут", [*MINE, "Ок бро"]) == "ок бро\nа как зовут", "said twice: a habit"
+    assert without_copies("Феномен\nДон рас", ["Феномен", "Дон рас", "Быбил"]) == "", "said once: not a habit"
 
 
 async def test_a_copy_of_an_old_message_is_asked_for_again_once(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
@@ -186,5 +187,11 @@ async def test_a_copy_of_an_old_message_is_asked_for_again_once(twin: App, fake_
     await asyncio.sleep(0.3)
     assert len(fake_ai.provider.requests) == 2
     again = fake_ai.provider.requests[-1].messages[0]["content"].split("<chat>")[0]
-    assert "норм" in again and "не ну норм" not in again, "only the words"
+    assert "обычные слова" in again and "норм" not in again, "a word said once may be a joke"
     assert to_partner(twin) == ["не ну норм"], "still a copy: better than silence"
+
+
+def test_pieces_of_the_examples_are_no_answer() -> None:
+    odd = ["Или Науй пылесос", "Пробка Домбаи", "ну да", "да блин"]
+    assert only_pieces("Науй пылесос\nДомбаи", odd) and only_pieces("", odd)
+    assert not only_pieces("да", odd) and not only_pieces("Домбаи\nсижу дома", odd)
