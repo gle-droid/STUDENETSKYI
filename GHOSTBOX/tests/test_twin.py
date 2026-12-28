@@ -3,11 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
 
-from app.integrations.ai_provider import AIResponse
-from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, comebacks, facts, is_dig, like_owner, only_answer, only_pieces, without_copies
+from app.integrations.ai_provider import AIResponse, AITimeout
+from app.services.twin_mode import (
+    FOR_OWNER,
+    MIN_FOR_PORTRAIT,
+    MIN_SAMPLES,
+    comebacks,
+    exchanges,
+    facts,
+    is_dig,
+    like_owner,
+    only_answer,
+    only_pieces,
+    similar,
+    without_copies,
+)
 from tests.conftest import PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -210,7 +224,7 @@ def test_comebacks_are_paired_with_what_they_answer() -> None:
         (False, False, "как дела"), (True, False, "норм"), (False, False, "ты дебил"), (True, True, "Быбил"), (False, False, "еблан"),
         (True, False, ".mute 1h"),
     ]  # fmt: skip
-    assert comebacks(talk) == [("ты клоун / слыш", "от клоуна слышу / ахах")], "not by the bot, and not a command"
+    assert comebacks(exchanges(talk)) == [("ты клоун / слыш", "от клоуна слышу / ахах")], "not by the bot, and not a command"
 
 
 async def test_the_ai_sees_how_the_owner_snaps_back_only_when_teased(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
@@ -224,3 +238,43 @@ async def test_the_ai_sees_how_the_owner_snaps_back_only_when_teased(twin: App, 
     await asyncio.sleep(0.3)
     shown = fake_ai.provider.requests[-1].messages[0]["content"].split("<comebacks>")[1].split("</comebacks>")[0]
     assert "Ему: ты клоун\nОн: от клоуна слышу" in shown
+
+
+def test_the_most_similar_exchanges_are_chosen() -> None:
+    talk: list[tuple[bool, bool, str]] = []
+    for theirs, mine in [
+        ("го в доту", "погнали"),
+        ("как дела", "норм"),
+        ("пойдёшь гулять?", "мб позже"),
+        ("скинь фотку", "ща"),
+        ("ты клоун", "сам"),
+    ]:
+        talk += [(False, False, theirs), (True, False, mine)]
+    assert similar(exchanges(talk), ["го в дотку вечером"])[-1] == ("го в доту", "погнали")
+    assert similar(exchanges(talk), ["гулять пойдем"])[-1] == ("пойдёшь гулять?", "мб позже")
+    assert similar(exchanges(talk), ["абракадабра"]) == []
+
+
+async def test_the_portrait_is_made_once_a_day_and_erased_with_the_rest(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    user_id = await owner_user_id(twin)
+    for number in range(MIN_FOR_PORTRAIT):
+        await twin.owner_in_business_chat().send(f"ну чё там {number}")
+    says(fake_ai, "Здоровается «здарова», отказывает «та забей».")
+    for _ in range(2):
+        await twin.partner_in_business_chat().send("прикинь")
+        await asyncio.sleep(0.3)
+    prompts = [request.messages[0]["content"] for request in fake_ai.provider.requests]
+    assert ["<portrait>" in prompt for prompt in prompts] == [False, True, True], "one request for the portrait, then answers"
+    await twin.owner_in_business_chat().send(".untwin")
+    config = (await twin.services.modes.get(user_id, PARTNER_ID, "twin"))[1]
+    assert not {"samples", "portrait", "portrait_day"} & set(config)
+
+
+async def test_without_a_portrait_it_answers_all_the_same(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    for number in range(MIN_FOR_PORTRAIT):
+        await twin.owner_in_business_chat().send(f"ну чё там {number}")
+    twin.services.twin_mode._new_portrait = AsyncMock(side_effect=AITimeout("slow"))  # type: ignore[method-assign]
+    says(fake_ai, "сижу дома")
+    await twin.partner_in_business_chat().send("прикинь")
+    await asyncio.sleep(0.3)
+    assert to_partner(twin) == ["сижу дома"]

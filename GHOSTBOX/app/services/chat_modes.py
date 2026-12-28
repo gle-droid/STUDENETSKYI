@@ -37,7 +37,7 @@ type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
 type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)
 
 NUMBERS = ("count", "delay", "last", "until")
-TEXTS = ("name", "username", "role", "voice")
+TEXTS = ("name", "username", "role", "voice", "portrait", "portrait_day")
 MAX_NUMBER = 2**37  # as a time it is the year 6325: nothing real is bigger, and much bigger ones cannot be shown as a date
 
 
