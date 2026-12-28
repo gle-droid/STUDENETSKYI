@@ -96,22 +96,25 @@ class CommandDispatcher:
         name = h(spec.name)
         if ctx.kind not in spec.contexts:
             where = ", ".join(ctx.t(f"ctx.{k.value}") for k in ChatKind if k in spec.contexts)
-            await ctx.reply(ctx.t("dispatch.wrong_context", name=name, where=where))
+            await self._refuse(ctx, spec, "dispatch.wrong_context", name=name, where=where)
             return
         free = spec.name == "help" or spec.turns_off  # what is running can be stopped even without Pro
         if not free and not await self.services.channel.allows(ctx.user.telegram_id):
-            await ctx.reply(ctx.t("sub.required", url=self.services.channel.url))
+            await self._refuse(ctx, spec, "sub.required", url=self.services.channel.url)
             return
         if not free and not await self.services.pro.has_access(ctx.user.id, ctx.user.telegram_id):
+            self._note_refusal(ctx, spec, "pro.required")
             await ctx.reply(await self.services.pro_needed(ctx.user.id, ctx.lang))
             return
         if spec.toggleable and not ctx.prefs.feature_on(spec.feature):
-            if ctx.kind is not ChatKind.GROUP:
-                await ctx.reply(ctx.t("dispatch.disabled", name=name))
+            if ctx.kind is ChatKind.GROUP:
+                self._note_refusal(ctx, spec, "dispatch.disabled")
+            else:
+                await self._refuse(ctx, spec, "dispatch.disabled", name=name)
             return
         problem = await self._check_requirements(ctx, spec)
         if problem is not None:
-            await ctx.reply(problem)
+            await self._refuse(ctx, spec, problem)
             return
         if parsed.error and not spec.any_text:
             await self._usage(ctx, spec, UsageError(f"usage.{parsed.error}"))
@@ -131,7 +134,7 @@ class CommandDispatcher:
             last = self._last_use.get(key)
             remaining = spec.cooldown - (time.monotonic() - last) if last is not None else 0
             if remaining > 0:
-                await ctx.reply(ctx.t("dispatch.cooldown", name=name, seconds=int(remaining) + 1))
+                await self._refuse(ctx, spec, "dispatch.cooldown", name=name, seconds=int(remaining) + 1)
                 return
             self._last_use[key] = time.monotonic()
 
@@ -141,7 +144,7 @@ class CommandDispatcher:
         except UsageError as exc:
             await self._usage(ctx, spec, exc)
         except CommandError as exc:
-            await ctx.reply(ctx.t(exc.key, **exc.params))
+            await self._refuse(ctx, spec, exc.key, **exc.params)
         except AIError as exc:
             logger.warning("AI error in .%s: %s", spec.name, exc)
             await ctx.reply("⚠️ " + ctx.t(exc.key))
@@ -155,32 +158,42 @@ class CommandDispatcher:
             await ctx.reply(ctx.t("err.generic"))
             await self.services.audit.log(ctx.user.id, f"command.{spec.name}", "error")
 
+    def _note_refusal(self, ctx: CommandContext, spec: CommandSpec, why: str) -> None:
+        """Without this line a command that «does nothing» looks as if it had never come. Its words are not written down."""
+        self.services.audit.note(ctx.user.id, f"command.{spec.name}", "refused", why=why, kind=ctx.kind.value, chat_id=ctx.chat_id)
+
+    async def _refuse(self, ctx: CommandContext, spec: CommandSpec, key: str, **params: Any) -> None:
+        self._note_refusal(ctx, spec, key)
+        await ctx.reply(ctx.t(key, **params))
+
     async def _check_requirements(self, ctx: CommandContext, spec: CommandSpec) -> str | None:
+        """The key of the text that says what is missing."""
         if ctx.kind is ChatKind.BUSINESS and spec.sends_to_chat:
             if ctx.connection is None or not ctx.connection.can("can_reply"):
-                return ctx.t("dispatch.need_reply_right")
+                return "dispatch.need_reply_right"
         for requirement in sorted(spec.requirements_for(ctx.kind)):
             if requirement is Requirement.BUSINESS_CONNECTION:
                 connection = ctx.connection or await self.services.business.active_for_user(ctx.user.id)
                 if connection is None:
-                    return ctx.t("dispatch.need_business")
+                    return "dispatch.need_business"
                 ctx.connection = connection
             elif requirement is Requirement.AI:
                 if not await self.services.ai.is_available(ctx.user.id):
-                    return ctx.t("dispatch.need_ai")
+                    return "dispatch.need_ai"
             elif requirement is Requirement.GROUP_ADMIN:
                 if not await caller_is_admin(ctx.bot, ctx.message):
-                    return ctx.t("dispatch.need_group_admin")
+                    return "dispatch.need_group_admin"
             elif requirement is Requirement.GROUP_RESTRICT:
                 if not await caller_is_admin(ctx.bot, ctx.message, need_restrict=True):
-                    return ctx.t("dispatch.need_restrict")
+                    return "dispatch.need_restrict"
                 me = await ctx.bot.me()
                 bot_rights = await get_member_rights(ctx.bot, ctx.chat_id, me.id)
                 if not bot_rights.can_restrict:
-                    return ctx.t("dispatch.bot_need_restrict")
+                    return "dispatch.bot_need_restrict"
         return None
 
     async def _usage(self, ctx: CommandContext, spec: CommandSpec, exc: UsageError) -> None:
+        self._note_refusal(ctx, spec, exc.key)
         reason = ctx.t(exc.key, **exc.params)
         await ctx.reply(
             ctx.t(

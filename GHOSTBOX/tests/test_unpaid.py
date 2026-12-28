@@ -61,9 +61,9 @@ async def test_nothing_that_was_on_goes_on_in_a_chat(connected: App) -> None:
     await app.owner_in_business_chat().send("моё сообщение")
     await asyncio.sleep(0.3)
     calls = [call for call in list(app.env.calls)[before:] if type(call).__name__ != "GetChatMember"]
-    assert [getattr(call, "text", type(call).__name__) for call in calls] == ["👋 Автоответ выключен. Никто не писал."], (
-        "only switching off"
-    )
+    assert [getattr(call, "text", type(call).__name__) for call in calls] == [
+        "👋 Ты снова пишешь, поэтому автоответ выключен. Никто не писал."
+    ], "only switching off"
     assert app.services.ai.factory.keys == []
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -12,7 +13,7 @@ from aiogram.methods import SendMessage
 from app.commands.errors import UsageError
 from app.commands.implementations.afk import Away, parse_afk, until_time
 from app.commands.parser import parse_command
-from app.services.afk_service import CLOSED_CHATS
+from app.services.afk_service import CLOSED_CHATS, GOODBYE
 from tests.conftest import CONNECTION_ID, MEMBER_ID, PARTNER_ID, App
 from tests.test_business import connect, dm_texts, owner_user_id
 
@@ -36,6 +37,11 @@ def other(app: App):  # type: ignore[no-untyped-def]
 
 async def is_away(app: App) -> bool:
     return bool((await app.services.settings.prefs(await owner_user_id(app))).get("afk"))
+
+
+async def come_back(app: App) -> None:
+    """The owner writes to somebody after the time for goodbyes."""
+    await app.owner_in_business_chat().send("я тут", fields={"date": datetime.now(UTC) + timedelta(seconds=GOODBYE)})
 
 
 @pytest.mark.parametrize(
@@ -98,12 +104,21 @@ async def test_the_owner_writes_and_is_back(away: App) -> None:
     await away.partner_in_business_chat().send("привет")
     await away.partner_in_business_chat().send("<b>ты где")
     await other(away).send("го в кино")
-    await away.owner_in_business_chat().send("я тут")
+    await come_back(away)
     summary = dm_texts(away)[-1]
     assert "2 сообщения" in summary and "1 сообщение" in summary and "Марина" in summary
+    assert "Ты снова пишешь" in summary, "nobody has typed .unafk: the bot says why it is off"
     assert not await is_away(away)
     await away.partner_in_business_chat().send("о")
     assert answers(away) == [ANSWER]
+
+
+async def test_a_goodbye_after_the_command_does_not_switch_it_off(away: App) -> None:
+    await away.owner_in_business_chat().send("всё, я спать")
+    await other(away).send("не спишь?")
+    assert await is_away(away) and answers(away, MEMBER_ID) == [ANSWER]
+    await come_back(away)
+    assert not await is_away(away)
 
 
 async def test_a_command_is_not_writing_to_somebody(away: App) -> None:
@@ -125,16 +140,19 @@ async def test_an_old_message_gets_no_answer(away: App) -> None:
 async def test_unafk_tells_when_nobody_wrote(away: App) -> None:
     await away.owner.send(".unafk")
     assert "Никто не писал" in dm_texts(away)[-1] and not await is_away(away)
+    assert "Ты снова пишешь" not in dm_texts(away)[-1]
     await away.owner.send(".unafk")
     assert "и так выключен" in dm_texts(away)[-1]
 
 
-async def test_a_new_reason_does_not_answer_the_same_people_again(away: App) -> None:
+async def test_switched_on_again_it_answers_everybody_again(away: App) -> None:
     await away.partner_in_business_chat().send("привет")
     await away.owner_in_business_chat().send(".afk в зале")
-    await away.partner_in_business_chat().send("ау")
-    await other(away).send("привет")
-    assert answers(away) == [ANSWER] and answers(away, MEMBER_ID) == ["💤 Сейчас не на связи: в зале."]
+    for text in ("ау", "ты где"):
+        await away.partner_in_business_chat().send(text)
+    assert answers(away) == [ANSWER, "💤 Сейчас не на связи: в зале."]
+    await away.owner.send(".unafk")
+    assert "3 сообщения" in dm_texts(away)[-1], "what came before the second .afk is not forgotten"
 
 
 async def test_it_ends_in_time_and_only_once(away: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -191,7 +209,9 @@ async def test_the_answer_that_did_not_go_is_tried_with_the_next_message(away: A
     assert answers(away) == [ANSWER]
 
 
-async def test_an_answer_from_ghost_mode_means_the_owner_is_back(away: App) -> None:
+async def test_an_answer_from_ghost_mode_means_the_owner_is_back(away: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    later = time.time() + GOODBYE
+    monkeypatch.setattr("app.services.afk_service.now", lambda: later)
     await away.owner_in_business_chat().send(".ghost")
     await away.partner_in_business_chat().send("привет")
     copy = next(m for m in reversed(away.owner_dm().messages) if m.from_user.is_bot and "привет" in (m.text or ""))
@@ -216,3 +236,19 @@ async def test_a_long_list_is_cut(away: App) -> None:
     await away.services.settings.set(user_id, "afk", state)
     await away.owner.send(".unafk")
     assert "и ещё 70" in dm_texts(away)[-1]
+
+
+async def test_the_log_tells_what_became_of_it(app: App, caplog: pytest.LogCaptureFixture) -> None:
+    """«It does not work» is answered from the log. No words of anybody are in it."""
+    caplog.set_level(logging.INFO, logger="ghostbox.audit")
+    await connect(app)
+    await app.owner.send(".afk сплю")
+    await app.partner_in_business_chat().send("привет")
+    await app.partner_in_business_chat().send("ау")
+    await come_back(app)
+    await app.owner.send(".afk")
+    await app.owner.send(".unafk")
+    lines = [record.getMessage() for record in caplog.records if "action=afk." in record.getMessage()]
+    assert [line.split("action=")[1].split(" {")[0] for line in lines] == ["afk.answer status=ok", "afk.off status=ok", "afk.off status=ok"]
+    assert "'why': 'wrote'" in lines[1] and "'people': 1" in lines[1] and "'why': 'command'" in lines[2]
+    assert not any(word in line for line in lines for word in ("сплю", "привет", "Марина"))

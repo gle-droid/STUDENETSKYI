@@ -222,7 +222,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         growth=growth,
         ghost=GhostService(bot, modes, business),
         burn=BurnService(bot, modes),
-        afk=AfkService(bot, settings, users, answers),
+        afk=AfkService(bot, settings, users, answers, audit),
         keywords=KeywordService(settings, answers),
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,

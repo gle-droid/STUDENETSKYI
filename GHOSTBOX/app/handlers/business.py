@@ -155,6 +155,7 @@ async def _run_command(
     """Run a dot-command typed by the owner."""
     title = chat_title(message.chat)
     if not allowed and not spec.turns_off:
+        services.audit.note(user.id, f"command.{spec.name}", "refused", why="dispatch.chat_not_allowed", chat_id=message.chat.id)
         markup = InlineKeyboardMarkup(
             inline_keyboard=[[btn(t(lang, "dispatch.btn_allow_chat"), ChatCb(action="allow_now", chat_id=message.chat.id).pack(), SUCCESS)]]
         )

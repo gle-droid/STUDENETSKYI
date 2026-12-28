@@ -149,7 +149,7 @@ async def call_with_retry(
         except TelegramRetryAfter as exc:
             if exc.retry_after > max_flood_wait:
                 raise FloodWaitTooLong(exc.retry_after) from exc
-            logger.warning("FloodWait %ss (attempt %s/%s)", exc.retry_after, attempt, attempts)
+            logger.warning("FloodWait %ss on %s (attempt %s/%s)", exc.retry_after, type(exc.method).__name__, attempt, attempts)
             last_exc = exc
             if attempt < attempts:
                 await asyncio.sleep(exc.retry_after + 0.5)

@@ -25,6 +25,11 @@ class AuditLog:
         async with self.db.session() as s:
             return await LogRepo(s).payment_known(tx)
 
+    @staticmethod
+    def note(user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
+        """Only a line of the application log, for finding out why something did not happen: nothing is stored or counted."""
+        logger.info("user=%s action=%s status=%s %s", user_id, action, status, details)
+
     async def log(self, user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
         try:
             async with self.db.session() as s:
@@ -35,5 +40,5 @@ class AuditLog:
     async def log_in(self, s: AsyncSession, user_id: int | None, action: str, status: str = "ok", **details: Any) -> None:
         """As a part of a transaction: the entry is saved together with what it tells about, or neither of them is."""
         safe = {k: v for k, v in details.items() if isinstance(v, (str, int, float, bool)) or v is None}
-        logger.info("user=%s action=%s status=%s %s", user_id, action, status, safe)
+        self.note(user_id, action, status, **safe)
         await LogRepo(s).add(user_id, action, status, safe)

@@ -80,9 +80,10 @@ async def test_a_short_flood_wait_is_not_shown_to_people(app: App) -> None:
     assert [is_menu(m) for m in app.owner_dm().messages if m.from_user.is_bot] == [True, False], "the menu and the hint about /simple"
 
 
-async def test_flood_wait_is_respected() -> None:
+async def test_flood_wait_is_respected(caplog: pytest.LogCaptureFixture) -> None:
     call = Call(flood(1))
     assert await call_with_retry(call, limiter=None) == "ok"
+    assert f"FloodWait 1s on {type(METHOD).__name__}" in caplog.text, "the log says what was slowed down"
     assert call.times[1] - call.times[0] >= 1, "not earlier than Telegram allowed"
 
 

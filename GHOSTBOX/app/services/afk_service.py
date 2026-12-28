@@ -17,6 +17,7 @@ from aiogram.types import Message
 
 from app.i18n import count, t
 from app.integrations.telegram import SEND_ERRORS, ChatSender, notify_user
+from app.services.audit import AuditLog
 from app.services.auto_answers import AutoAnswers
 from app.services.settings_service import Prefs, SettingsService
 from app.services.user_service import UserService
@@ -30,6 +31,7 @@ CLOSED_CHATS = frozenset({777000, 42777})  # Telegram itself: login codes and no
 MAX_CHATS = 1000  # nobody new is answered after that: there would be no way to remember that they had their answer
 SHOWN = 30  # people in the summary
 NAME_LENGTH = 64
+GOODBYE = 120  # seconds after `.afk`: the owner still says «good night» to people, and that is not coming back
 
 
 def now() -> float:
@@ -47,22 +49,19 @@ def _says_something(message: Message) -> bool:
 
 
 class AfkService:
-    def __init__(self, bot: Bot, settings: SettingsService, users: UserService, answers: AutoAnswers) -> None:
+    def __init__(self, bot: Bot, settings: SettingsService, users: UserService, answers: AutoAnswers, audit: AuditLog) -> None:
         self.bot = bot
         self.settings = settings
         self.users = users
         self.answers = answers
+        self.audit = audit
 
     async def start(self, user_id: int, reason: str, until: float | None, since: float) -> None:
-        """Anew with another reason: those who have had an answer do not get a second one."""
+        """Switched on again, it answers everybody again. Who has written so far is not forgotten."""
 
         def begin(state: dict[str, Any]) -> dict[str, Any]:
-            return {
-                "since": int(state["since"] if state else since),
-                "until": int(until or 0),
-                "reason": reason,
-                "chats": state.get("chats", {}),
-            }
+            chats = {key: [name, messages, False] for key, (name, messages, _) in state.get("chats", {}).items()}
+            return {"since": int(since), "until": int(until or 0), "reason": reason, "chats": chats}
 
         await self.settings.change(user_id, AFK, begin)
 
@@ -87,15 +86,18 @@ class AfkService:
         if not state:
             return
         # Telegram's own "away" and greeting messages and scheduled ones look like the owner's.
-        if message is not None and (message.is_from_offline or message.date.timestamp() < state["since"]):
+        if message is not None and message.is_from_offline:
             return
-        await self.back(user_id, telegram_id, lang)
+        moment = message.date.timestamp() if message is not None else now()
+        if moment < state["since"] + GOODBYE:
+            return
+        await self.back(user_id, telegram_id, lang, why="wrote")
 
-    async def back(self, user_id: int, telegram_id: int, lang: str) -> bool:
+    async def back(self, user_id: int, telegram_id: int, lang: str, *, why: str = "command") -> bool:
         """Switch it off and tell who wrote. False: it was off."""
         state = await self.stop(user_id)
         if state:
-            await self._tell(telegram_id, lang, state)
+            await self._tell(user_id, telegram_id, lang, state, why)
         return bool(state)
 
     async def end_in_time(self) -> int:
@@ -110,18 +112,20 @@ class AfkService:
                 continue
             ended += 1
             prefs = await self.settings.prefs(user_id)
-            await self._tell(user.telegram_id, self.settings.resolve_language(prefs, user.language_code), state)
+            await self._tell(user_id, user.telegram_id, self.settings.resolve_language(prefs, user.language_code), state, "time")
         return ended
 
-    async def _tell(self, telegram_id: int, lang: str, state: dict[str, Any]) -> None:
+    async def _tell(self, user_id: int, telegram_id: int, lang: str, state: dict[str, Any], why: str) -> None:
         people = sorted(state["chats"].values(), key=lambda person: -person[1])
+        self.audit.note(user_id, "afk.off", why=why, people=len(people))
+        off = t(lang, "afk.off_wrote" if why == "wrote" else "afk.off")
         if not people:
-            await notify_user(self.bot, telegram_id, t(lang, "afk.back_nobody"))
+            await notify_user(self.bot, telegram_id, f"{off} {t(lang, 'afk.back_nobody')}")
             return
         lines = [f"• {h(name)}: {count(lang, 'message', messages)}" for name, messages, _ in people[:SHOWN]]
         if len(people) > SHOWN:
             lines.append(t(lang, "afk.more", count=len(people) - SHOWN))
-        await notify_user(self.bot, telegram_id, t(lang, "afk.back", people="\n".join(lines)))
+        await notify_user(self.bot, telegram_id, f"{off} {t(lang, 'afk.back', people=chr(10).join(lines))}")
 
     # ------------------------------------------------------------------ somebody writes
     async def on_incoming(
@@ -156,6 +160,8 @@ class AfkService:
         except SEND_ERRORS as exc:
             logger.warning("the away answer did not go: %s", exc)
             await self.settings.change(user_id, AFK, lambda current: self._not_answered(current, key))
+        else:
+            self.audit.note(user_id, "afk.answer", chat_id=chat_id)
         return True
 
     @staticmethod
