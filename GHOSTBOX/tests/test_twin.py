@@ -1,0 +1,126 @@
+""".twin: the AI answers the way the owner writes."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from app.integrations.ai_provider import AIResponse
+from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts
+from tests.conftest import PARTNER_ID, App
+from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
+from tests.test_business import connect, dm_texts, owner_user_id
+from tests.test_troll import to_partner
+
+MINE = ["здарова", "ща буду", "ахах жиза", "го завтра", "не ну норм", "капец", "лан давай", "чё делаешь", "я в шоке)", "ок бро"]
+
+
+ROWS = [(PARTNER_ID, False, True), (PARTNER_ID, True, True), (PARTNER_ID, False, False), (777, False, True)]
+
+
+def says(fake: FakeFactory, text: str) -> None:
+    fake.provider.answer = AIResponse(text=text, model="m", input_tokens=1, output_tokens=1)
+
+
+@pytest.fixture(params=[True, False], ids=["saved", "in memory"])
+async def twin(app: App, fake_ai: FakeFactory, request: pytest.FixtureRequest) -> App:  # noqa: F811
+    await connect(app)
+    user_id = await owner_user_id(app)
+    for key in ("storage.enabled", "antidelete.enabled"):
+        await app.services.settings.set(user_id, key, request.param)
+    mode = app.services.twin_mode
+    mode.debounce = mode.cooldown = mode.pause = 0.01
+    for text in MINE:
+        await app.owner_in_business_chat().send(text)
+    await app.owner_in_business_chat().send(".twin")
+    assert await app.services.modes.is_enabled(user_id, PARTNER_ID, "twin")
+    return app
+
+
+async def test_it_learns_from_the_owner_and_answers_in_several_messages(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    says(fake_ai, "Я: ахах\nну ты даёшь")
+    await twin.partner_in_business_chat().send("прикинь, я кота купил")
+    await asyncio.sleep(0.3)
+    assert to_partner(twin) == ["ахах", "ну ты даёшь"]
+    asked = fake_ai.provider.requests[-1]
+    prompt = asked.messages[0]["content"]
+    assert all(text in prompt for text in MINE) and prompt.count("прикинь, я кота купил") == 1 and "→ Собеседник: прикинь" in prompt
+    assert "с маленькой буквы начинает 100%" in asked.system
+
+
+async def test_what_only_the_owner_can_decide_is_left_to_them(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    says(fake_ai, FOR_OWNER)
+    for _ in range(2):
+        await twin.partner_in_business_chat().send("займи 500 <b>гривен</b>")
+        await asyncio.sleep(0.2)
+    assert not to_partner(twin)
+    assert len([text for text in dm_texts(twin) if "промолчал" in text and "займи 500 <b>гривен</b>" in text]) == 1
+
+
+async def test_it_is_honest_and_does_not_talk_over_the_owner(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    await twin.partner_in_business_chat().send("это бот пишет?")
+    await asyncio.sleep(0.2)
+    assert "отвечает бот" in to_partner(twin)[-1] and not fake_ai.provider.requests
+    twin.services.twin_mode.debounce = 0.1
+    await twin.partner_in_business_chat().send("ты тут?")
+    await twin.owner_in_business_chat().send("тут")
+    await asyncio.sleep(0.3)
+    assert len(to_partner(twin)) == 1
+    await twin.owner_in_business_chat().send(".андвойник")
+    await twin.partner_in_business_chat().send("ау")
+    await asyncio.sleep(0.3)
+    assert len(to_partner(twin)) == 1
+
+
+async def test_socrates_is_silent_next_to_the_twin(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    twin.services.sokrat.debounce = 0.01
+    await twin.owner_in_business_chat().send(".sokrat")
+    before = len(to_partner(twin))
+    says(fake_ai, "ага")
+    await twin.partner_in_business_chat().send("как дела")
+    await asyncio.sleep(0.3)
+    assert to_partner(twin)[before:] == ["ага"]
+
+
+async def test_too_few_messages_of_the_owner(app: App, fake_ai: FakeFactory) -> None:  # noqa: F811
+    await connect(app)
+    for text in MINE[: MIN_SAMPLES - 1]:
+        await app.owner_in_business_chat().send(text)
+    for text in MINE:
+        await app.partner_in_business_chat().send(text)
+    await app.owner_in_business_chat().send(".двойник")
+    assert "твоих сообщений 9" in dm_texts(app)[-1]
+    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, "twin")
+
+
+async def test_messages_of_a_bot_and_of_other_chats_are_no_examples(app: App) -> None:
+    from app.database.models import utcnow
+    from app.database.repositories import MessageRepo
+
+    await connect(app)
+    user_id = await owner_user_id(app)
+    async with app.services.db.session() as s:
+        for number, (chat, by_bot, outgoing) in enumerate(ROWS):
+            await MessageRepo(s).add(
+                user_id=user_id, chat_id=chat, message_id=9000 + number, is_outgoing=outgoing, by_bot=by_bot, text=f"n{number}",
+                message_type="text", timestamp=utcnow(), edit_history=[],
+            )  # fmt: skip
+    assert await app.services.twin_mode.samples(user_id, PARTNER_ID) == ["n0"]
+
+
+def test_facts() -> None:
+    text = facts(["Привет.", "ок 😀", "123", "ну..."])
+    assert "начинает 67%" in text and "точку в конце ставит в 25%" in text and "смайлы есть в 25%" in text
+
+
+async def test_the_style_survives_a_restart_and_is_erased_when_off(twin: App) -> None:
+    user_id = await owner_user_id(twin)
+    await twin.restart()
+    assert set(MINE) <= set(await twin.services.twin_mode.samples(user_id, PARTNER_ID))
+    await twin.owner_in_business_chat().send(".untwin")
+    assert "samples" not in (await twin.services.modes.get(user_id, PARTNER_ID, "twin"))[1]
+    await twin.services.modes.set(user_id, PARTNER_ID, "twin", True, {"samples": ["а", 5, None]})
+    assert (await twin.services.modes.get(user_id, PARTNER_ID, "twin"))[1]["samples"] == ["а"]
+    await twin.services.switch.modes_off(user_id)
+    assert (await twin.services.modes.get(user_id, PARTNER_ID, "twin")) == (False, {})

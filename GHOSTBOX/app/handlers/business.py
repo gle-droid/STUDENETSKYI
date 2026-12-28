@@ -34,7 +34,7 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT, TWIN
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
@@ -121,6 +121,7 @@ def _cached(message: Message, outgoing: bool) -> CachedMessage:
         is_owner=outgoing,
         text=message_text(message) or "",
         ts=time.time(),
+        by_bot=message.sender_business_bot is not None,
     )
 
 
@@ -351,7 +352,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
-        services.role_mode.forget(user.id, message.chat.id)
+        for speaker in (services.role_mode, services.twin_mode):
+            speaker.forget(user.id, message.chat.id)
         return  # not saved: something else takes its place
     services.context_cache.note_id(user.id, message.chat.id, message.message_id)
     if prefs.keeps_messages:
@@ -359,7 +361,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
     if by_hand:
-        services.role_mode.forget(user.id, message.chat.id)  # the owner answers: the AI must not talk over them
+        for speaker in (services.role_mode, services.twin_mode):  # the owner answers: the AI must not talk over them
+            speaker.forget(user.id, message.chat.id)
         await services.ghost.schedule_vanish(user.id, info, message)
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
@@ -389,11 +392,12 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.echo.handle_incoming(user.id, sender, message)
     role_on = await services.modes.is_active(user.id, message.chat.id, ROLE)
     # A character speaks alone: two different answers of the AI to one message make no sense.
-    sokrat_on = not role_on and await services.modes.is_active(user.id, message.chat.id, SOKRAT)
+    twin_on = not role_on and await services.modes.is_active(user.id, message.chat.id, TWIN)
+    sokrat_on = not (role_on or twin_on) and await services.modes.is_active(user.id, message.chat.id, SOKRAT)
     roast_on = await services.modes.is_active(user.id, message.chat.id, ROAST)
     rhyme_on = await services.modes.is_active(user.id, message.chat.id, RHYME)
     meme_on = await services.modes.is_active(user.id, message.chat.id, MEME)
-    if cached.text and (sokrat_on or roast_on or meme_on or role_on or rhyme_on):
+    if cached.text and (sokrat_on or roast_on or meme_on or role_on or twin_on or rhyme_on):
         target = TaskTarget(
             user_id=user.id,
             owner_telegram_id=user.telegram_id,
@@ -411,6 +415,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
             services.meme_mode.on_incoming(target, cached)
         if role_on:
             services.role_mode.on_incoming(target, cached)
+        if twin_on:
+            services.twin_mode.on_incoming(target, cached)
         if rhyme_on:
             services.rhyme_mode.on_incoming(target, cached)
 

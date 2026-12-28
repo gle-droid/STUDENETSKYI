@@ -15,6 +15,8 @@ ALIASES = {
     "анрифма": "unrhyme",
     "роль": "roll",
     "анроль": "unroll",
+    "двойник": "twin",
+    "андвойник": "untwin",
     "role": "roll",
     "unrole": "unroll",
 }

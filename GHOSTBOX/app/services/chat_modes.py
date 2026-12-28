@@ -20,6 +20,7 @@ SOKRAT = "sokrat"
 ROAST = "roast"  # auto-roast: every partner message gets a roast
 RHYME = "rhyme"  # every partner message gets a silly rhyme
 ROLE = "role"  # the AI answers every partner message as a funny character
+TWIN = "twin"  # the AI answers every partner message the way the owner writes
 MEME = "meme"  # auto-memes: every partner message gets a meme picture
 GHOST = "ghost"  # partner messages are copied to the owner's DM, replies go back from there
 VANISH = "vanish"  # the owner's own messages in the chat are deleted after a delay
@@ -52,6 +53,9 @@ def usable(configuration: dict[str, Any]) -> dict[str, Any]:
     if "words" in config:
         words = config["words"] if isinstance(config["words"], list) else []
         config["words"] = [word for word in words if isinstance(word, str) and word.strip()]
+    if "samples" in config:
+        samples = config["samples"] if isinstance(config["samples"], list) else []
+        config["samples"] = [text for text in samples if isinstance(text, str) and text.strip()]
     return config
 
 

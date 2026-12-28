@@ -78,7 +78,7 @@ PRIVATE_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "info", "mute", "unmute", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "burn", "rhyme", "unrhyme", "roll", "unroll",
+        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
 ]  # fmt: skip
@@ -100,6 +100,7 @@ BUSINESS_CASES = [
     (".ban *", usage("ban")), (".ban займ*", "ban.added"), (".ban займ*", "ban.exists"), (".ban", "ban.list"),
     (".unrhyme", "rhyme.already_off"), (".rhyme", "rhyme.enabled"), (".анрифма", "rhyme.disabled"), (".roll", "usage.role"),
     (".unroll", "role.already_off"), (".role космонавт", "usage.role"), (".roll Бабка", "role.enabled"), (".unroll", "role.disabled"),
+    (".untwin", "twin.already_off"), (".twin x", usage("twin")), (".twin", "twin.few_messages"),
     (".burn", usage("burn")), (".burn 30 sec", usage("burn")), (".burn 3 days эй", usage("burn")), (".burn 1s эй", usage("burn")),
     (".del", usage("del")), (".del 0", usage("del")), (".del 101", usage("del")), (".del x", usage("del")), (".del 1", "del.nothing"),
     (".unban нет", "ban.not_found"), (".unban займ*", "ban.removed"), (".ban раз", "ban.added"), (".unban все", "ban.cleared"),
@@ -110,7 +111,7 @@ GROUP_CASES = [
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "info", "antimat", "unantimat",
         "antigif", "unantigif", "ban", "unban",
-        "burn", "rhyme", "unrhyme", "roll", "unroll", "unsay", "unmic", "del",
+        "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),
     (".roast", "roast.no_context"), (".mute", usage("mute")), (".mute @petya", usage("mute")), (".mute @nobody 1h", "mute.not_found"),

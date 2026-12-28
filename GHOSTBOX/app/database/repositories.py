@@ -351,6 +351,10 @@ class ChatSettingsRepo:
         if chat_id is not None:
             query = query.where(ChatSetting.chat_id == chat_id)
         result = await self.s.execute(query.values(is_enabled=False))
+        with_phrases = update(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.feature == "twin")
+        if chat_id is not None:
+            with_phrases = with_phrases.where(ChatSetting.chat_id == chat_id)
+        await self.s.execute(with_phrases.values(configuration={}))  # the owner's phrases are kept only while `.twin` is on
         return int(result.rowcount or 0)
 
     async def delete_all(self, user_id: int) -> None:
@@ -400,6 +404,17 @@ class MessageRepo:
         query = select(func.count(m.id), func.count(m.id).filter(m.is_outgoing), func.min(m.timestamp))
         total, own, first = (await self.s.execute(query.where(m.user_id == user_id, m.chat_id == chat_id))).one()
         return total, own, first
+
+    async def recent_texts(self, user_id: int, chat_id: int, limit: int, *, typed_by_owner: bool = False) -> list[tuple[bool, str]]:
+        """The newest texts of a chat, oldest first: did the owner's side write it, and the text."""
+        m = StoredMessage
+        query = select(m.is_outgoing, m.text).where(
+            m.user_id == user_id, m.chat_id == chat_id, m.message_type == "text", m.text.is_not(None), m.deleted_at.is_(None)
+        )
+        if typed_by_owner:
+            query = query.where(m.is_outgoing, m.by_bot.is_(False))
+        rows = await self.s.execute(query.order_by(m.timestamp.desc(), m.message_id.desc()).limit(limit))
+        return [(outgoing, text) for outgoing, text in rows][::-1]
 
     async def for_dossier(self, user_id: int, chat_id: int, limit: int) -> list[DossierRow]:
         """The newest messages of a chat, newest first."""

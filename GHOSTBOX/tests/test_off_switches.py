@@ -8,7 +8,7 @@ import pytest
 from aiogram.methods import SendMessage
 
 from app.commands.registry import ChatKind
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, MIC, RHYME, ROAST, ROLE, SAY, SOKRAT, STALK, VANISH
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, MIC, RHYME, ROAST, ROLE, SAY, SOKRAT, STALK, TWIN, VANISH
 from tests.conftest import GROUP_ID, OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
 from tests.screens import last_menu, menu_text
@@ -20,6 +20,7 @@ OFF_COMMANDS = {
     "unmeme": MEME,
     "unrhyme": RHYME,
     "unroll": ROLE,
+    "untwin": TWIN,
     "unsokrat": SOKRAT,
     "unbull": "bull",
     "unghost": GHOST,

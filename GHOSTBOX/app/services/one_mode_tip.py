@@ -10,10 +10,10 @@ import time
 
 from app.commands.registry import CommandRegistry
 from app.i18n import t
-from app.services.chat_modes import ECHO, MEME, RHYME, ROAST, ROLE, SOKRAT, ChatModes
+from app.services.chat_modes import ECHO, MEME, RHYME, ROAST, ROLE, SOKRAT, TWIN, ChatModes
 from app.utils.formatting import h
 
-ANSWERING = (RHYME, ROLE, "bull", ROAST, MEME, SOKRAT, ECHO)
+ANSWERING = (RHYME, ROLE, TWIN, "bull", ROAST, MEME, SOKRAT, ECHO)
 
 
 async def answering_modes(modes: ChatModes, user_id: int, chat_id: int) -> set[str]:

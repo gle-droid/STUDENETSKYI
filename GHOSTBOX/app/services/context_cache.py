@@ -26,6 +26,7 @@ class CachedMessage:
     is_owner: bool
     text: str
     ts: float
+    by_bot: bool = False  # sent by a bot for the owner
 
 
 class ContextCache:

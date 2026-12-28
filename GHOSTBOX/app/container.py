@@ -52,6 +52,7 @@ from app.services.sokrat_service import SokratService
 from app.services.sound_service import SoundService
 from app.services.spam_service import SpamService
 from app.services.task_manager import TaskManager
+from app.services.twin_mode import TwinMode
 from app.services.typing_service import TypingService
 from app.services.update_order import MessageOrder
 from app.services.user_service import UserService
@@ -81,6 +82,7 @@ class Services:
     keywords: KeywordService
     rhyme_mode: RhymeMode
     role_mode: RoleMode
+    twin_mode: TwinMode
     sound: SoundService
     say: SayService
     mic: MicService
@@ -123,6 +125,7 @@ class Services:
         await self.meme_mode.shutdown()
         await self.rhyme_mode.shutdown()
         await self.role_mode.shutdown()
+        await self.twin_mode.shutdown()
         await self.burn.shutdown()
         await self.antidelete.shutdown()
         await self.tasks.shutdown()
@@ -156,7 +159,8 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     meme_mode = AutoMemeService(bot, ai, modes, cache, config, audit, answers, MemeSource(config.meme_subreddits))
     rhyme_mode = RhymeMode(bot, ai, modes, cache, config, audit, answers, settings=settings)
     role_mode = RoleMode(bot, ai, modes, cache, config, audit, answers)
-    switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode), audit)
+    twin_mode = TwinMode(bot, ai, modes, cache, config, audit, answers, db=db)
+    switch = FeatureSwitch(registry, settings, modes, tasks, (sokrat, roast_mode, meme_mode, rhyme_mode, role_mode, twin_mode), audit)
     banners = BannerStore()
     icons = IconStore()
     bot.session.middleware(icons.in_answers)
@@ -180,6 +184,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         keywords=KeywordService(settings, answers),
         rhyme_mode=rhyme_mode,
         role_mode=role_mode,
+        twin_mode=twin_mode,
         sound=SoundService(bot, settings),
         say=SayService(clips),
         mic=MicService(clips),

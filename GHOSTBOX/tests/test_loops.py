@@ -77,6 +77,7 @@ async def both(app: App, fake_ai: FakeFactory) -> BothSides:  # noqa: F811
         app.services.meme_mode,
         app.services.rhyme_mode,
         app.services.role_mode,
+        app.services.twin_mode,
     ):
         service.debounce = service.cooldown = 0.01
     app.services.meme_mode.source = Pictures()  # type: ignore[assignment]
@@ -95,7 +96,7 @@ async def switch_on(app: App, owner_mode: str | None, partner_mode: str | None) 
 
 @pytest.mark.parametrize(
     "partner_mode",
-    [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, chat_modes.RHYME, chat_modes.ROLE, "bull"],
+    [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, chat_modes.RHYME, chat_modes.ROLE, chat_modes.TWIN, "bull"],
 )
 @pytest.mark.parametrize("owner_mode", [chat_modes.ECHO, chat_modes.SOKRAT, chat_modes.ROAST, chat_modes.RHYME, "bull"])
 async def test_two_automatic_modes_do_not_talk_to_each_other(
