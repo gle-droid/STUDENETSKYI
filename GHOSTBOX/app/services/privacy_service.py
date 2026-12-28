@@ -58,6 +58,7 @@ class PrivacyService:
 
     async def clear_archive(self, user_id: int, chat_id: int | None = None) -> int:
         count = await self.store.clear_user(user_id, chat_id)
+        await self.modes.erase_twin(user_id, chat_id)  # it keeps phrases of the owner
         if chat_id is None:
             self.cache.clear_owner(user_id)
         else:

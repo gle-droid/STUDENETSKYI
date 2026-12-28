@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from app.integrations.ai_provider import AIResponse
-from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts
+from app.services.twin_mode import FOR_OWNER, MIN_SAMPLES, facts, only_answer
 from tests.conftest import PARTNER_ID, App
 from tests.test_ai import FakeFactory, config_overrides, fake_ai  # noqa: F401  (fixtures)
 from tests.test_business import connect, dm_texts, owner_user_id
@@ -39,7 +39,7 @@ async def twin(app: App, fake_ai: FakeFactory, request: pytest.FixtureRequest) -
 
 
 async def test_it_learns_from_the_owner_and_answers_in_several_messages(twin: App, fake_ai: FakeFactory) -> None:  # noqa: F811
-    says(fake_ai, "Я: ахах\nну ты даёшь")
+    says(fake_ai, "СМЫСЛ: хвастается котом\nРЕАКЦИЯ: удивиться\nОТВЕТ:\nЯ: ахах\nну ты даёшь")
     await twin.partner_in_business_chat().send("прикинь, я кота купил")
     await asyncio.sleep(0.3)
     assert to_partner(twin) == ["ахах", "ну ты даёшь"]
@@ -124,3 +124,28 @@ async def test_the_style_survives_a_restart_and_is_erased_when_off(twin: App) ->
     assert (await twin.services.modes.get(user_id, PARTNER_ID, "twin"))[1]["samples"] == ["а"]
     await twin.services.switch.modes_off(user_id)
     assert (await twin.services.modes.get(user_id, PARTNER_ID, "twin")) == (False, {})
+
+
+@pytest.mark.parametrize(
+    "text, answer",
+    [
+        ("СМЫСЛ: а\nРЕАКЦИЯ: б\nОТВЕТ:\nраз\nдва", "раз\nдва"),
+        ("**СМЫСЛ:** а\n**РЕАКЦИЯ:** б\n**ОТВЕТ:** раз", "раз"),
+        ("Смысл: а\nОтвет: раз", "раз"),
+        ("просто текст", "просто текст"),
+        ("СМЫСЛ: а\nРЕАКЦИЯ: б", ""),
+        ("СМЫСЛ: а\nРЕАКЦИЯ: б\nраз", "раз"),
+    ],
+)
+def test_the_notes_of_the_ai_never_reach_the_chat(text: str, answer: str) -> None:
+    assert only_answer(text) == answer
+
+
+@pytest.mark.parametrize("chat_id", [PARTNER_ID, None])
+async def test_clearing_the_archive_erases_the_phrases_too(twin: App, chat_id: int | None) -> None:
+    user_id = await owner_user_id(twin)
+    await twin.services.modes.set(user_id, 777, "twin", True, {"samples": ["другой чат"]})
+    await twin.services.privacy.clear_archive(user_id, chat_id)
+    assert await twin.services.modes.get(user_id, PARTNER_ID, "twin") == (False, {})
+    assert await twin.services.twin_mode.samples(user_id, PARTNER_ID) == []
+    assert (await twin.services.modes.is_enabled(user_id, 777, "twin")) is (chat_id is not None)

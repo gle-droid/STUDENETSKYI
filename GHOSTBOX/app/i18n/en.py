@@ -1148,7 +1148,7 @@ STRINGS: dict[str, str] = {
     "feat.twin.how": "Write <code>.twin</code> in the chat. The bot looks at how you wrote to this person before and answers the same way. If you answer yourself, the twin stays out. If it is for you to decide (a meeting, money, something important), it keeps silent and writes to you. Asked whether it is a bot, it says so.",
     "feat.twin.perms": "A configured AI and the “Reply to messages” right.",
     "feat.twin.toggle": "<code>.twin</code> — turn on, <code>.untwin</code> — turn off.",
-    "feat.twin.limits": "Learns only from your messages in this chat, at least 10 are needed. It does not see what was there before the bot was connected. It keeps examples of your phrases while it is on and erases them when turned off. The latest messages of the chat go to the AI. Up to {daily} answers a day per chat, each takes a request of the AI limit. Socrates is silent in this chat meanwhile.",
+    "feat.twin.limits": "Learns only from your messages in this chat, at least 10 are needed. It does not see what was there before the bot was connected. It keeps examples of your phrases while it is on. They are erased when you turn it off or clear the archive (clearing the archive turns the twin off too). The latest messages of the chat go to the AI. Up to {daily} answers a day per chat, each takes a request of the AI limit. Socrates is silent in this chat meanwhile.",
     "cmd.twin.short": "the AI answers like you",
     "cmd.twin.syntax": ".twin",
     "cmd.twin.example": ".twin",

@@ -122,5 +122,11 @@ class ChatModes:
             self.forget_user(user_id)
         return count
 
+    async def erase_twin(self, user_id: int, chat_id: int | None = None) -> None:
+        async with self._lock:
+            async with self.db.session() as s:
+                await ChatSettingsRepo(s).erase_twin(user_id, chat_id)
+            self.forget_user(user_id)
+
     def forget_user(self, user_id: int) -> None:
         self._modes.forget_where(lambda key, _: key[0] == user_id)

@@ -351,11 +351,15 @@ class ChatSettingsRepo:
         if chat_id is not None:
             query = query.where(ChatSetting.chat_id == chat_id)
         result = await self.s.execute(query.values(is_enabled=False))
-        with_phrases = update(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.feature == "twin")
-        if chat_id is not None:
-            with_phrases = with_phrases.where(ChatSetting.chat_id == chat_id)
-        await self.s.execute(with_phrases.values(configuration={}))  # the owner's phrases are kept only while `.twin` is on
+        await self.erase_twin(user_id, chat_id)
         return int(result.rowcount or 0)
+
+    async def erase_twin(self, user_id: int, chat_id: int | None = None) -> None:
+        """`.twin` off, and the owner's phrases it learned from are gone."""
+        query = update(ChatSetting).where(ChatSetting.user_id == user_id, ChatSetting.feature == "twin")
+        if chat_id is not None:
+            query = query.where(ChatSetting.chat_id == chat_id)
+        await self.s.execute(query.values(is_enabled=False, configuration={}))
 
     async def delete_all(self, user_id: int) -> None:
         await self.s.execute(delete(ChatSetting).where(ChatSetting.user_id == user_id))
