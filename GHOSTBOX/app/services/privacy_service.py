@@ -29,6 +29,7 @@ from app.services.chat_modes import ChatModes
 from app.services.context_cache import ContextCache
 from app.services.feature_switch import FeatureSwitch
 from app.services.message_store import MessageStore
+from app.services.nodelete_service import NoDeleteService
 from app.services.pro_service import ProService
 from app.services.recap_service import RecapService
 from app.services.settings_service import SettingsService
@@ -57,11 +58,13 @@ class PrivacyService:
     audit: AuditLog
     pro: ProService
     recap: RecapService
+    nodelete: NoDeleteService
 
     async def clear_archive(self, user_id: int, chat_id: int | None = None) -> int:
         count = await self.store.clear_user(user_id, chat_id)
         await self.modes.erase_twin(user_id, chat_id)  # it keeps phrases of the owner
         await self.recap.erase(user_id, chat_id)
+        self.nodelete.forget(user_id, chat_id)
         if chat_id is None:
             self.cache.clear_owner(user_id)
         else:
@@ -104,6 +107,7 @@ class PrivacyService:
         self.modes.forget_user(user_id)
         self.business.forget_user(user_id)
         self.cache.clear_owner(user_id)
+        self.nodelete.forget(user_id)
         logger.info("user %s wiped their data", user_id)
 
 

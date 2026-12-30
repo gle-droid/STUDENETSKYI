@@ -82,7 +82,7 @@ PRIVATE_CASES = [
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "recap",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
@@ -99,6 +99,7 @@ BUSINESS_CASES = [
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
     (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif он", "antigif.on"), (".antigif", "antigif.on_all"),
     (".unantigif", "antigif.off"),
+    (".unnodelete", "nodelete.not_on"), (".nodelete", "nodelete.on"), (".unnodelete", "nodelete.off"),
     (".unmic", "mic.already_off"), (".mic рация", "mic.on"), (".mic", "mic.on"), (".unmic", "mic.off"),
     (".unsay", "say.already_off"), (".say демон", "say.on"), (".say гс робот", "say.on"), (".say", "say.on"), (".unsay", "say.off"),
     (".unantimat", "antimat.off"), (".ban", "ban.empty"), (".unban спам", "ban.empty"), (f".ban {'я' * 200}", usage("ban")),
@@ -115,7 +116,7 @@ GROUP_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat",
-        "antigif", "unantigif", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del", "recap",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),

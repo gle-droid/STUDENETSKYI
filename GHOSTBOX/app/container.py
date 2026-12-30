@@ -40,6 +40,7 @@ from app.services.meme_source import MemeSource
 from app.services.message_store import MessageStore
 from app.services.mic_service import MicService
 from app.services.moderation_service import ModerationService
+from app.services.nodelete_service import NoDeleteService
 from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
@@ -102,6 +103,7 @@ class Services:
     anim: AnimService
     typing: TypingService
     echo: EchoService
+    nodelete: NoDeleteService
     sokrat: SokratService
     roast: RoastService
     roast_mode: AutoRoastService
@@ -201,6 +203,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
     clips = ClipMaker(bot)
     recap = RecapService(bot, db, settings, business, pro, clips.slot)
     answers = AutoAnswers()
+    nodelete = NoDeleteService(answers)
     sokrat = SokratService(bot, ai, modes, cache, config, audit, answers)
     roast_mode = AutoRoastService(bot, ai, modes, cache, config, audit, answers, settings)
     meme_mode = AutoMemeService(bot, ai, modes, cache, config, audit, answers, MemeSource(config.meme_subreddits))
@@ -247,6 +250,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         typing=TypingService(bot, tasks, config, audit),
         auto_answers=answers,
         echo=EchoService(modes, answers),
+        nodelete=nodelete,
         sokrat=sokrat,
         roast=RoastService(ai, db, cache),
         roast_mode=roast_mode,
@@ -257,7 +261,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         antidelete=AntideleteService(bot, store, archive, audit),
         archive=archive,
         moderation=ModerationService(bot, db, audit),
-        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit, pro, recap),
+        privacy=PrivacyService(db, config, users, store, tasks, settings, modes, switch, business, cache, audit, pro, recap, nodelete),
         retention=RetentionService(db, config, store, settings, archive, recap),
         maintenance=MaintenanceService(bot, db, config, disk),
         payment_restore=PaymentRestore(bot, db, pro, config),

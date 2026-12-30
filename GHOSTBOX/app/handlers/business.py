@@ -35,7 +35,7 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn, catch_button
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, RHYME, ROAST, ROLE, SOKRAT, TWIN
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, NODELETE, RHYME, ROAST, ROLE, SOKRAT, TWIN, VANISH
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
@@ -309,6 +309,21 @@ async def _keep(services: Services, info: ConnectionInfo, message: Message, outg
         logger.exception("message not saved")
 
 
+async def _muted_by_partner(services: Services, owner_telegram_id: int, chat_id: int) -> bool:
+    """The other person uses GHOSTBOX too and has muted the owner here. A private chat has the id of the other person."""
+    partner = await services.users.get_by_telegram_id(chat_id)
+    if partner is None or not await _muted(services, partner.id, owner_telegram_id):
+        return False
+    return await services.pro.has_access(partner.id, partner.telegram_id)
+
+
+async def _keep_for_return(services: Services, user_id: int, message: Message) -> None:
+    """`.nodelete`. Not in a chat where the owner's messages vanish by themselves: the bot deletes them on purpose."""
+    chat_id = message.chat.id
+    if await services.modes.is_active(user_id, chat_id, NODELETE) and not await services.modes.is_active(user_id, chat_id, VANISH):
+        services.nodelete.keep(user_id, message)
+
+
 async def _replace(services: Services, bot: Bot, info: ConnectionInfo, user: User, message: Message, prefs: Prefs, lang: str) -> bool:
     """True = something else is being made of this message, and it goes when that is sent."""
     if not info.can("can_reply") or not info.can("can_delete_all_messages"):
@@ -371,6 +386,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     services.context_cache.note_id(user.id, message.chat.id, message.message_id)
     if prefs.keeps_in(message.chat.id):
         await _keep(services, info, message, outgoing, with_media=bool(prefs.get("storage.media")))
+    if by_hand:
+        await _keep_for_return(services, user.id, message)
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
     if by_hand:
@@ -462,6 +479,8 @@ async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -
     if text:
         services.context_cache.update_text(user.id, message.chat.id, message.message_id, text)
 
+    if outgoing and message.sender_business_bot is None:
+        await _keep_for_return(services, user.id, message)
     if prefs.keeps_in(message.chat.id):
         result = await services.store.record_edit(user.id, message)
         turn.done()
@@ -475,7 +494,7 @@ async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -
 
 
 @router.deleted_business_messages()
-async def on_business_deleted(event: BusinessMessagesDeleted, services: Services) -> None:
+async def on_business_deleted(event: BusinessMessagesDeleted, bot: Bot, services: Services) -> None:
     await services.order.settled(event.business_connection_id, event.chat.id, event.message_ids)
     info = await services.business.get(event.business_connection_id)
     if info is None:
@@ -487,10 +506,21 @@ async def on_business_deleted(event: BusinessMessagesDeleted, services: Services
     services.context_cache.forget_ids(user.id, event.chat.id, event.message_ids)
     if not await services.pro.has_access(user.id, user.telegram_id):
         return
-    if not prefs.keeps_in(event.chat.id) or not await services.business.is_chat_allowed(user.id, event.chat.id):
+    if not await services.business.is_chat_allowed(user.id, event.chat.id):
+        return
+    ours = {i for i in event.message_ids if services.store.take_own_deletion(user.id, event.chat.id, i)}
+    back = services.nodelete.take(user.id, event.chat.id, set(event.message_ids) - ours)
+    back_on = info.is_enabled and info.can("can_reply") and await services.modes.is_active(user.id, event.chat.id, NODELETE)
+    if back and back_on and not await _muted_by_partner(services, user.telegram_id, event.chat.id):
+        sender = ChatSender(bot, event.chat.id, business_connection_id=info.connection_id, max_flood_wait=30)
+        if returned := await services.nodelete.bring_back(user.id, sender, event.chat.id, lang, back):
+            await services.modes.change(
+                user.id, event.chat.id, NODELETE, lambda on, now: (on, {**now, "count": int(now.get("count", 0)) + returned})
+            )
+    if not prefs.keeps_in(event.chat.id):
         return
     rows = await services.store.mark_deleted(user.id, event.chat.id, list(event.message_ids))
-    rows = [r for r in rows if not services.store.take_own_deletion(user.id, event.chat.id, r.message_id)]
+    rows = [r for r in rows if r.message_id not in ours]
     if rows and prefs.antidelete_in(event.chat.id):
         if caught := sum(not r.is_outgoing for r in rows):
             await services.settings.change(user.id, "antidelete.caught", lambda now: now + caught)

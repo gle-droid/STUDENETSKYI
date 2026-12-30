@@ -8,6 +8,7 @@ Where things are:
 - `app/services/chat_modes.py` — every mode of a chat (echo, sokrat, ghost, mute...), read with one query and kept in memory.
   A new value that depends on the old one (a counter, a list of words) is saved with `change`, otherwise parallel messages lose it.
 - `app/services/feature_switch.py` — what happens when a function or a chat is switched off.
+- `app/services/nodelete_service.py` — `.nodelete`: the owner's messages are kept in the memory only and sent again when the other person deletes them.
 - `app/services/auto_answers.py` — when both people in a chat have the bot, their automatic modes must not answer each other.
 - `app/integrations/telegram.py` — retries, limits and the explanation of Telegram errors for people;
   `app/integrations/telegram_session.py` — answers aiogram gives up on (a web page instead of JSON, an update of an unknown kind).
