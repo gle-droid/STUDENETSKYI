@@ -238,7 +238,7 @@ class GrowthService:
                     self._wrong[user.telegram_id] = (wrong + 1, time.monotonic())
                     return CodeResult("not_found")
                 code, days = promo.code, promo.days
-                if code in used:
+                if any(same_code(code, had) for had in used):  # it may have been deleted and made anew with other letters
                     return CodeResult("already")
                 claimed = await s.execute(
                     update(PromoCode)

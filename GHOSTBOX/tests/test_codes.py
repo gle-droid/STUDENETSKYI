@@ -216,3 +216,14 @@ async def test_nobody_else_makes_sees_or_deletes_codes(app: App) -> None:
         await app.partner.send("MINE 365 1000")
     assert [item.code for item in await app.services.growth.codes()] == ["HIDDEN"]
     assert "HIDDEN" not in written(app, PARTNER_ID)
+
+
+async def test_a_code_made_anew_with_other_letters_is_the_same_code(app: App) -> None:
+    await app.partner.send("/start")
+    friend = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    assert friend is not None
+    growth = app.services.growth
+    for spelling, status in (("ТЕСТ", "ok"), ("TEST", "already"), ("ТЕСТ", "already"), ("OTHER", "ok")):  # the first is Cyrillic
+        code = await growth.create_code(spelling, 5, 100)
+        assert code is not None and (await growth.use_code(friend, spelling)).status == status
+        await growth.delete_code(code.id)
