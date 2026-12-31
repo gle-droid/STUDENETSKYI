@@ -144,3 +144,10 @@ def test_it_flirts_but_not_about_school() -> None:
     assert "ну и кто тут краснеет?" in ends("купил новый стол") and "*подмигивает и делает вид, что показалось*" in ends("купил новый стол")
     school = ends("завтра контрольная в школе")
     assert not any(line in school for line in (*FLIRT_RU, *TAILS_RU)) and "подмигивает" not in school
+
+
+def test_a_cuter_word_agrees_with_its_neighbours() -> None:
+    for source in ("какое фото", "какое видео", "твоя еда"):
+        for seed in range(60):
+            done = cute(source, (), Random(seed))
+            assert done is not None and not any(word in done[0] for word in ("фоточка", "видосик", "вкусняшки"))
