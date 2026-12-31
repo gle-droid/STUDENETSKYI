@@ -21,7 +21,7 @@ from tests.test_business import connect, dm_texts, owner_user_id
 OVER = "Пробный период закончился"
 MODES = {
     "echo": {}, "sokrat": {}, "roast": {}, "rhyme": {}, "meme": {}, "bull": {}, "role": {"role": "бабка"}, "twin": {}, "ghost": {},
-    "mute": {}, "antimat": {}, "antigif": {}, "nodelete": {}, "ban": {"words": ["привет"]}, "say": {}, "mic": {},
+    "mute": {}, "antimat": {}, "antigif": {}, "nodelete": {}, "nya": {}, "ban": {"words": ["привет"]}, "say": {}, "mic": {},
 }  # fmt: skip
 
 

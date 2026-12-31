@@ -1,0 +1,136 @@
+""".nya: the owner's own messages turn cute right in the chat."""
+
+from __future__ import annotations
+
+import re
+from random import Random
+
+import pytest
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import DeleteBusinessMessages, EditMessageCaption, EditMessageText, SendMessage
+from aiogram.types import MessageEntity, PhotoSize
+
+from app.integrations.telegram import ChatSender
+from app.services.chat_modes import NYA
+from app.services.nya_service import cute
+from tests.conftest import CONNECTION_ID, PARTNER_ID, App
+from tests.test_business import connect, owner_user_id
+from tests.test_nodelete import IDS, say
+
+
+def edits(app: App, method: type = EditMessageText) -> list:  # type: ignore[type-arg]
+    return [c for c in app.env.calls.all(method) if c.chat_id == PARTNER_ID and c.business_connection_id == CONNECTION_ID]
+
+
+def part(text: str, entity: MessageEntity) -> str:
+    units = text.encode("utf-16-le")
+    return units[entity.offset * 2 : (entity.offset + entity.length) * 2].decode("utf-16-le")
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_the_text_changes_and_can_be_read(seed: int) -> None:
+    source = "привет, пойдём сегодня гулять после школы"
+    done = cute(source, (), Random(seed))
+    assert done is not None and done[0] != source
+    letters = re.sub(r"[^а-яё]", "", done[0].split("\n")[0].lower())
+    assert len(letters) <= len(source) * 2, "not a mess"
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_what_must_stay_exact_stays(seed: int) -> None:
+    source = "глянь https://t.me/durov или @durov, код 4821-55, +380501112233, a.b@mail.com завтра в 18:30"
+    done = cute(source, (), Random(seed))
+    assert done is not None
+    for exact in ("https://t.me/durov", "@durov,", "4821-55,", "+380501112233,", "a.b@mail.com", "18:30"):
+        assert exact in done[0]
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_bold_words_and_links_keep_their_place(seed: int) -> None:
+    source = "привет 👻 смотри сюда это важно правда"
+    start = len("привет 👻 ".encode("utf-16-le")) // 2
+    link = MessageEntity(type="text_link", offset=start, length=len("смотри сюда"), url="https://example.com")
+    done = cute(source, (link,), Random(seed))
+    assert done is not None
+    text, (moved,) = done
+    assert part(text, moved) == "смотри сюда" and moved.url == "https://example.com"
+
+
+@pytest.mark.parametrize(
+    ("source", "reaction"),
+    [
+        ("ты где вообще?", "наклоняет голову набок"),
+        ("ахахах ну ты дал", "хихикает в рукавчик"),
+        ("спокойной ночи", "сворачивается клубочком"),
+        ("бля опять дождь", "ругается, но очень мило"),
+        ("КУДА ПРОПАЛ", "топает ножкой"),
+        ("купил новый стол", "поправляет бантик"),
+        ("where are we going?", "tilts the head"),
+    ],
+)
+def test_the_reaction_fits_the_message(source: str, reaction: str) -> None:
+    found = [done[0] for seed in range(200) if (done := cute(source, (), Random(seed)))]
+    others = {line for text in found if "\n*" in text for line in [text.split("\n")[1]]}
+    assert f"*{reaction}*" in others and len(others) <= 5
+
+
+@pytest.mark.parametrize("source", ["😂😂", "...", "123", ""])
+def test_nothing_to_make_cute(source: str) -> None:
+    assert cute(source, (), Random(1)) is None
+
+
+def test_a_text_that_would_not_fit_is_left_alone() -> None:
+    assert cute("слово " * 680, (), Random(1), 4096) is None
+
+
+async def test_on_and_off_with_one_command(app: App) -> None:
+    await connect(app)
+    owner = app.owner_in_business_chat()
+    await owner.send(".nya")
+    command = owner.chat.messages[-1].message_id
+    (on,) = edits(app)
+    assert on.message_id == command and ".nya" in on.text
+    assert not app.env.calls.count(DeleteBusinessMessages), "the command itself turns into the answer"
+    await owner.send("привет, как дела")
+    message = owner.chat.messages[-1].message_id
+    changed = edits(app)[-1]
+    assert changed.message_id == message and changed.text != "привет, как дела"
+    await owner.send(".nya")
+    off = len(edits(app))
+    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, NYA)
+    await owner.send("привет снова")
+    assert len(edits(app)) == off == 3
+    assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
+
+
+async def test_only_the_owners_messages(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".nya")
+    before = len(edits(app))
+    await app.partner_in_business_chat().send("привет, как дела")
+    assert len(edits(app)) == before
+
+
+async def test_a_caption(app: App) -> None:
+    await connect(app)
+    owner = app.owner_in_business_chat()
+    await owner.send(".nya")
+    await say(app, photo=[PhotoSize(**IDS, width=9, height=9)], caption="смотри какой закат")
+    (changed,) = edits(app, EditMessageCaption)
+    assert changed.caption != "смотри какой закат"
+
+
+async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    await connect(app)
+    owner = app.owner_in_business_chat()
+    await owner.send(".nya")
+
+    async def refuse(self, message_id, text, entities=None):  # type: ignore[no-untyped-def]
+        raise TelegramBadRequest(EditMessageText(text="x"), "Bad Request: message can't be edited")
+
+    monkeypatch.setattr(ChatSender, "edit_text", refuse)
+    await owner.send("привет, как дела")
+    assert owner.chat.messages[-1].text == "привет, как дела"
+    await owner.send(".nya")
+    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, NYA), "it is off all the same"
+    assert app.env.calls.count(DeleteBusinessMessages) == 1, "the command goes when it cannot turn into the answer"

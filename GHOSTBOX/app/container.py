@@ -41,6 +41,7 @@ from app.services.message_store import MessageStore
 from app.services.mic_service import MicService
 from app.services.moderation_service import ModerationService
 from app.services.nodelete_service import NoDeleteService
+from app.services.nya_service import NyaService
 from app.services.payment_restore import PaymentRestore
 from app.services.privacy_service import PrivacyService, RetentionService
 from app.services.pro_service import ProService
@@ -104,6 +105,7 @@ class Services:
     typing: TypingService
     echo: EchoService
     nodelete: NoDeleteService
+    nya: NyaService
     sokrat: SokratService
     roast: RoastService
     roast_mode: AutoRoastService
@@ -251,6 +253,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         auto_answers=answers,
         echo=EchoService(modes, answers),
         nodelete=nodelete,
+        nya=NyaService(),
         sokrat=sokrat,
         roast=RoastService(ai, db, cache),
         roast_mode=roast_mode,
