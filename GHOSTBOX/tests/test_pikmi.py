@@ -15,7 +15,7 @@ from app.services.chat_modes import PIKMI
 from app.services.pikmi_service import NOT_AGAIN, cute
 from app.services.pikmi_texts import FLIRT_RU, GENERAL, SHY_START, TAILS_RU, TOPICS
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
-from tests.test_business import connect, owner_user_id
+from tests.test_business import connect, dm_texts, owner_user_id
 from tests.test_nodelete import IDS, say
 
 
@@ -92,19 +92,17 @@ async def test_on_and_off_with_one_command(app: App) -> None:
     await connect(app)
     owner = app.owner_in_business_chat()
     await owner.send(".pikmi")
-    command = owner.chat.messages[-1].message_id
-    (on,) = edits(app)
-    assert on.message_id == command and ".pikmi" in on.text
-    assert not app.env.calls.count(DeleteBusinessMessages), "the command itself turns into the answer"
+    assert app.env.calls.count(DeleteBusinessMessages) == 1 and not edits(app), "the other person sees nothing"
+    assert ".pikmi" in dm_texts(app)[-1]
     await owner.send("привет, как дела")
     message = owner.chat.messages[-1].message_id
     changed = edits(app)[-1]
     assert changed.message_id == message and changed.text != "привет, как дела"
     await owner.send(".pikmi")
-    off = len(edits(app))
+    assert app.env.calls.count(DeleteBusinessMessages) == 2 and "чёлку" in dm_texts(app)[-1]
     assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, PIKMI)
     await owner.send("привет снова")
-    assert len(edits(app)) == off == 3
+    assert len(edits(app)) == 1
     assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
 
 
@@ -138,7 +136,6 @@ async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pyte
     assert owner.chat.messages[-1].text == "привет, как дела"
     await owner.send(".pikmi")
     assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, PIKMI), "it is off all the same"
-    assert app.env.calls.count(DeleteBusinessMessages) == 1, "the command goes when it cannot turn into the answer"
 
 
 def test_it_flirts_but_not_about_school() -> None:
@@ -184,7 +181,7 @@ async def test_remarks_do_not_repeat_in_a_row(app: App) -> None:
     await owner.send(".pikmi")
     for number in range(NOT_AGAIN):
         await owner.send(f"стол номер {number}")
-    seen = [c.text.split("\n")[1] for c in edits(app)[1:]]
+    seen = [c.text.split("\n")[1] for c in edits(app)]
     known = [line for line in (*TAILS_RU, *FLIRT_RU)]
     seen = [next((k for k in known if line.startswith(k)), line) for line in seen]
     assert len(seen) == NOT_AGAIN == len(set(seen))

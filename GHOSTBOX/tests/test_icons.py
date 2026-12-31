@@ -266,7 +266,7 @@ def test_every_emoji_of_the_texts_has_an_icon(app: App) -> None:
     line = re.compile(r"^(?:<[^>]+>)*([\U0001F000-\U0001FAFF\u2300-\u27BF\u2B00-\u2BFF]\ufe0f?) ", re.M)
     texts = [text for table in LANGUAGES.values() for text in table.values() if isinstance(text, str)]
     without = {emoji for text in texts for emoji in line.findall(text) if known.split(f"{emoji} x") is None}
-    assert without == {"🎄", "🎀"}, "the tree of the New Year message and the bow in a chat with people are ordinary emoji"
+    assert without == {"🎄"}, "the tree of the New Year message is an ordinary emoji"
 
 
 def test_our_emoji_stand_at_the_beginning_of_lines() -> None:
