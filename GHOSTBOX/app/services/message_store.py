@@ -22,7 +22,7 @@ from pathlib import Path
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramEntityTooLarge, TelegramNetworkError, TelegramServerError
 from aiogram.types import Message
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from app.config import Settings
 from app.database.database import Database
@@ -37,6 +37,7 @@ from app.utils.recent import RecentDict
 logger = logging.getLogger(__name__)
 
 MAX_EDIT_HISTORY = 20
+OLD_COPIES = 500  # are removed at a time
 VIDEOS = {"video", "video_note", "animation"}
 ORPHAN_AGE = 3600.0  # seconds: a younger file may still be on its way into the database
 GIVE_UP_AFTER = timedelta(days=1)  # a file that cannot be downloaded for so long is marked as failed
@@ -299,6 +300,24 @@ class MessageStore:
                     await s.execute(update(MediaFile).where(MediaFile.id.in_(ids)).values(status="skipped", file_path=None))
             await self.delete_files([row.file_path for row in evicted if row.file_path])
         return len(evicted)
+
+    async def drop_old_copies(self) -> int:
+        """Remove old videos and photos from the disk. Their messages stay, with the file_id."""
+        now = datetime.now(UTC)
+        ages = ((VIDEOS, self.config.video_retention_days), ({"photo"}, self.config.photo_retention_days))
+        old = or_(*(and_(MediaFile.media_type.in_(types), StoredMessage.timestamp < now - timedelta(days=days)) for types, days in ages))
+        dropped = 0
+        while True:
+            async with self.db.session() as s:
+                query = select(MediaFile.id, MediaFile.file_path).join(StoredMessage, MediaFile.message_id == StoredMessage.id)
+                rows = (await s.execute(query.where(MediaFile.status == "saved", old).limit(OLD_COPIES))).all()
+                if rows:
+                    ids = [row.id for row in rows]
+                    await s.execute(update(MediaFile).where(MediaFile.id.in_(ids)).values(status="skipped", file_path=None))
+            if not rows:
+                return dropped
+            await self.delete_files([row.file_path for row in rows if row.file_path])
+            dropped += len(rows)
 
     async def stop_workers(self) -> None:
         for worker in self._workers:

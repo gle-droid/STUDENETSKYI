@@ -123,7 +123,18 @@ class RetentionService:
     async def run(self) -> dict[str, int]:
         """Hourly job: remove what is too old or belongs to nobody, and ask again for the files Telegram did not give."""
         now = datetime.now(UTC)
-        stats = {"messages": 0, "logs": 0, "tasks": 0, "mutes": 0, "members": 0, "ai_days": 0, "tmp": 0, "orphans": 0, "recap": 0}
+        stats = {
+            "messages": 0,
+            "logs": 0,
+            "tasks": 0,
+            "mutes": 0,
+            "members": 0,
+            "ai_days": 0,
+            "tmp": 0,
+            "orphans": 0,
+            "recap": 0,
+            "media": 0,
+        }
         chosen = await self.settings.of_everyone("storage.retention_days")
         async with self.db.session() as s:
             oldest = await MessageRepo(s).oldest_by_user()
@@ -144,6 +155,7 @@ class RetentionService:
             stats["ai_days"] = await AIUsageRepo(s).purge_older_than(long_ago.date())
         stats["recap"] = await self.recap.purge()
         stats["tmp"] = await self.archive.purge_tmp()
+        stats["media"] = await self.store.drop_old_copies()
         stats["orphans"] = await self.store.delete_orphans()
         if any(stats.values()):
             logger.info("retention clean-up: %s", stats)
