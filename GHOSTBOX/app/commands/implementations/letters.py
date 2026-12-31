@@ -1,4 +1,7 @@
-""".font, .flip, .zalgo, .morze: a text in other letters. The text is typed after the command or taken from the message it replies to."""
+""".font, .flip, .zalgo, .morze: a text in other letters; .type: one that writes itself.
+
+The text is typed after the command or taken from the message it replies to.
+"""
 
 from __future__ import annotations
 
@@ -7,11 +10,12 @@ from dataclasses import dataclass
 
 from app.commands.context import CommandContext
 from app.commands.errors import CommandError, UsageError
-from app.commands.implementations.automation import ALL
-from app.commands.implementations.common import text_or_replied
+from app.commands.implementations.automation import ALL, PERSONAL
+from app.commands.implementations.common import target_of, text_or_replied
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, CommandHandler, CommandRegistry, CommandSpec, Feature
 from app.services import text_styles
+from app.services.task_manager import TaskConflict, TooManyTasks
 from app.services.text_styles import BY_NAME, MAX_TEXT, STYLES, Style, from_morse, has_latin, to_morse
 from app.utils.formatting import h
 
@@ -71,6 +75,17 @@ async def morze(ctx: CommandContext, typed: str) -> None:
     await ctx.sender.send_text(code)
 
 
+async def type_(ctx: CommandContext, typed: str) -> None:
+    text = text_or_replied(ctx, typed, MAX_TEXT)
+    try:
+        await ctx.services.anim.type_text(target_of(ctx), text, ctx.message.message_id if ctx.is_business else None)
+        ctx.extra["stays"] = True  # it turns into the text
+    except TaskConflict:
+        raise CommandError("type.already") from None
+    except TooManyTasks:
+        raise CommandError("spam.too_many_tasks", max=ctx.services.config.max_active_tasks_per_user) from None
+
+
 def register(registry: CommandRegistry) -> None:
     commands: list[tuple[str, str, CommandHandler, Callable[[ParsedCommand], object]]] = [
         ("font", "🔤", font, parse_font),
@@ -78,6 +93,13 @@ def register(registry: CommandRegistry) -> None:
         ("zalgo", "💀", changed(text_styles.zalgo), raw_text),
         ("morze", "📟", morze, raw_text),
     ]
+    # A message of a group may not change that often.
+    registry.add_feature(Feature("type", Category.FONTS, "⌨️", ("type",), order=len(commands)))
+    registry.add(
+        CommandSpec(
+            "type", "type", type_, PERSONAL, parse=raw_text, any_text=True, sends_to_chat=True, cooldown=3.0, turns_into_answer=True
+        )
+    )
     for order, (name, emoji, handler, parse) in enumerate(commands):
         registry.add_feature(Feature(name, Category.FONTS, emoji, (name,), order=order))
         registry.add(CommandSpec(name, name, handler, ALL, parse=parse, any_text=True, sends_to_chat=True, cooldown=2.0))

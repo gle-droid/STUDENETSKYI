@@ -74,6 +74,7 @@ class CommandSpec:
     toggleable: bool = True  # can be switched off in settings
     turns_off: bool = False  # only stops something: always allowed (without Pro, in a forbidden chat, with the feature off)
     hidden: bool = False
+    turns_into_answer: bool = False  # the command itself is edited, so it is not deleted before it runs (`ctx.extra["stays"]`)
 
     def requirements_for(self, kind: ChatKind) -> frozenset[Requirement]:
         if kind is ChatKind.GROUP:

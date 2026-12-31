@@ -107,7 +107,7 @@ async def test_every_function_is_in_a_section(app: App) -> None:
     registry = app.services.registry
     assert all(registry.features(category) for category in CATEGORY_ORDER) and set(CATEGORY_ORDER) == set(Category)
     assert sum(len(registry.features(category)) for category in CATEGORY_ORDER) == len(registry.features())
-    assert [feature.key for feature in registry.features(Category.FONTS)] == ["font", "flip", "zalgo", "morze"]
+    assert [feature.key for feature in registry.features(Category.FONTS)] == ["font", "flip", "zalgo", "morze", "type"]
     assert [feature.key for feature in registry.features(Category.VOICE)] == ["say", "mic", "sound"]
     assert [feature.key for feature in registry.features(Category.SECRET)] == ["ghost", "stalk", "burn"]
 

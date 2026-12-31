@@ -1,12 +1,17 @@
-"""`.anim`: one message whose emoji move, because the bot edits it frame by frame."""
+"""`.anim` and `.type`: one message that moves or writes itself, because the bot edits it frame by frame."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import math
+import re
+from collections.abc import Sequence
+from contextlib import suppress
+from functools import partial
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import MessageEntity
 
 from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
@@ -18,13 +23,27 @@ from app.services.task_manager import TaskHandle, TaskManager, TaskStopped
 logger = logging.getLogger(__name__)
 
 TASK_TYPE = "anim"
-FRAME_SECONDS = {"dots": 0.3, "emoji": 0.4}
+TYPE_TASK = "type"
+FRAME_SECONDS = {"dots": 0.3, "emoji": 0.4, "type": 0.2}
+MAX_STEPS = 60  # of a typed text, about 12 seconds: a longer one is typed by several letters
+LAST_WORD = 3.0  # seconds to finish the text when it is stopped
+# What the eye takes for one letter: a flag, or a symbol with its accents, skin tone and the emoji joined to it.
+TAIL = r"[\u0300-\u036f\u20e3\ufe0f\U0001f3fb-\U0001f3ff]*"
+LETTER = re.compile(rf"[\U0001f1e6-\U0001f1ff]{{2}}|.{TAIL}(?:\u200d.{TAIL})*", re.S)
 FULL_SPEED = 5  # so many animations at once go at full speed: the whole bot may make about 30 requests a second
 SLOW_EDIT = 1.5  # an edit that took longer means that Telegram asks to go slower: every second frame, half as often
 
 
 def pictures_of(style: str, emoji: str) -> tuple[str, ...]:
     return (animations if style == "emoji" else animations_dots).frames(emoji)
+
+
+def typed_out(text: str) -> tuple[str, ...]:
+    """The text as it is being typed: longer and longer."""
+    letters = LETTER.findall(text)
+    step = math.ceil(len(letters) / MAX_STEPS)
+    steps = ("".join(letters[:end]) for end in range(step, len(letters), step))
+    return (*(shown for shown in steps if not shown[-1].isspace()), text)  # Telegram cuts a space at the end: nothing would change
 
 
 class AnimService:
@@ -47,22 +66,59 @@ class AnimService:
         await self.audit.log(target.user_id, "anim.start", chat_id=target.chat_id, task_id=handle.task_id)
         return handle
 
-    async def _run(self, handle: TaskHandle) -> None:
-        self.running += 1
-        try:
-            await self._show(handle)
-        finally:
-            self.running -= 1
+    async def type_text(self, target: TaskTarget, text: str, command_id: int | None = None) -> TaskHandle:
+        """`command_id`: the owner's message that turns into the text. The text is not written down with the task."""
+        handle = await self.tasks.start(
+            user_id=target.user_id,
+            chat_id=target.chat_id,
+            task_type=TYPE_TASK,
+            config=target.to_config(),
+            runner=partial(self._type, text, command_id),
+            business_connection_id=target.business_connection_id,
+        )
+        await self.audit.log(target.user_id, "type.start", chat_id=target.chat_id, task_id=handle.task_id)
+        return handle
 
-    async def _show(self, handle: TaskHandle) -> None:
-        target, style = TaskTarget.from_config(handle.config), handle.config["style"]
-        sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=10)
+    async def _run(self, handle: TaskHandle) -> None:
+        style = handle.config["style"]
         pictures = await asyncio.to_thread(pictures_of, style, handle.config["picture"])
         # The dots need a font where all symbols are equally wide; every symbol is one unit long.
         entities = [MessageEntity(type="pre", offset=0, length=len(pictures[0]))] if style == "dots" else None
+        await self._show(handle, pictures, style, entities)
+
+    async def _type(self, text: str, command_id: int | None, handle: TaskHandle) -> None:
+        await self._show(handle, typed_out(text), "type", None, whole=True, command_id=command_id)
+
+    async def _begin(self, sender: ChatSender, first: str, entities: list[MessageEntity] | None, command_id: int | None) -> int:
+        """Show the first picture. Returns the message that is going to change."""
+        if command_id is not None:
+            try:
+                await sender.edit_text(command_id, first, entities=entities)
+                return command_id
+            except TelegramBadRequest as exc:
+                if "not found" in str(exc).lower():
+                    raise  # the owner has deleted the command
+                logger.info("the command cannot be edited, a new message is sent: %s", exc)
+                await sender.delete([command_id])
+        return (await sender.send_text(first, entities=entities)).message_id
+
+    async def _show(
+        self,
+        handle: TaskHandle,
+        pictures: Sequence[str],
+        style: str,
+        entities: list[MessageEntity] | None,
+        whole: bool = False,
+        command_id: int | None = None,
+    ) -> None:
+        """Send the first picture and turn it into the next ones. `whole`: when it is stopped, the last one is shown at once."""
+        target = TaskTarget.from_config(handle.config)
+        sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=10)
         loop = asyncio.get_running_loop()
+        message_id = command_id
+        self.running += 1
         try:
-            message = await sender.send_text(pictures[0], entities=entities)
+            message_id = await self._begin(sender, pictures[0], entities, command_id)
             next_at, shown, slow = loop.time(), 0, 1
             while shown < len(pictures) - 1:
                 step = max(slow, math.ceil(self.running / FULL_SPEED))
@@ -72,9 +128,16 @@ class AnimService:
                 if pictures[shown] == pictures[before]:
                     continue  # Telegram refuses an edit that changes nothing
                 began = loop.time()
-                await sender.edit_text(message.message_id, pictures[shown], entities=entities)
+                await sender.edit_text(message_id, pictures[shown], entities=entities)
                 if loop.time() - began > SLOW_EDIT:
                     slow = 2
         except SEND_ERRORS as exc:  # the message was deleted or Telegram asks to wait: the picture stays as it is
             logger.info("animation stopped: %s", exc)
             raise TaskStopped("failed", explain(target.lang, exc)) from exc
+        except asyncio.CancelledError:  # .stop, or the bot restarts: half a word must not stay in the chat
+            if whole and message_id is not None:
+                with suppress(*SEND_ERRORS, TimeoutError):
+                    await asyncio.wait_for(sender.edit_text(message_id, pictures[-1], entities=entities), LAST_WORD)
+            raise
+        finally:
+            self.running -= 1

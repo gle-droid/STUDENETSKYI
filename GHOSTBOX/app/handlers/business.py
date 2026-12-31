@@ -163,14 +163,24 @@ async def _run_command(
             bot, user.telegram_id, t(lang, "dispatch.chat_not_allowed", chat=h(title), name=h(spec.name)), reply_markup=markup
         )
         return
-    if prefs.get("business.delete_commands"):
+
+    async def clean() -> None:
+        if not prefs.get("business.delete_commands"):
+            return
         if info.can("can_delete_all_messages"):
             await ChatSender(bot, message.chat.id, business_connection_id=info.connection_id).delete([message.message_id])
         elif user.id not in _cmd_delete_warned:
             _cmd_delete_warned.add(user.id)
             await notify_user(bot, user.telegram_id, t(lang, "biz.cmd_not_deleted"))
+
+    if not spec.turns_into_answer:
+        await clean()
     before = await answering_modes(services.modes, user.id, message.chat.id)
-    await services.dispatcher.dispatch(bot=bot, message=message, kind=ChatKind.BUSINESS, user=user, lang=lang, prefs=prefs, connection=info)
+    _, ctx = await services.dispatcher.dispatch(
+        bot=bot, message=message, kind=ChatKind.BUSINESS, user=user, lang=lang, prefs=prefs, connection=info
+    )
+    if spec.turns_into_answer and not (ctx and ctx.extra.get("stays")):
+        await clean()  # refused: the other person must not read the command
     after = await answering_modes(services.modes, user.id, message.chat.id)
     if text := tip(services.registry, lang, title, before, after):
         await notify_user(bot, user.telegram_id, text)
