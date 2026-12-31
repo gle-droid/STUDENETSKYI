@@ -177,3 +177,10 @@ async def test_up_to_a_thousand_letters(app: App, fast: None) -> None:
     app.services.dispatcher._last_use.clear()
     await app.owner_in_business_chat().send(".type " + "я" * 1001)
     assert "1000" in dm_texts(app)[-1]
+
+
+def test_a_long_text_is_typed_twice_as_fast() -> None:
+    assert len(typed_out("я" * 100)) == 100
+    assert 90 <= len(typed_out("я" * 199)) <= 100
+    for length in (200, 500, 1000):
+        assert 40 <= len(typed_out("я" * length)) <= 50, length

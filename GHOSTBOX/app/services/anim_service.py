@@ -26,7 +26,8 @@ TASK_TYPE = "anim"
 TYPE_TASK = "type"
 FRAME_SECONDS = {"dots": 0.3, "emoji": 0.4, "type": 0.08}
 MAX_TYPED = 1000  # letters
-MAX_STEPS = 100  # of a typed text, about 8 seconds: a longer one is typed by several letters
+LONG_TEXT = 200  # letters: from here on it is typed twice as fast
+MAX_STEPS = 100  # of a typed text, about 8 seconds, half as many of a long one: a longer one is typed by several letters
 LAST_WORD = 3.0  # seconds to finish the text when it is stopped
 # What the eye takes for one letter: a flag, or a symbol with its accents, skin tone and the emoji joined to it.
 TAIL = r"[\u0300-\u036f\u20e3\ufe0f\U0001f3fb-\U0001f3ff]*"
@@ -43,7 +44,7 @@ def pictures_of(style: str, emoji: str) -> tuple[str, ...]:
 def typed_out(text: str) -> tuple[str, ...]:
     """The text as it is being typed: longer and longer."""
     letters = LETTER.findall(text)
-    step = math.ceil(len(letters) / MAX_STEPS)
+    step = math.ceil(len(letters) / (MAX_STEPS // 2 if len(letters) >= LONG_TEXT else MAX_STEPS))
     steps = ("".join(letters[:end]) for end in range(step, len(letters), step))
     return (*(shown for shown in steps if not shown[-1].isspace()), text)  # Telegram cuts a space at the end: nothing would change
 
