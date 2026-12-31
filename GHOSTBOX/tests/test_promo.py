@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from aiogram.methods import AnswerPreCheckoutQuery, SendMessage
 from aiogram.types import Message
+from sqlalchemy import update
 
+from app.database.models import User
 from app.handlers.pro import gift_screen, pro_screen
 from app.i18n import t
 from app.services.pro_service import discount, gift_plans, plan_for, plans
@@ -152,3 +155,79 @@ async def test_an_outage_and_a_block_lose_and_repeat_nothing(app: App, settled: 
     with app.env.blocked(chat_id=OWNER_ID):
         assert await app.services.promo.tell(app.env.bot) == 1
     assert await app.services.promo.tell(app.env.bot) == 0
+
+
+# ------------------------------------------------------------------ the last call, on the day before the last one
+def at(monkeypatch: pytest.MonkeyPatch, kyiv: str) -> None:
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):  # type: ignore[no-untyped-def]
+            return datetime.fromisoformat(kyiv).replace(tzinfo=ZoneInfo("Europe/Kyiv")).astimezone(tz)
+
+    monkeypatch.setattr("app.services.promo_service.datetime", Clock)
+    monkeypatch.setattr("app.services.pro_service.datetime", Clock)
+
+
+@pytest.fixture
+async def two_people(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(app.config, "pro_promo_until", date(2027, 1, 1))
+    await app.owner.send("/start")
+    await app.partner.send("/start")
+    async with app.services.db.session() as s:
+        await s.execute(update(User).values(created_at=datetime(2026, 12, 30, tzinfo=UTC)))
+
+
+def calls(app: App, chat_id: int) -> list[Message]:
+    return [message for message in app.env.chat(chat_id).messages if "Акция 1+1 заканчивается завтра" in (message.text or "")]
+
+
+async def test_the_last_call_comes_once_at_three(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    promo = app.services.promo
+    for wrong in ("2026-12-30T15:00", "2026-12-31T14:59", "2026-12-31T21:00", "2027-01-01T15:00"):
+        at(monkeypatch, wrong)
+        assert await promo.last_call(app.env.bot) == 0, wrong
+    with monkeypatch.context() as another:
+        another.setattr(app.config, "pro_promo_until", date(2027, 3, 1))
+        at(another, "2027-02-28T15:00")
+        assert await promo.last_call(app.env.bot) == 0, "the text is about January 1"
+    at(monkeypatch, "2026-12-31T14:50")
+    assert await promo.tell(app.env.bot) == 0, "not two messages on one day"
+    at(monkeypatch, "2026-12-31T15:00")
+    assert await promo.last_call(app.env.bot) == 2
+    await app.restart()
+    assert await app.services.promo.last_call(app.env.bot) == 0
+    (message,) = calls(app, PARTNER_ID)
+    for words in (
+        "99 ⭐: 2 месяца",
+        "269 ⭐: 6 месяцев",
+        "499 ⭐: год",
+        "899 ⭐: 2 года",
+        ".nodelete",
+        "1 января включительно",
+        "С наступающим",
+    ):
+        assert words in (message.text or "")
+    at(monkeypatch, "2027-01-01T12:00")
+    assert await app.services.promo.tell(app.env.bot) == 0, "and the ordinary news does not follow"
+    await press(app, PARTNER_ID, message, "n:pro")
+
+
+async def test_the_last_call_respects_a_refusal_and_newcomers(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    partner = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    await app.services.settings.set(partner.id, "promo.off", True)
+    async with app.services.db.session() as s:
+        came = datetime(2026, 12, 31, 13, 30, tzinfo=UTC)  # after three in Kyiv: they have just seen the promotion
+        await s.execute(update(User).where(User.id == owner.id).values(created_at=came))
+    at(monkeypatch, "2026-12-31T16:00")
+    assert await app.services.promo.last_call(app.env.bot) == 0
+
+
+async def test_the_last_call_goes_on_after_an_outage(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    at(monkeypatch, "2026-12-31T15:00")
+    outage = Outage(app, "network", lambda method: isinstance(method, SendMessage))
+    assert await app.services.promo.last_call(app.env.bot) == 0
+    outage.on = False
+    with app.env.blocked(chat_id=OWNER_ID):
+        assert await app.services.promo.last_call(app.env.bot) == 1
+    assert await app.services.promo.last_call(app.env.bot) == 0

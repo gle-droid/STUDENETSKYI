@@ -27,6 +27,7 @@ async def test_every_job_waits_for_its_turn_and_is_not_skipped_when_late(app: Ap
             "backup",
             "pro_remind",
             "promo_news",
+            "promo_last_call",
             "recap_save",
             "recap_weekly",
         }

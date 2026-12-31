@@ -600,6 +600,7 @@ STRINGS: dict[str, str] = {
     "pro.body": "• every feature of the bot\n• <code>.spam</code> up to {spam} messages\n• AI without your own key{ai}\n• <code>.bull</code> does not turn itself off",
     "pro.promo": "🔥 <b>1+1:</b> pay for one period and get two. Until {until} inclusive.",
     "promo.news": "🔥 <b>1+1 in GHOSTBOX</b>\n\nPay for one period of Pro and get two. For example, 2 months for {price} ⭐. It works for a gift to a friend too.\n\nUntil {until} inclusive.",
+    "promo.last_call": "🎄 <b>1+1 ends tomorrow</b>\n\nPay for one period of Pro and get two:\n• {m1} ⭐: 2 months instead of 1\n• {m3} ⭐: 6 months instead of 3\n• {m6} ⭐: a year instead of 6 months\n• {m12} ⭐: 2 years instead of 1\n\nIt works for a gift to a friend too 🎁\n\nAnd something new: <code>.nodelete</code>. The other person deletes your message, and it comes right back 💀\n\nLast day: <b>January 1 inclusive</b>. Then the usual prices.\n\nHappy New Year! 👻",
     "promo.btn_open": "👑 Get 1+1",
     "promo.btn_off": "No more promotions",
     "promo.off_done": "OK, no more messages about promotions. You can always see them in the Pro section.",

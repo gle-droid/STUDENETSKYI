@@ -50,6 +50,7 @@ from app.middlewares.context import (
     ThrottleMiddleware,
     UserContextMiddleware,
 )
+from app.services.promo_service import LAST_CALL
 from app.utils.logging import setup_logging
 
 logger = logging.getLogger("ghostbox")
@@ -232,6 +233,10 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     scheduler.add_job(services.maintenance.backup, "cron", hour=2, minute=17, id="backup")
     scheduler.add_job(services.pro.remind, "interval", minutes=30, args=[services.bot], id="pro_remind")
     scheduler.add_job(services.promo.tell, "interval", minutes=10, args=[services.bot], id="promo_news")
+    # Every ten minutes of the hours it may be sent in: a restart or an outage only delays it. Which day it is, it checks itself.
+    kyiv = services.config.default_timezone
+    hours = f"{LAST_CALL.start}-{LAST_CALL.stop - 1}"
+    scheduler.add_job(services.promo.last_call, "cron", hour=hours, minute="*/10", timezone=kyiv, args=[services.bot], id="promo_last_call")
     return scheduler
 
 

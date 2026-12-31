@@ -154,6 +154,7 @@ def build_schema(config: Settings) -> dict[str, SettingDef]:
         "pro.reminded_soon": SettingDef(0, _int_range(0, 2**40)),  # expiry we already warned about a day ahead
         "pro.reminded_end": SettingDef(0, _int_range(0, 2**40)),  # expiry we already said "it ended" about
         "promo.told": SettingDef("", _start_payload),  # the last day of the promotion this user was told about
+        "promo.last_call": SettingDef("", _start_payload),  # the same, for the last call the day before it ends
         "promo.off": SettingDef(False, _bool),  # no news about promotions
         "ref.by": SettingDef(0, _int_range(0, 2**40)),  # who invited this user (GHOSTBOX id)
         "ref.rewarded": SettingDef(False, _bool),
@@ -277,6 +278,7 @@ class SettingsService:
             "pro.reminded_end",
             "antidelete.caught",
             "promo.told",
+            "promo.last_call",
             "promo.off",
             "ref.by",
             "ref.rewarded",
