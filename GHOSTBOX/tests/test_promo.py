@@ -181,18 +181,18 @@ def calls(app: App, chat_id: int) -> list[Message]:
     return [message for message in app.env.chat(chat_id).messages if "Акция 1+1 заканчивается завтра" in (message.text or "")]
 
 
-async def test_the_last_call_comes_once_at_three(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_last_call_comes_once_at_six(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
     promo = app.services.promo
-    for wrong in ("2026-12-30T15:00", "2026-12-31T14:59", "2026-12-31T21:00", "2027-01-01T15:00"):
+    for wrong in ("2026-12-30T18:00", "2026-12-31T17:59", "2026-12-31T21:00", "2027-01-01T18:00"):
         at(monkeypatch, wrong)
         assert await promo.last_call(app.env.bot) == 0, wrong
     with monkeypatch.context() as another:
         another.setattr(app.config, "pro_promo_until", date(2027, 3, 1))
-        at(another, "2027-02-28T15:00")
+        at(another, "2027-02-28T18:00")
         assert await promo.last_call(app.env.bot) == 0, "the text is about January 1"
-    at(monkeypatch, "2026-12-31T14:50")
+    at(monkeypatch, "2026-12-31T17:50")
     assert await promo.tell(app.env.bot) == 0, "not two messages on one day"
-    at(monkeypatch, "2026-12-31T15:00")
+    at(monkeypatch, "2026-12-31T18:00")
     assert await promo.last_call(app.env.bot) == 2
     await app.restart()
     assert await app.services.promo.last_call(app.env.bot) == 0
@@ -217,14 +217,14 @@ async def test_the_last_call_respects_a_refusal_and_newcomers(app: App, two_peop
     partner = await app.services.users.get_by_telegram_id(PARTNER_ID)
     await app.services.settings.set(partner.id, "promo.off", True)
     async with app.services.db.session() as s:
-        came = datetime(2026, 12, 31, 13, 30, tzinfo=UTC)  # after three in Kyiv: they have just seen the promotion
+        came = datetime(2026, 12, 31, 16, 30, tzinfo=UTC)  # after six in Kyiv: they have just seen the promotion
         await s.execute(update(User).where(User.id == owner.id).values(created_at=came))
-    at(monkeypatch, "2026-12-31T16:00")
+    at(monkeypatch, "2026-12-31T19:00")
     assert await app.services.promo.last_call(app.env.bot) == 0
 
 
 async def test_the_last_call_goes_on_after_an_outage(app: App, two_people: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    at(monkeypatch, "2026-12-31T15:00")
+    at(monkeypatch, "2026-12-31T18:00")
     outage = Outage(app, "network", lambda method: isinstance(method, SendMessage))
     assert await app.services.promo.last_call(app.env.bot) == 0
     outage.on = False

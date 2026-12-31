@@ -26,7 +26,7 @@ from app.services.settings_service import SettingsService
 logger = logging.getLogger(__name__)
 
 DAYTIME = range(10, 21)  # hours, in the time zone of the bot
-LAST_CALL = range(15, 21)  # the same, for the last call
+LAST_CALL = range(18, 21)  # the same, for the last call
 LAST_CALL_OF = date(2027, 1, 1)  # its text is about the promotion that ends on this day and about no other
 SETTLED = timedelta(days=1)  # someone who has just come sees the promotion in the Pro section anyway
 
