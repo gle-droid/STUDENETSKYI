@@ -11,7 +11,7 @@ import pytest
 from aiogram.methods import SendMessage
 from sqlalchemy import func, insert, select
 
-from app.database.models import StoredMessage
+from app.database.models import MediaFile, StoredMessage
 from app.services.disk import Disk
 from tests.conftest import OWNER_ID, App, sqlite_only
 from tests.test_business import connect, owner_user_id
@@ -96,3 +96,45 @@ async def test_only_a_database_on_the_same_disk_counts(tmp_path: Path, monkeypat
         disk = Disk(tmp_path / "storage that is not created yet", db)  # type: ignore[arg-type]
         await disk.refresh()
         assert disk.percent() == percent, file
+
+
+@pytest.mark.parametrize(
+    ("kind", "megabytes", "goes_to_the_disk"),
+    [
+        ("video", 5, True),
+        ("video", 6, False),
+        ("video_note", 6, False),
+        ("animation", 6, False),
+        ("document", 6, True),
+        ("video", None, True),
+    ],
+)
+async def test_a_heavy_video_is_not_kept_on_the_disk_even_for_the_admin(
+    app: App, monkeypatch: pytest.MonkeyPatch, kind: str, megabytes: int | None, goes_to_the_disk: bool
+) -> None:
+    """Telegram usually sends it again by its file_id."""
+    await connect(app)
+    owner_id = await owner_user_id(app)
+    fetched: list[int] = []
+
+    async def fetch(media_id: int, *_: object) -> tuple[str, None]:
+        fetched.append(media_id)
+        return "failed", None
+
+    monkeypatch.setattr(app.services.store, "_fetch", fetch)
+    async with app.services.db.session() as s:
+        message = StoredMessage(
+            user_id=owner_id, chat_id=7, message_id=1, is_outgoing=False, message_type=kind, edit_history=[],
+            timestamp=datetime.now(UTC),
+        )  # fmt: skip
+        s.add(message)
+        await s.flush()
+        media = MediaFile(
+            message_id=message.id, media_type=kind, file_id="f", file_unique_id="u", status="pending",
+            file_size=megabytes and megabytes * MB,
+        )  # fmt: skip
+        s.add(media)
+        await s.flush()
+        media_id = media.id
+    status = await app.services.store.download(media_id)
+    assert bool(fetched) is goes_to_the_disk and (status == "skipped") is not goes_to_the_disk

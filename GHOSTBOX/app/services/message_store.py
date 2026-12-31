@@ -37,6 +37,7 @@ from app.utils.recent import RecentDict
 logger = logging.getLogger(__name__)
 
 MAX_EDIT_HISTORY = 20
+VIDEOS = {"video", "video_note", "animation"}
 ORPHAN_AGE = 3600.0  # seconds: a younger file may still be on its way into the database
 GIVE_UP_AFTER = timedelta(days=1)  # a file that cannot be downloaded for so long is marked as failed
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9_-]")
@@ -230,7 +231,9 @@ class MessageStore:
             MediaInfo(media.media_type, media.file_id, media.file_unique_id, media.file_size, media.mime_type, media.file_name)
         )
         quota = await self._quota_bytes(owner)
-        if self.disk.percent() >= STOP_MEDIA_PERCENT or (quota is not None and (media.file_size or 0) > quota):
+        size_now = media.file_size or 0
+        heavy_video = media.media_type in VIDEOS and size_now > self.config.max_video_file_mb * 1024 * 1024
+        if self.disk.percent() >= STOP_MEDIA_PERCENT or heavy_video or (quota is not None and size_now > quota):
             # No room: keep only the file_id, Telegram can usually still re-send the file by it.
             async with self.db.session() as s:
                 await MediaRepo(s).set_status(media_id, "skipped")
