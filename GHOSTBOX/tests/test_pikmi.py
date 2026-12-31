@@ -13,7 +13,7 @@ from aiogram.types import MessageEntity, PhotoSize
 from app.integrations.telegram import ChatSender
 from app.services.chat_modes import PIKMI
 from app.services.pikmi_service import NOT_AGAIN, cute
-from app.services.pikmi_texts import FLIRT_RU, GENERAL, TAILS_RU, TOPICS
+from app.services.pikmi_texts import FLIRT_RU, GENERAL, SHY_START, TAILS_RU, TOPICS
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, owner_user_id
 from tests.test_nodelete import IDS, say
@@ -145,7 +145,7 @@ def test_it_flirts_but_not_about_school() -> None:
     def ends(source: str) -> str:
         return "\n".join(done[0] for seed in range(900) if (done := cute(source, (), Random(seed))))
 
-    assert "ну и кто тут краснеет?" in ends("стол у окна") and "*подмигивает и делает вид, что показалось*" in ends("стол у окна")
+    assert "т-ты только не смотри, я краснею" in ends("стол у окна") and "*подмигивает и делает вид, что показалось*" in ends("стол у окна")
     school = ends("завтра контрольная в школе")
     assert not any(line in school for line in (*FLIRT_RU, *TAILS_RU)) and "подмигивает" not in school
 
@@ -188,3 +188,9 @@ async def test_remarks_do_not_repeat_in_a_row(app: App) -> None:
     known = [line for line in (*TAILS_RU, *FLIRT_RU)]
     seen = [next((k for k in known if line.startswith(k)), line) for line in seen]
     assert len(seen) == NOT_AGAIN == len(set(seen))
+
+
+def test_it_is_shy() -> None:
+    texts = [done[0] for seed in range(300) if (done := cute("пойдём гулять сегодня", (), Random(seed)))]
+    assert sum(re.search(r"\b(\w)-\1", text, re.IGNORECASE) is not None for text in texts) > 180, "it stutters more often than not"
+    assert 30 < sum(text.startswith(SHY_START) for text in texts) < 120

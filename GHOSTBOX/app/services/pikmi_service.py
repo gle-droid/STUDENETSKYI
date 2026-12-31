@@ -28,6 +28,8 @@ from app.services.pikmi_texts import (
     SAD,
     SCHOOL,
     SERIOUS,
+    SHY_START_EN,
+    SHY_START_RU,
     TAILS_EN,
     TAILS_RU,
     TOPICS,
@@ -53,9 +55,9 @@ def _cute_word(word: str, rng: random.Random) -> str:
     if (cuter := CUTER.get(word.lower())) is not None and rng.random() < 0.8:
         return cuter.upper() if word.isupper() and len(word) > 1 else cuter.capitalize() if word[0].isupper() else cuter
     chance = rng.random()
-    if chance < 0.18 and len(word) >= 3:
-        return f"{word[0]}-{word}"
-    if chance < 0.36 and len(word) >= 3:
+    if chance < 0.33 and len(word) >= 3:
+        return f"{word[0]}-" * rng.choice((1, 1, 1, 2)) + word
+    if chance < 0.45 and len(word) >= 3:
         last = max((i for i, letter in enumerate(word) if letter.lower() in VOWELS), default=None)
         if last is not None:
             return word[:last] + word[last] * 3 + word[last + 1 :]
@@ -86,6 +88,9 @@ def cute(
     total = _units(text)
     russian = re.search("[а-яё]", text, re.IGNORECASE) is not None if words else lang == "ru"
     faces = FACES if russian else FACES_EN
+    if words and rng.random() < 0.25:
+        made.append(rng.choice(SHY_START_RU if russian else SHY_START_EN))
+        now = _units(made[0])
     for piece in re.findall(r"\s+|\S+", text):
         size = _units(piece)
         pieces.append((was, size, now))

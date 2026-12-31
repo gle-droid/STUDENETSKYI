@@ -1137,7 +1137,7 @@ STRINGS: dict[str, str] = {
     "cmd.unpikmi.short": "write as usual again",
     "cmd.unpikmi.syntax": ".unpikmi",
     "cmd.unpikmi.example": ".unpikmi",
-    "pikmi.on": "🎀 pick-me mode: i'm not like the others, nya~\n\nenough? send .pikmi again",
+    "pikmi.on": "🎀 p-pick-me mode is on… don't laugh, nya~\n\nenough? send .pikmi again",
     "pikmi.off": "🎀 the pick-me left to fix the hair, back to normal",
     "pikmi.not_on": "❤️ Pick-me mode was not on in «{chat}».",
     # ---------------------------------------------------------------- nodelete
