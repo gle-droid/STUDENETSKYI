@@ -1127,10 +1127,10 @@ STRINGS: dict[str, str] = {
     # ---------------------------------------------------------------- pikmi
     "feat.pikmi.title": "Pick-me",
     "feat.pikmi.desc": "Your messages turn pick-me by themselves: cute words, fitting reactions and “i'm not like the others”.",
-    "feat.pikmi.how": "Send <code>.pikmi</code> in a chat and write as usual, the bot edits your messages at once. “hello, where are you?” becomes “hewwo, w-where are chu? 🐾 *peeks around the corner*”. Questions, laughs, swearing, good nights and capitals get different reactions. Captions of photos and videos change too. It does not use the AI.",
+    "feat.pikmi.how": "Send <code>.pikmi</code> in a chat and write as usual, the bot edits your messages at once. “hello, where are you?” becomes “hewwo, w-where are chu? 🐾 *peeks around the corner*”. Every message gets a remark that fits its topic: questions, laughs, swearing, weather, games, music, money and dozens more. They do not repeat in a row. Captions of photos and videos change too. It does not use the AI.",
     "feat.pikmi.perms": "The “Reply to messages” right in the Telegram Business settings.",
     "feat.pikmi.toggle": "<code>.pikmi</code> turns it on, <code>.pikmi</code> again turns it off. <code>.unpikmi</code> works too.",
-    "feat.pikmi.limits": "Private chats and new messages only. The messages are marked “edited”, and the other person may see the original text for a moment. Links, usernames, numbers and formatted text do not change. Forwarded messages, voice messages and stickers stay as they are. If you write very fast, Telegram may not let the bot edit some messages. The archive keeps what you typed.",
+    "feat.pikmi.limits": "Private chats and new messages only. The messages are marked “edited”, and the other person may see the original text for a moment. Links, usernames, numbers and formatted text do not change. Messages about a death, an accident or a hospital are left alone. Forwarded messages, voice messages and stickers stay as they are. If you write very fast, Telegram may not let the bot edit some messages. The archive keeps what you typed.",
     "cmd.pikmi.short": "write like a pick-me",
     "cmd.pikmi.syntax": ".pikmi",
     "cmd.pikmi.example": ".pikmi",

@@ -12,7 +12,8 @@ from aiogram.types import MessageEntity, PhotoSize
 
 from app.integrations.telegram import ChatSender
 from app.services.chat_modes import PIKMI
-from app.services.pikmi_service import FLIRT_RU, MOODS, TAILS_RU, cute
+from app.services.pikmi_service import NOT_AGAIN, cute
+from app.services.pikmi_texts import FLIRT_RU, GENERAL, TAILS_RU, TOPICS
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, owner_user_id
 from tests.test_nodelete import IDS, say
@@ -59,23 +60,26 @@ def test_bold_words_and_links_keep_their_place(seed: int) -> None:
 @pytest.mark.parametrize(
     ("source", "reaction"),
     [
-        ("ты где вообще?", "наклоняет голову набок"),
+        ("ты серьёзно?", "наклоняет голову набок"),
+        ("ты где вообще?", "ищет тебя под подушкой"),
         ("ахахах ну ты дал", "хихикает в рукавчик"),
         ("спокойной ночи", "сворачивается клубочком"),
         ("бля опять дождь", "ругается, но очень мило"),
-        ("КУДА ПРОПАЛ", "топает ножкой"),
-        ("купил новый стол", "поправляет бантик"),
-        ("where are we going?", "tilts the head"),
+        ("СЛЫШИШЬ МЕНЯ", "топает ножкой"),
+        ("стол у окна", "поправляет бантик"),
+        ("купил новый стол", "вытряхивает копилку-хрюшку"),
+        ("is it true?", "tilts the head"),
     ],
 )
 def test_the_reaction_fits_the_message(source: str, reaction: str) -> None:
-    found = [done[0] for seed in range(200) if (done := cute(source, (), Random(seed)))]
+    found = [done[0] for seed in range(600) if (done := cute(source, (), Random(seed)))]
     seen = {text.split("\n")[1].strip("*") for text in found if "\n*" in text}
-    mood = next(mood for mood in MOODS if reaction in mood[1] + mood[2])
-    assert reaction in seen and seen <= {*mood[1], *mood[2]}
+    mood = next(mood for mood in (*TOPICS, *GENERAL) if reaction in mood[1] + mood[2])
+    fits = [m for m in (*TOPICS, *GENERAL) if m[0].search(source)]
+    assert mood in fits and reaction in seen and seen <= {line for m in fits for line in (*m[1], *m[2])}
 
 
-@pytest.mark.parametrize("source", ["😂😂", "...", "123", ""])
+@pytest.mark.parametrize("source", ["123", "+380 50 111", "", "  "])
 def test_nothing_to_make_cute(source: str) -> None:
     assert cute(source, (), Random(1)) is None
 
@@ -139,9 +143,9 @@ async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pyte
 
 def test_it_flirts_but_not_about_school() -> None:
     def ends(source: str) -> str:
-        return "\n".join(done[0] for seed in range(300) if (done := cute(source, (), Random(seed))))
+        return "\n".join(done[0] for seed in range(900) if (done := cute(source, (), Random(seed))))
 
-    assert "ну и кто тут краснеет?" in ends("купил новый стол") and "*подмигивает и делает вид, что показалось*" in ends("купил новый стол")
+    assert "ну и кто тут краснеет?" in ends("стол у окна") and "*подмигивает и делает вид, что показалось*" in ends("стол у окна")
     school = ends("завтра контрольная в школе")
     assert not any(line in school for line in (*FLIRT_RU, *TAILS_RU)) and "подмигивает" not in school
 
@@ -151,3 +155,36 @@ def test_a_cuter_word_agrees_with_its_neighbours() -> None:
         for seed in range(60):
             done = cute(source, (), Random(seed))
             assert done is not None and not any(word in done[0] for word in ("фоточка", "видосик", "вкусняшки"))
+
+
+@pytest.mark.parametrize(
+    "source", ["да", "?", "😂😂", "...", ")))", "ыыы", "абракадабра какая-то", "смотри https://t.me/x", "zzz", "купил мотик вчера"]
+)
+def test_every_message_gets_an_answer(source: str) -> None:
+    for seed in range(60):
+        done = cute(source, (), Random(seed))
+        assert done is not None and "\n" in done[0] and done[0].split("\n")[1].strip()
+
+
+@pytest.mark.parametrize("source", ["у меня умер дедушка", "мама попала в аварию", "я в больнице", "соболезную"])
+def test_bad_news_stays_as_it_is(source: str) -> None:
+    assert cute(source, (), Random(1)) is None
+
+
+@pytest.mark.parametrize("source", ["мама купила красивый телефон", "мне грустно", "я заболел", "😭"])
+def test_nothing_flirty_about_the_family_or_when_it_is_bad(source: str) -> None:
+    for seed in range(300):
+        done = cute(source, (), Random(seed))
+        assert done is not None and not any(line in done[0] for line in (*FLIRT_RU, *TAILS_RU))
+
+
+async def test_remarks_do_not_repeat_in_a_row(app: App) -> None:
+    await connect(app)
+    owner = app.owner_in_business_chat()
+    await owner.send(".pikmi")
+    for number in range(NOT_AGAIN):
+        await owner.send(f"стол номер {number}")
+    seen = [c.text.split("\n")[1] for c in edits(app)[1:]]
+    known = [line for line in (*TAILS_RU, *FLIRT_RU)]
+    seen = [next((k for k in known if line.startswith(k)), line) for line in seen]
+    assert len(seen) == NOT_AGAIN == len(set(seen))

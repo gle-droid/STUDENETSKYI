@@ -407,7 +407,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.ghost.schedule_vanish(user.id, info, message)
         if info.can("can_reply") and await services.modes.is_active(user.id, message.chat.id, PIKMI):
             sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=FLOOD_WAIT)
-            if (cuter := await services.pikmi.on_outgoing(sender, message)) is not None:
+            if (cuter := await services.pikmi.on_outgoing(sender, message, lang)) is not None:
                 await _keep_for_return(services, user.id, cuter)  # the archive and the AI keep the words as they were typed
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
