@@ -12,7 +12,7 @@ from aiogram.types import MessageEntity, PhotoSize
 
 from app.integrations.telegram import ChatSender
 from app.services.chat_modes import PIKMI
-from app.services.pikmi_service import MOODS, cute
+from app.services.pikmi_service import FLIRT_RU, MOODS, TAILS_RU, cute
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, owner_user_id
 from tests.test_nodelete import IDS, say
@@ -135,3 +135,12 @@ async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pyte
     await owner.send(".pikmi")
     assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, PIKMI), "it is off all the same"
     assert app.env.calls.count(DeleteBusinessMessages) == 1, "the command goes when it cannot turn into the answer"
+
+
+def test_it_flirts_but_not_about_school() -> None:
+    def ends(source: str) -> str:
+        return "\n".join(done[0] for seed in range(300) if (done := cute(source, (), Random(seed))))
+
+    assert "ну и кто тут краснеет?" in ends("купил новый стол") and "*подмигивает и делает вид, что показалось*" in ends("купил новый стол")
+    school = ends("завтра контрольная в школе")
+    assert not any(line in school for line in (*FLIRT_RU, *TAILS_RU)) and "подмигивает" not in school

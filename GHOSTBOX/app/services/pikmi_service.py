@@ -34,7 +34,22 @@ def _mood(pattern: str, russian: tuple[str, ...], english: tuple[str, ...], flag
     return re.compile(pattern, flags), russian, english
 
 
+SCHOOL = _mood(
+    r"\b(школ|класс(е|ный руководитель)?\b|училк|учител|урок|домашк|контрольн|учёб|учеб|экзамен|school|homework|exam)",
+    (
+        "рисует сердечки на полях тетрадки",
+        "теряет ручку в третий раз за день",
+        "списывает блестящей ручкой",
+        "засыпает на учебнике",
+    ),
+    (
+        "draws hearts in the notebook",
+        "loses the pen for the third time",
+        "falls asleep on the textbook",
+    ),
+)  # comes first: nothing flirty about it
 MOODS: tuple[Mood, ...] = (
+    SCHOOL,
     _mood(
         r"\b(бля|нах|ху[йеёяи]|пизд|еба|ёб|сук[аи]\b|fuck|shit)",
         (
@@ -78,6 +93,8 @@ MOODS: tuple[Mood, ...] = (
             "машет обеими ручками сразу",
             "случайно заходит именно сейчас",
             "роняет рюкзак от радости",
+            "делает вид, что совсем не ждёт этого сообщения",
+            "улыбается уголком губ",
         ),
         (
             "peeks around the corner",
@@ -95,6 +112,8 @@ MOODS: tuple[Mood, ...] = (
             "уходит медленно-медленно, вдруг остановят",
             "ставит будильник на «доброе утро» от тебя",
             "укрывает телефон одеялком",
+            "надеется кое-кому присниться",
+            "шлёт воздушный поцелуй и выключает свет",
         ),
         (
             "curls up into a ball",
@@ -111,6 +130,7 @@ MOODS: tuple[Mood, ...] = (
             "делится последней клубничкой",
             "записывает этот день в дневничок",
             "пищит от благодарности",
+            "шлёт воздушный поцелуй",
         ),
         (
             "gives you the prettiest button",
@@ -128,6 +148,8 @@ MOODS: tuple[Mood, ...] = (
             "делает вид, что ничего не говорит",
             "пишет ваши имена в тетрадке",
             "забывает, как дышать",
+            "ловит взгляд и не отводит",
+            "просит повторить, но помедленнее",
         ),
         (
             "hides red cheeks in a scarf",
@@ -144,6 +166,7 @@ MOODS: tuple[Mood, ...] = (
             "предлагает взятку печеньками",
             "дёргает за краешек рукава",
             "хлопает ресничками со скоростью света",
+            "знает, что отказать невозможно",
         ),
         (
             "makes puppy eyes",
@@ -200,20 +223,6 @@ MOODS: tuple[Mood, ...] = (
         ),
     ),
     _mood(
-        r"\b(школ|урок|домашк|контрольн|учёб|учеб|экзамен|school|homework|exam)",
-        (
-            "рисует сердечки на полях тетрадки",
-            "теряет ручку в третий раз за день",
-            "списывает блестящей ручкой",
-            "засыпает на учебнике",
-        ),
-        (
-            "draws hearts in the notebook",
-            "loses the pen for the third time",
-            "falls asleep on the textbook",
-        ),
-    ),
-    _mood(
         r"[^\W\d_a-zа-яё]{4,}",
         (
             "топает ножкой",
@@ -236,6 +245,8 @@ MOODS: tuple[Mood, ...] = (
             "ждёт ответа и грызёт карандаш",
             "накручивает прядку на пальчик",
             "делает вид, что спрашивает просто так",
+            "прищуривается с хитрой улыбкой",
+            "ждёт только один правильный ответ",
             "обновляет чат каждую секунду",
         ),
         (
@@ -260,6 +271,11 @@ MOODS: tuple[Mood, ...] = (
             "пьёт какао из огромной кружки",
             "танцует, пока никто не видит",
             "заклеивает коленку пластырем с мишкой",
+            "подмигивает и делает вид, что показалось",
+            "смотрит чуть дольше, чем надо",
+            "загадочно улыбается и молчит",
+            "поправляет волосы, зная, что на них смотрят",
+            "проходит мимо, но медленно",
         ),
         (
             "fixes the bow",
@@ -270,6 +286,9 @@ MOODS: tuple[Mood, ...] = (
             "drops everything, oops",
             "takes a picture of the sky",
             "drinks cocoa from a huge mug",
+            "winks and pretends nothing happened",
+            "looks a bit longer than needed",
+            "smiles mysteriously",
         ),
     ),
 )
@@ -297,6 +316,29 @@ TAILS_EN = (
     "i'm actually very shy",
     "i just like the rain",
     "don't mind me (please do)",
+)
+# A little flirt
+FLIRT_RU = (
+    "ну и кто тут краснеет?",
+    "признавайся, ждали меня?",
+    "осторожно, ко мне привыкают",
+    "это был намёк, если что",
+    "угадай, о ком я думаю",
+    "ещё одно такое сообщение, и я влюблюсь",
+    "я слежу за тем, как быстро мне отвечают",
+    "так, не смотри на меня так",
+    "со мной опасно, я слишком милашка",
+    "спорим, ты сейчас улыбаешься?",
+    "скажи что-нибудь приятное, я подожду",
+    "тебе повезло, что я пишу первым делом тебе",
+)
+FLIRT_EN = (
+    "so who is blushing now?",
+    "careful, people get used to me",
+    "that was a hint, by the way",
+    "guess who i'm thinking about",
+    "bet you are smiling now",
+    "say something nice, i'll wait",
 )
 CUTER = {
     "привет": "приветики", "пока": "покасики", "спасибо": "спасибочки", "спс": "спасибки", "да": "дя", "нет": "неть", "ок": "окиси",
@@ -358,12 +400,14 @@ def cute(
         was += size
         now += _units(piece)
     end = rng.random()
-    if end < 0.5:
-        mood = next(mood for mood in MOODS if mood[0].search(text))
+    mood = next(mood for mood in MOODS if mood[0].search(text))
+    if end < 0.45 or (end < 0.75 and mood is SCHOOL):
         made.append(f" {rng.choice(HEARTS)}\n*{rng.choice(mood[1] if russian else mood[2])}*")
-    elif end < 0.7:
-        made.append(f" {rng.choice(HEARTS)}\n{rng.choice(TAILS_RU if russian else TAILS_EN)} {rng.choice(faces)}")
-    elif end < 0.87:
+    elif end < 0.75:
+        made.append(
+            f" {rng.choice(HEARTS)}\n{rng.choice((*TAILS_RU, *FLIRT_RU) if russian else (*TAILS_EN, *FLIRT_EN))} {rng.choice(faces)}"
+        )
+    elif end < 0.88:
         made.append(f" {rng.choice(faces)}")
     else:
         made.append(f"~ {rng.choice(HEARTS)}")
