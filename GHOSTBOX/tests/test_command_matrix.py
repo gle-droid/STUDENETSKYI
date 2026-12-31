@@ -82,7 +82,7 @@ PRIVATE_CASES = [
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "nodelete", "unnodelete", "nya", "unnya", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "recap",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
@@ -116,7 +116,7 @@ GROUP_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat",
-        "antigif", "unantigif", "nodelete", "unnodelete", "nya", "unnya", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del", "recap",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),

@@ -30,7 +30,7 @@ ANTIMAT = "antimat"  # messages with swear words are deleted (the partner's, or 
 ANTIGIF = "antigif"  # stickers and GIFs are deleted (the partner's, or everyone's with own=True)
 BAN = "ban"  # partner messages with the owner's forbidden words are deleted
 NODELETE = "nodelete"  # the owner's messages come back into the chat when they are deleted
-NYA = "nya"  # the owner's messages turn cute
+PIKMI = "pikmi"  # the owner's messages turn cute
 SAY = "say"  # the owner's voice messages turn into round videos with the talking ghost
 MIC = "mic"  # the owner's round videos get a funny sound
 FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature

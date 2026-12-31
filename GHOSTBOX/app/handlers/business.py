@@ -35,11 +35,11 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn, catch_button
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, NODELETE, NYA, RHYME, ROAST, ROLE, SOKRAT, TWIN, VANISH
+from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, NODELETE, PIKMI, RHYME, ROAST, ROLE, SOKRAT, TWIN, VANISH
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
-from app.services.nya_service import FLOOD_WAIT
 from app.services.one_mode_tip import answering_modes, tip
+from app.services.pikmi_service import FLOOD_WAIT
 from app.services.profanity import has_profanity
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
@@ -405,9 +405,9 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         for speaker in (services.role_mode, services.twin_mode):  # the owner answers: the AI must not talk over them
             speaker.forget(user.id, message.chat.id)
         await services.ghost.schedule_vanish(user.id, info, message)
-        if info.can("can_reply") and await services.modes.is_active(user.id, message.chat.id, NYA):
+        if info.can("can_reply") and await services.modes.is_active(user.id, message.chat.id, PIKMI):
             sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=FLOOD_WAIT)
-            if (cuter := await services.nya.on_outgoing(sender, message)) is not None:
+            if (cuter := await services.pikmi.on_outgoing(sender, message)) is not None:
                 await _keep_for_return(services, user.id, cuter)  # the archive and the AI keep the words as they were typed
     if not outgoing:
         await watch_incoming(services.modes, bot, user.id, user.telegram_id, message, lang)
@@ -478,7 +478,7 @@ async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -
     await turn.wait()
     if message.sender_business_bot is not None and message.sender_business_bot.id == bot.id:
         return  # a frame of `.anim`: nobody has edited anything
-    if services.nya.is_own_edit(message):
+    if services.pikmi.is_own_edit(message):
         return
     info = await services.business.get(str(message.business_connection_id))
     if info is None or not info.is_enabled:

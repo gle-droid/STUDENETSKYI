@@ -22,7 +22,7 @@ from app.commands.implementations import (
     messages,
     mic,
     nodelete,
-    nya,
+    pikmi,
     recap,
     say,
     sound,
@@ -51,7 +51,7 @@ def build_registry(config: Settings) -> CommandRegistry:
     recap.register(registry)
     messages.register(registry)
     nodelete.register(registry)
-    nya.register(registry)
+    pikmi.register(registry)
     stalk.register(registry)
     ghost.register(registry)
     burn.register(registry)

@@ -1,4 +1,4 @@
-""".nya: the owner's own messages turn cute right in the chat."""
+""".pikmi: the owner's own messages turn cute right in the chat."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from aiogram.methods import DeleteBusinessMessages, EditMessageCaption, EditMess
 from aiogram.types import MessageEntity, PhotoSize
 
 from app.integrations.telegram import ChatSender
-from app.services.chat_modes import NYA
-from app.services.nya_service import cute
+from app.services.chat_modes import PIKMI
+from app.services.pikmi_service import MOODS, cute
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, owner_user_id
 from tests.test_nodelete import IDS, say
@@ -70,8 +70,9 @@ def test_bold_words_and_links_keep_their_place(seed: int) -> None:
 )
 def test_the_reaction_fits_the_message(source: str, reaction: str) -> None:
     found = [done[0] for seed in range(200) if (done := cute(source, (), Random(seed)))]
-    others = {line for text in found if "\n*" in text for line in [text.split("\n")[1]]}
-    assert f"*{reaction}*" in others and len(others) <= 5
+    seen = {text.split("\n")[1].strip("*") for text in found if "\n*" in text}
+    mood = next(mood for mood in MOODS if reaction in mood[1] + mood[2])
+    assert reaction in seen and seen <= {*mood[1], *mood[2]}
 
 
 @pytest.mark.parametrize("source", ["😂😂", "...", "123", ""])
@@ -86,18 +87,18 @@ def test_a_text_that_would_not_fit_is_left_alone() -> None:
 async def test_on_and_off_with_one_command(app: App) -> None:
     await connect(app)
     owner = app.owner_in_business_chat()
-    await owner.send(".nya")
+    await owner.send(".pikmi")
     command = owner.chat.messages[-1].message_id
     (on,) = edits(app)
-    assert on.message_id == command and ".nya" in on.text
+    assert on.message_id == command and ".pikmi" in on.text
     assert not app.env.calls.count(DeleteBusinessMessages), "the command itself turns into the answer"
     await owner.send("привет, как дела")
     message = owner.chat.messages[-1].message_id
     changed = edits(app)[-1]
     assert changed.message_id == message and changed.text != "привет, как дела"
-    await owner.send(".nya")
+    await owner.send(".pikmi")
     off = len(edits(app))
-    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, NYA)
+    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, PIKMI)
     await owner.send("привет снова")
     assert len(edits(app)) == off == 3
     assert not [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
@@ -105,7 +106,7 @@ async def test_on_and_off_with_one_command(app: App) -> None:
 
 async def test_only_the_owners_messages(app: App) -> None:
     await connect(app)
-    await app.owner_in_business_chat().send(".nya")
+    await app.owner_in_business_chat().send(".pikmi")
     before = len(edits(app))
     await app.partner_in_business_chat().send("привет, как дела")
     assert len(edits(app)) == before
@@ -114,7 +115,7 @@ async def test_only_the_owners_messages(app: App) -> None:
 async def test_a_caption(app: App) -> None:
     await connect(app)
     owner = app.owner_in_business_chat()
-    await owner.send(".nya")
+    await owner.send(".pikmi")
     await say(app, photo=[PhotoSize(**IDS, width=9, height=9)], caption="смотри какой закат")
     (changed,) = edits(app, EditMessageCaption)
     assert changed.caption != "смотри какой закат"
@@ -123,7 +124,7 @@ async def test_a_caption(app: App) -> None:
 async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
     await connect(app)
     owner = app.owner_in_business_chat()
-    await owner.send(".nya")
+    await owner.send(".pikmi")
 
     async def refuse(self, message_id, text, entities=None):  # type: ignore[no-untyped-def]
         raise TelegramBadRequest(EditMessageText(text="x"), "Bad Request: message can't be edited")
@@ -131,6 +132,6 @@ async def test_a_message_that_cannot_be_edited_stays(app: App, monkeypatch: pyte
     monkeypatch.setattr(ChatSender, "edit_text", refuse)
     await owner.send("привет, как дела")
     assert owner.chat.messages[-1].text == "привет, как дела"
-    await owner.send(".nya")
-    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, NYA), "it is off all the same"
+    await owner.send(".pikmi")
+    assert not await app.services.modes.is_enabled(await owner_user_id(app), PARTNER_ID, PIKMI), "it is off all the same"
     assert app.env.calls.count(DeleteBusinessMessages) == 1, "the command goes when it cannot turn into the answer"
