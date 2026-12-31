@@ -15,6 +15,7 @@ from app.commands.implementations.common import target_of, text_or_replied
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, CommandHandler, CommandRegistry, CommandSpec, Feature
 from app.services import text_styles
+from app.services.anim_service import MAX_TYPED
 from app.services.task_manager import TaskConflict, TooManyTasks
 from app.services.text_styles import BY_NAME, MAX_TEXT, STYLES, Style, from_morse, has_latin, to_morse
 from app.utils.formatting import h
@@ -76,7 +77,7 @@ async def morze(ctx: CommandContext, typed: str) -> None:
 
 
 async def type_(ctx: CommandContext, typed: str) -> None:
-    text = text_or_replied(ctx, typed, MAX_TEXT)
+    text = text_or_replied(ctx, typed, MAX_TYPED)
     try:
         await ctx.services.anim.type_text(target_of(ctx), text, ctx.message.message_id if ctx.is_business else None)
         ctx.extra["stays"] = True  # it turns into the text

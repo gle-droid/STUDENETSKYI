@@ -24,13 +24,15 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "anim"
 TYPE_TASK = "type"
-FRAME_SECONDS = {"dots": 0.3, "emoji": 0.4, "type": 0.2}
-MAX_STEPS = 60  # of a typed text, about 12 seconds: a longer one is typed by several letters
+FRAME_SECONDS = {"dots": 0.3, "emoji": 0.4, "type": 0.08}
+MAX_TYPED = 1000  # letters
+MAX_STEPS = 100  # of a typed text, about 8 seconds: a longer one is typed by several letters
 LAST_WORD = 3.0  # seconds to finish the text when it is stopped
 # What the eye takes for one letter: a flag, or a symbol with its accents, skin tone and the emoji joined to it.
 TAIL = r"[\u0300-\u036f\u20e3\ufe0f\U0001f3fb-\U0001f3ff]*"
 LETTER = re.compile(rf"[\U0001f1e6-\U0001f1ff]{{2}}|.{TAIL}(?:\u200d.{TAIL})*", re.S)
-FULL_SPEED = 5  # so many animations at once go at full speed: the whole bot may make about 30 requests a second
+# So many at once go at full speed, more of them skip frames: the whole bot may make about 30 requests a second.
+FULL_SPEED = {"dots": 5, "emoji": 5, "type": 1}
 SLOW_EDIT = 1.5  # an edit that took longer means that Telegram asks to go slower: every second frame, half as often
 
 
@@ -113,7 +115,7 @@ class AnimService:
     ) -> None:
         """Send the first picture and turn it into the next ones. `whole`: when it is stopped, the last one is shown at once."""
         target = TaskTarget.from_config(handle.config)
-        sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=10)
+        sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=60 if whole else 10)
         loop = asyncio.get_running_loop()
         message_id = command_id
         self.running += 1
@@ -121,16 +123,22 @@ class AnimService:
             message_id = await self._begin(sender, pictures[0], entities, command_id)
             next_at, shown, slow = loop.time(), 0, 1
             while shown < len(pictures) - 1:
-                step = max(slow, math.ceil(self.running / FULL_SPEED))
-                next_at = max(next_at + self.frame_seconds[style] * step, loop.time())
-                await asyncio.sleep(next_at - loop.time())
+                step = max(slow, math.ceil(self.running / FULL_SPEED[style]))
+                pause, now = self.frame_seconds[style], loop.time()
+                late = now - next_at - pause * step
+                if whole and pause and late > 0:
+                    step += int(late / pause)  # Telegram answered late: catch up, so that the pace stays even
+                next_at += pause * step
+                if not whole:
+                    next_at = max(next_at, now)
+                await asyncio.sleep(max(next_at - loop.time(), 0))
                 before, shown = shown, min(shown + step, len(pictures) - 1)  # the last picture is always shown: it stays in the chat
                 if pictures[shown] == pictures[before]:
                     continue  # Telegram refuses an edit that changes nothing
                 began = loop.time()
                 await sender.edit_text(message_id, pictures[shown], entities=entities)
                 if loop.time() - began > SLOW_EDIT:
-                    slow = 2
+                    slow = len(pictures) if whole else 2  # half a word must not hang there: the rest at once
         except SEND_ERRORS as exc:  # the message was deleted or Telegram asks to wait: the picture stays as it is
             logger.info("animation stopped: %s", exc)
             raise TaskStopped("failed", explain(target.lang, exc)) from exc

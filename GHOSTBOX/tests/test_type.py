@@ -131,3 +131,49 @@ async def test_the_text_is_not_kept_in_the_database(app: App, fast: None) -> Non
     async with app.services.db.session() as s:
         rows = [row for row in (await s.execute(select(ActiveTask))).scalars() if row.task_type == "type"]
     assert not any("тайна" in str(row.configuration) for row in rows)
+
+
+async def test_one_goes_letter_by_letter_and_more_leave_room_for_the_rest_of_the_bot(app: App, fast: None) -> None:
+    """Telegram takes about 30 requests a second from the whole bot."""
+    for others, shown in ((0, ["п", "пр", "при", "прив"]), (1, ["п", "при", "прив"])):
+        app.services.anim.running = others
+        app.services.dispatcher._last_use.clear()
+        before = len(in_chat(app, EditMessageText))
+        await app.owner_in_business_chat().send(".type прив")
+        await finished(app)
+        assert [c.text for c in in_chat(app, EditMessageText)[before:]] == shown
+
+
+@pytest.mark.parametrize(("seconds", "at_least", "at_most"), [(0.05, 8, 14), (0.0, 30, 40)])
+async def test_a_late_answer_of_telegram_does_not_break_the_pace(
+    app: App, monkeypatch: pytest.MonkeyPatch, seconds: float, at_least: int, at_most: int
+) -> None:
+    await connect(app)
+    app.services.anim.frame_seconds["type"] = 0.015
+    real = ChatSender.edit_text
+
+    async def edit_text(self, *args, **more):  # type: ignore[no-untyped-def]
+        await asyncio.sleep(seconds)
+        await real(self, *args, **more)
+
+    monkeypatch.setattr(ChatSender, "edit_text", edit_text)
+    await app.owner_in_business_chat().send(".type " + "а" * 40)
+    await finished(app)
+    lengths = [len(c.text) for c in in_chat(app, EditMessageText)]
+    assert lengths[-1] == 40 and at_least <= len(lengths) <= at_most
+
+
+async def test_when_telegram_asks_to_wait_the_rest_comes_at_once(app: App, fast: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.anim_service.SLOW_EDIT", -1)
+    await app.owner_in_business_chat().send(".type привет")
+    await finished(app)
+    assert [c.text for c in in_chat(app, EditMessageText)] == ["п", "пр", "привет"]
+
+
+async def test_up_to_a_thousand_letters(app: App, fast: None) -> None:
+    await app.owner_in_business_chat().send(".type " + "я" * 1000)
+    await finished(app)
+    assert in_chat(app, EditMessageText)[-1].text == "я" * 1000
+    app.services.dispatcher._last_use.clear()
+    await app.owner_in_business_chat().send(".type " + "я" * 1001)
+    assert "1000" in dm_texts(app)[-1]

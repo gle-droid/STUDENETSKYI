@@ -1068,7 +1068,7 @@ STRINGS: dict[str, str] = {
     "feat.type.how": "<code>.type hi, how are you</code>. You can also reply <code>.type</code> to a message.",
     "feat.type.perms": "In a private chat: the right to reply to messages.",
     "feat.type.toggle": "Nothing to turn on: <code>.type text</code>. <code>.stop</code> shows the whole text at once.",
-    "feat.type.limits": "Up to 500 characters. A short text is typed letter by letter, a long one by several, no longer than 15 seconds. One at a time in a chat. In a private chat the command itself turns into the text, so the message will be marked as edited. It does not work in groups: Telegram does not let a message change that often there.",
+    "feat.type.limits": "Up to 1000 characters. A short text is typed letter by letter, a long one by several, about 8 seconds. One at a time in a chat. In a private chat the command itself turns into the text, so the message will be marked as edited. It does not work in groups: Telegram does not let a message change that often there.",
     "cmd.type.short": "a text typed before their eyes",
     "cmd.type.syntax": ".type <text>",
     "cmd.type.example": ".type hi, how are you",
