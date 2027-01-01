@@ -139,7 +139,6 @@ class AIService:
         self.lively_timeout = 30.0
         # By whose key it is (0: the bot's), service and model: until when it is left alone, and how many times in a row.
         self._resting: RecentDict[tuple[int, str, str], tuple[float, int]] = RecentDict(2000)
-        self.told_used_up: RecentDict[int, date] = RecentDict(10_000)  # by user: the day they heard that the limit is over
         self._models: RecentDict[int, tuple[str, list[str]]] = RecentDict(500)  # by user: the service and what it has
 
     # ------------------------------------------------------------------ resolution
@@ -353,15 +352,6 @@ class AIService:
             allowed = await AIUsageRepo(s).reserve(user_id, day, requests or 0, tokens)
         if not allowed:
             raise (AIQuotaOwnKey if self.secrets.available and not own_key else AIQuotaExceeded)("daily limit")
-
-    async def is_used_up(self, user_id: int) -> bool:
-        """Nothing is left of today's requests: an answer of the AI cannot come."""
-        resolved = await self.resolve(user_id)
-        if resolved is None or resolved.own_key:
-            return False
-        most, most_tokens = await self._requests_a_day(user_id, False), self.config.ai_daily_tokens_per_user
-        requests, tokens = await self.usage_today(user_id)
-        return (most is not None and requests >= most) or (most_tokens > 0 and tokens >= most_tokens)
 
     async def _correct_usage(self, user_id: int, day: date, **changes: int) -> None:
         """The answer (or the real reason of a failure) must reach the user even if this cannot be written."""

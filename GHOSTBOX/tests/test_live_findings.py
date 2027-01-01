@@ -7,11 +7,10 @@ import logging
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
-from aiogram.methods import DeleteBusinessMessages, EditMessageText, SendChatAction, SendMessage
+from aiogram.methods import DeleteBusinessMessages, EditMessageText, SendMessage
 
 from app.services import animations_dots
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App, until
-from tests.test_ai import FakeFactory
 from tests.test_anim import finished
 from tests.test_business import connect, dm_texts
 from tests.test_command_matrix import config_overrides, fake_ai  # noqa: F401  (fixtures)
@@ -81,28 +80,6 @@ async def test_spam_without_a_number_shows_how_to_write_it(app: App) -> None:
     await connect(app)
     await app.owner_in_business_chat().send(".spam привет")
     assert "сколько раз" in dm_texts(app)[-1] and not in_chat(app, SendMessage)
-
-
-# ---------------------------------------------------------------------- the AI limit
-async def test_nobody_sees_typing_when_the_ai_limit_is_used_up(app: App, fake_ai: FakeFactory, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    await connect(app)
-    monkeypatch.setattr(app.config, "ai_daily_requests_per_user", 1)
-    monkeypatch.setattr(app.config, "free_ai_daily_requests", 1)
-    for mode in (app.services.sokrat, app.services.roast_mode):
-        mode.debounce = mode.cooldown = 0
-    await app.owner_in_business_chat().send(".sokrat")
-    partner = app.partner_in_business_chat()
-    await partner.send("как дела?")
-    await until(lambda: len(in_chat(app, SendMessage)) == 1)
-    await until(lambda: not app.services.sokrat._states)
-    typing, told = len(in_chat(app, SendChatAction)), len(dm_texts(app))
-    app.services.sokrat._last_error_notice.clear()
-    for _ in range(3):
-        await partner.send("ау")
-        await until(lambda: not app.services.sokrat._states)
-        app.services.sokrat._last_error_notice.clear()  # ten minutes have passed
-    assert len(in_chat(app, SendChatAction)) == typing, "the other person waits for an answer that does not come"
-    assert sum("лимит ИИ" in text for text in dm_texts(app)[told:]) == 1, "once a day is enough"
 
 
 # ---------------------------------------------------------------------- filters

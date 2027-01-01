@@ -34,7 +34,6 @@ class AutoMemeService(SokratService):
     mode = MEME
     name = "meme"
     chat_action = "upload_photo"
-    needs_ai = False
 
     def __init__(
         self,
