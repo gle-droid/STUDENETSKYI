@@ -95,12 +95,12 @@ def register(registry: CommandRegistry) -> None:
         ("morze", "📟", morze, raw_text),
     ]
     # A message of a group may not change that often.
-    registry.add_feature(Feature("type", Category.FONTS, "⌨️", ("type",), order=len(commands)))
+    registry.add_feature(Feature("type", Category.TOOLS, "⌨️", ("type",), order=11 + len(commands)))
     registry.add(
         CommandSpec(
             "type", "type", type_, PERSONAL, parse=raw_text, any_text=True, sends_to_chat=True, cooldown=3.0, turns_into_answer=True
         )
     )
-    for order, (name, emoji, handler, parse) in enumerate(commands):
-        registry.add_feature(Feature(name, Category.FONTS, emoji, (name,), order=order))
+    for order, (name, emoji, handler, parse) in enumerate(commands, 11):
+        registry.add_feature(Feature(name, Category.TOOLS, emoji, (name,), order=order))
         registry.add(CommandSpec(name, name, handler, ALL, parse=parse, any_text=True, sends_to_chat=True, cooldown=2.0))

@@ -176,7 +176,7 @@ async def test_business_chat(app: App, fake_ai: FakeFactory) -> None:
     problems = await run_cases(app, chat.send, [app.owner_dm()], BUSINESS_CASES)
     assert not problems, "\n".join(problems)
     in_chat = [m.text for m in chat.chat.messages if m.sender_business_bot is not None]
-    warning = "⚠️ Предупреждение. Можешь написать ещё 3 сообщения, потом мут."  # `.warn 3`: this one is for the other person
+    warning = "✅ Предупреждение снято."  # `.warn 3` and then `.unwarn`: this one is for the other person
     assert in_chat == [warning], f"service texts must not appear in the partner's chat: {in_chat}"
 
 

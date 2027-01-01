@@ -16,6 +16,7 @@ from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSp
 from app.i18n import count
 from app.services.chat_modes import WARN
 from app.services.moderation_service import mention
+from app.services.warn_service import warning
 from app.utils.formatting import h
 from app.utils.validators import Duration, DurationError, parse_duration
 
@@ -67,6 +68,14 @@ def parse_unmute(parsed: ParsedCommand) -> str | None:
     return values[0] if values else None
 
 
+async def _end_warning(ctx: CommandContext, *, muted: bool) -> bool:
+    """Returns whether there was a warning."""
+    was_on, config = await ctx.services.modes.change(ctx.user.id, ctx.chat_id, WARN, lambda *_: (False, {}))
+    if was_on:
+        await ctx.services.warn.end(ctx.user.id, ctx.sender, ctx.lang, config.get("message"), muted=muted)
+    return was_on
+
+
 async def _business_mute(ctx: CommandContext, args: MuteArgs) -> None:
     if args.target is not None:
         raise UsageError("usage.too_many_args")
@@ -75,7 +84,7 @@ async def _business_mute(ctx: CommandContext, args: MuteArgs) -> None:
         return
     until = None if args.duration.forever else int(time.time()) + (args.duration.seconds or 0)
     await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, True, {"until": until})
-    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, WARN, False, {})
+    await _end_warning(ctx, muted=True)
     duration = ctx.services.moderation.describe(args.duration, ctx.lang)
     await ctx.reply_dm(ctx.t("bmute.done", chat=h(ctx.chat_title), duration=duration))
 
@@ -122,15 +131,15 @@ async def warn(ctx: CommandContext, messages: int) -> None:
     if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
         await ctx.reply_dm(ctx.t("bmute.no_rights"))
         return
-    left = count(ctx.lang, "message", messages)
-    await ctx.sender.send_text(ctx.t("warn.to_partner", left=left))
+    sent = await ctx.sender.send_text(warning(ctx.lang, messages))
+    await _end_warning(ctx, muted=False)
     await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, False, {})
-    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, WARN, True, {"count": messages})
-    await ctx.reply_dm(ctx.t("warn.on", chat=h(ctx.chat_title), left=left))
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, WARN, True, {"count": messages, "message": sent.message_id})
+    await ctx.reply_dm(ctx.t("warn.on", chat=h(ctx.chat_title), left=count(ctx.lang, "message", messages)))
 
 
 async def unwarn(ctx: CommandContext, _: None) -> None:
-    was_on, _config = await ctx.services.modes.change(ctx.user.id, ctx.chat_id, WARN, lambda *_: (False, {}))
+    was_on = await _end_warning(ctx, muted=False)
     await ctx.reply_dm(ctx.t("warn.off" if was_on else "warn.not_on", chat=h(ctx.chat_title)))
 
 

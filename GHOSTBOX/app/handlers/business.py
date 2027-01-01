@@ -60,6 +60,7 @@ from app.services.profanity import has_profanity
 from app.services.settings_service import Prefs
 from app.services.stalk_service import watch_incoming
 from app.services.update_order import Turn
+from app.services.warn_service import FLOOD_WAIT as WARN_FLOOD_WAIT
 from app.utils.formatting import display_name, h
 from app.utils.media import is_sticker_or_gif, message_text
 from app.utils.recent import RecentDict
@@ -336,20 +337,25 @@ async def _keep(services: Services, info: ConnectionInfo, message: Message, outg
         logger.exception("message not saved")
 
 
-async def _count_down(services: Services, user_id: int, chat_id: int) -> bool:
-    """`.warn`: one message of the other person less. True = it was the last one, and the chat is now muted until `.unmute`."""
+async def _count_down(services: Services, user_id: int, chat_id: int) -> tuple[bool, int | None] | None:
+    """`.warn`: one message of the other person less; after the last one the chat is muted until `.unmute`.
+
+    Returns whether it was the last one and which message in the chat shows the number, None without a warning.
+    """
     if not await services.modes.is_active(user_id, chat_id, WARN):
-        return False
+        return None
 
     def one_less(on: bool, config: dict[str, Any]) -> tuple[bool, dict[str, Any]] | None:
         left = int(config.get("count", 1)) - 1
-        return None if not on else (True, {"count": left}) if left > 0 else (False, {})
+        return None if not on else (True, {**config, "count": left}) if left > 0 else (False, {})
 
     was_on, config = await services.modes.change(user_id, chat_id, WARN, one_less)
-    if not was_on or int(config.get("count", 1)) > 1:
-        return False
-    await services.modes.set(user_id, chat_id, MUTE, True, {"until": None})
-    return True
+    if not was_on:
+        return None
+    last = int(config.get("count", 1)) <= 1
+    if last:
+        await services.modes.set(user_id, chat_id, MUTE, True, {"until": None})
+    return last, config.get("message")
 
 
 async def _muted_by_partner(services: Services, owner_telegram_id: int, chat_id: int) -> bool:
@@ -420,7 +426,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.afk.owner_wrote(user.id, user.telegram_id, prefs, lang, message)
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
-    now_muted = not outgoing and not is_from_bot(message) and await _count_down(services, user.id, message.chat.id)
+    warned = None if outgoing or is_from_bot(message) else await _count_down(services, user.id, message.chat.id)
     if not message.sender_business_bot:
         await services.recap.count(user.id, prefs, message, outgoing)
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
@@ -434,8 +440,14 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await _keep_for_return(services, user.id, message)
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
-    if now_muted:
-        await notify_user(bot, user.telegram_id, t(lang, "warn.muted", chat=h(chat.title or "")))
+    if warned is not None:
+        last, shown_in = warned
+        sender = ChatSender(bot, message.chat.id, business_connection_id=info.connection_id, max_flood_wait=30 if last else WARN_FLOOD_WAIT)
+        if last:
+            await notify_user(bot, user.telegram_id, t(lang, "warn.muted", chat=h(chat.title or "")))
+            await services.warn.end(user.id, sender, lang, shown_in, muted=True)
+        else:
+            await services.warn.update(user.id, sender, lang, shown_in)
     if by_hand:
         for speaker in (services.role_mode, services.twin_mode):  # the owner answers: the AI must not talk over them
             speaker.forget(user.id, message.chat.id)

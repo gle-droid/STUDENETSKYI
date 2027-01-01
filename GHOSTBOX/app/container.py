@@ -61,6 +61,7 @@ from app.services.twin_mode import TwinMode
 from app.services.typing_service import TypingService
 from app.services.update_order import MessageOrder
 from app.services.user_service import UserService
+from app.services.warn_service import WarnCounter
 from app.ui.banners import BannerStore
 from app.ui.icons import IconStore
 from app.ui.screen import ScreenPresenter
@@ -106,6 +107,7 @@ class Services:
     echo: EchoService
     nodelete: NoDeleteService
     pikmi: PikmiService
+    warn: WarnCounter
     sokrat: SokratService
     roast: RoastService
     roast_mode: AutoRoastService
@@ -254,6 +256,7 @@ def build_services(config: Settings, db: Database, bot: Bot, registry: CommandRe
         echo=EchoService(modes, answers),
         nodelete=nodelete,
         pikmi=PikmiService(),
+        warn=WarnCounter(modes),
         sokrat=sokrat,
         roast=RoastService(ai, db, cache),
         roast_mode=roast_mode,

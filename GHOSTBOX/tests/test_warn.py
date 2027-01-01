@@ -5,14 +5,21 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from aiogram.methods import DeleteBusinessMessages, SendMessage
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import DeleteBusinessMessages, EditMessageText, SendMessage
 
+from app.integrations.telegram import ChatSender
 from tests.conftest import CONNECTION_ID, PARTNER_ID, App
 from tests.test_business import connect, dm_texts, modes_on
 
 
 def said_to_partner(app: App) -> list[str]:
     return [call.text for call in app.env.calls.all(SendMessage) if call.chat_id == PARTNER_ID]
+
+
+def shown(app: App) -> list[str]:
+    """What the warning in the chat said after every change."""
+    return [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID and c.business_connection_id == CONNECTION_ID]
 
 
 async def partner_writes(app: App, text: str = "привет") -> bool:
@@ -95,3 +102,52 @@ async def test_nothing_is_promised_without_the_right_to_delete(app: App) -> None
     await app.owner_in_business_chat().send(".warn 3")
     assert not said_to_partner(app) and not await modes_on(app)
     assert "Удаление сообщений" in dm_texts(app)[-1]
+
+
+async def test_the_number_in_the_chat_goes_down_by_itself(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".warn 3")
+    warning = app.partner_in_business_chat().chat.messages[-1].message_id
+    for left in ("2 сообщения", "1 сообщение", "закончились"):
+        await partner_writes(app)
+        assert left in shown(app)[-1]
+    await partner_writes(app)
+    assert len(shown(app)) == 3 and {c.message_id for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID} == {warning}
+    assert len(said_to_partner(app)) == 1, "no new messages"
+
+
+async def test_the_warning_in_the_chat_says_when_it_is_taken_back(app: App) -> None:
+    await connect(app)
+    owner = app.owner_in_business_chat()
+    await owner.send(".warn 3")
+    await owner.send(".unwarn")
+    assert "снято" in shown(app)[-1]
+    await owner.send(".warn 3")
+    await owner.send(".mute")
+    assert "закончились" in shown(app)[-1]
+    await owner.send(".unmute")
+    await owner.send(".warn 3")
+    await partner_writes(app)
+    await owner.send(".warn 5")
+    assert "снято" in shown(app)[-1], "the old warning does not go on promising its number"
+    await partner_writes(app)
+    assert "4 сообщения" in shown(app)[-1]
+
+
+async def test_fast_messages_end_with_the_true_number(app: App) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".warn 9")
+    await asyncio.gather(*(app.partner_in_business_chat().send(str(i)) for i in range(5)))
+    assert "4 сообщения" in shown(app)[-1]
+
+
+async def test_the_mute_comes_even_if_the_number_cannot_be_changed(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    await connect(app)
+    await app.owner_in_business_chat().send(".warn 2")
+
+    async def refuse(self, message_id, text, entities=None):  # type: ignore[no-untyped-def]
+        raise TelegramBadRequest(EditMessageText(text="x"), "Bad Request: message can't be edited")
+
+    monkeypatch.setattr(ChatSender, "edit_text", refuse)
+    assert not await partner_writes(app) and not await partner_writes(app)
+    assert await partner_writes(app)

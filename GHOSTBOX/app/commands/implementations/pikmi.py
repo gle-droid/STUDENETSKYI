@@ -25,7 +25,7 @@ async def unpikmi(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature(PIKMI, Category.HUMOR, "❤️", ("pikmi", "unpikmi"), order=7))
+    registry.add_feature(Feature(PIKMI, Category.TOOLS, "❤️", ("pikmi", "unpikmi"), order=10))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
     registry.add(CommandSpec("pikmi", PIKMI, pikmi, BUSINESS, parse=no_args, requirements=needs))
     registry.add(CommandSpec("unpikmi", PIKMI, unpikmi, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))
