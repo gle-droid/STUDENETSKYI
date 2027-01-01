@@ -13,6 +13,7 @@ PHRASES_PATH = Path(__file__).resolve().parent.parent / "data" / "bull_phrases.j
 MAX_CUSTOM = 100
 MAX_PHRASE_LENGTH = 300
 MAX_BATCH = 6
+REMEMBERED = 60  # phrases said last in a chat: they come back only when there is nothing else
 
 
 def load_phrases(path: Path = PHRASES_PATH) -> list[str]:
@@ -31,7 +32,7 @@ class BullService:
     def __init__(self, settings: SettingsService, phrases: list[str] | None = None) -> None:
         self.settings = settings
         self.phrases = phrases if phrases is not None else load_phrases()
-        self._last_batch: RecentDict[tuple[int, int], set[str]] = RecentDict(10_000)
+        self._said: RecentDict[tuple[int, int], list[str]] = RecentDict(10_000)
 
     def pool(self, prefs: Prefs) -> list[str]:
         custom = [p for p in prefs.get("bull.custom") or [] if p not in self.phrases]
@@ -46,18 +47,18 @@ class BullService:
         return random.randint(low, high)
 
     def pick(self, user_id: int, chat_id: int, prefs: Prefs, requested: int | None = None) -> list[str]:
-        """Random phrases without repeats inside the batch, avoiding the previous batch in this chat."""
+        """Random phrases without repeats inside the batch, avoiding those said lately in this chat."""
         pool = self.pool(prefs)
         size = min(self.batch_size(prefs, requested), len(pool))
-        previous = self._last_batch.get((user_id, chat_id), set())
-        fresh = [p for p in pool if p not in previous]
+        said = self._said.get((user_id, chat_id), [])
+        fresh = [p for p in pool if p not in said]
         if len(fresh) >= size:
             chosen = random.sample(fresh, size)
         else:
-            rest = [p for p in pool if p in previous]
-            chosen = fresh + random.sample(rest, size - len(fresh))
+            rest = [p for p in said if p in pool]  # the longest ago first
+            chosen = fresh + rest[: size - len(fresh)]
             random.shuffle(chosen)
-        self._last_batch[(user_id, chat_id)] = set(chosen)
+        self._said[(user_id, chat_id)] = [*(p for p in said if p not in chosen), *chosen][-REMEMBERED:]
         return chosen
 
     async def add(self, user_id: int, text: str) -> int:

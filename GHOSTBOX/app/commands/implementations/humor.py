@@ -18,10 +18,10 @@ from app.utils.formatting import h, split_text, truncate
 from app.utils.recent import RecentDict
 from app.utils.validators import parse_int
 
-BULL_COOLDOWN = 20.0
+BULL_COOLDOWN = 8.0
 BULL = "bull"  # chat mode key: auto-reply in a Business chat
 BULL_AUTO_HOURS = 2  # the auto mode switches itself off after this
-BULL_AUTO_GAP = 5.0  # seconds between two auto-replies in one chat
+BULL_AUTO_GAP = 2.0  # seconds between two auto-replies in one chat
 _last_bull: RecentDict[tuple[int, int], float] = RecentDict(20_000)
 
 
