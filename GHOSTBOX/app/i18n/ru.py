@@ -58,6 +58,7 @@ STRINGS: dict[str, str] = {
     "cat.ai": "🤖 ИИ",
     "cat.voice": "🎙 Голос",
     "cat.humor": "😈 Юмор",
+    "cat.fonts": "✍️ Шрифты",
     "cat.messages": "🗂 Сообщения",
     "cat.secret": "🕵️ Инкогнито",
     "cat.tools": "🧰 Инструменты",

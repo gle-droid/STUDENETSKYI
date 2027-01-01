@@ -28,6 +28,7 @@ class Category(StrEnum):
     AI = "ai"
     VOICE = "voice"
     HUMOR = "humor"
+    FONTS = "fonts"
     MESSAGES = "messages"
     SECRET = "secret"
     TOOLS = "tools"
