@@ -34,7 +34,7 @@ NODELETE = "nodelete"  # the owner's messages come back into the chat when they 
 PIKMI = "pikmi"  # the owner's messages turn cute
 SAY = "say"  # the owner's voice messages turn into round videos with the talking ghost
 MIC = "mic"  # the owner's round videos get a funny sound
-FEATURE_OF_MODE = {VANISH: GHOST, WARN: "mute"}  # every other mode is named like its feature
+FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature
 
 type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
 type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)

@@ -144,7 +144,7 @@ async def unwarn(ctx: CommandContext, _: None) -> None:
 
 
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute", "warn", "unwarn"), order=5))
+    registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute"), order=5))
     restrict = frozenset({Requirement.GROUP_RESTRICT})
     registry.add(CommandSpec("mute", "mute", mute, MUTE_CONTEXTS, parse=parse_mute, group_requirements=restrict))
     registry.add(
@@ -152,6 +152,7 @@ def register(registry: CommandRegistry) -> None:
             "unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict, toggleable=False, turns_off=True
         )
     )
+    registry.add_feature(Feature(WARN, Category.TOOLS, "⚠️", ("warn", "unwarn"), order=5))
     needs = frozenset({Requirement.BUSINESS_CONNECTION})
-    registry.add(CommandSpec("warn", "mute", warn, BUSINESS, parse=parse_warn, requirements=needs, sends_to_chat=True))
-    registry.add(CommandSpec("unwarn", "mute", unwarn, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))
+    registry.add(CommandSpec("warn", WARN, warn, BUSINESS, parse=parse_warn, requirements=needs, sends_to_chat=True))
+    registry.add(CommandSpec("unwarn", WARN, unwarn, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))
