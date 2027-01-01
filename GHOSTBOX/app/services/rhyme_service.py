@@ -328,6 +328,7 @@ def pick_line(answer: str, text: str, swear: bool, used: Collection[str] = ()) -
 class RhymeMode(SokratService):
     mode = RHYME
     name = "rhyme"
+    needs_ai = False
 
     def __init__(self, *args, settings) -> None:  # type: ignore[no-untyped-def]
         super().__init__(*args)

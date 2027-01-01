@@ -14,10 +14,11 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import MessageEntity
 
-from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
+from app.i18n import count, t
+from app.integrations.telegram import SEND_ERRORS, ChatSender, FloodWaitTooLong, explain
 from app.services import animations, animations_dots
 from app.services.audit import AuditLog
-from app.services.notify import TaskTarget
+from app.services.notify import TaskTarget, notify_target
 from app.services.task_manager import TaskHandle, TaskManager, TaskStopped
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ TAIL = r"[\u0300-\u036f\u20e3\ufe0f\U0001f3fb-\U0001f3ff]*"
 LETTER = re.compile(rf"[\U0001f1e6-\U0001f1ff]{{2}}|.{TAIL}(?:\u200d.{TAIL})*", re.S)
 # So many at once go at full speed, more of them skip frames: the whole bot may make about 30 requests a second.
 FULL_SPEED = {"dots": 5, "emoji": 5, "type": 1}
+OWN_EDITS = 18  # Telegram takes 20 quick edits of a message sent by the bot and then none for five minutes
 SLOW_EDIT = 1.5  # an edit that took longer means that Telegram asks to go slower: every second frame, half as often
 
 
@@ -56,14 +58,16 @@ class AnimService:
         self.audit = audit
         self.frame_seconds = dict(FRAME_SECONDS)
         self.running = 0
+        self.cut = False  # Telegram has stopped an animation: from then on all of them make fewer edits
 
-    async def start(self, target: TaskTarget, emoji: str, style: str) -> TaskHandle:
+    async def start(self, target: TaskTarget, emoji: str, style: str, command_id: int | None = None) -> TaskHandle:
+        """`command_id`: the owner's message that turns into the picture."""
         handle = await self.tasks.start(
             user_id=target.user_id,
             chat_id=target.chat_id,
             task_type=TASK_TYPE,
             config={**target.to_config(), "picture": emoji, "style": style},
-            runner=self._run,
+            runner=partial(self._run, command_id),
             business_connection_id=target.business_connection_id,
         )
         await self.audit.log(target.user_id, "anim.start", chat_id=target.chat_id, task_id=handle.task_id)
@@ -82,12 +86,12 @@ class AnimService:
         await self.audit.log(target.user_id, "type.start", chat_id=target.chat_id, task_id=handle.task_id)
         return handle
 
-    async def _run(self, handle: TaskHandle) -> None:
+    async def _run(self, command_id: int | None, handle: TaskHandle) -> None:
         style = handle.config["style"]
         pictures = await asyncio.to_thread(pictures_of, style, handle.config["picture"])
         # The dots need a font where all symbols are equally wide; every symbol is one unit long.
         entities = [MessageEntity(type="pre", offset=0, length=len(pictures[0]))] if style == "dots" else None
-        await self._show(handle, pictures, style, entities)
+        await self._show(handle, pictures, style, entities, command_id=command_id)
 
     async def _type(self, text: str, command_id: int | None, handle: TaskHandle) -> None:
         await self._show(handle, typed_out(text), "type", None, whole=True, command_id=command_id)
@@ -123,6 +127,8 @@ class AnimService:
         try:
             message_id = await self._begin(sender, pictures[0], entities, command_id)
             next_at, shown, slow = loop.time(), 0, 1
+            if not whole and (self.cut or message_id != command_id):
+                slow = math.ceil((len(pictures) - 1) / OWN_EDITS)
             while shown < len(pictures) - 1:
                 step = max(slow, math.ceil(self.running / FULL_SPEED[style]))
                 pause, now = self.frame_seconds[style], loop.time()
@@ -139,9 +145,13 @@ class AnimService:
                 began = loop.time()
                 await sender.edit_text(message_id, pictures[shown], entities=entities)
                 if loop.time() - began > SLOW_EDIT:
-                    slow = len(pictures) if whole else 2  # half a word must not hang there: the rest at once
+                    slow = len(pictures) if whole else max(slow, 2)  # half a word must not hang there: the rest at once
         except SEND_ERRORS as exc:  # the message was deleted or Telegram asks to wait: the picture stays as it is
             logger.info("animation stopped: %s", exc)
+            if isinstance(exc, FloodWaitTooLong):  # otherwise the picture just stands still, and nobody knows why
+                self.cut = self.cut or not whole
+                wait = count(target.lang, "minute", math.ceil(exc.retry_after / 60))
+                await notify_target(self.bot, target, t(target.lang, "anim.cut", time=wait))
             raise TaskStopped("failed", explain(target.lang, exc)) from exc
         except asyncio.CancelledError:  # .stop, or the bot restarts: half a word must not stay in the chat
             if whole and message_id is not None:

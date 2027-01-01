@@ -29,7 +29,7 @@ from app.handlers.recordings import remake
 from app.handlers.stop_word import stop_spam_on_request
 from app.handlers.subscribe import subscribe_buttons
 from app.i18n import count, t
-from app.integrations.telegram import ChatSender, FloodWaitTooLong, call_with_retry, notify_user
+from app.integrations.telegram import SEND_ERRORS, ChatSender, FloodWaitTooLong, call_with_retry, notify_user
 from app.keyboards.callbacks import ChatCb, NavCb
 from app.keyboards.common import PRIMARY, SUCCESS, btn, catch_button
 from app.services.auto_answers import is_from_bot
@@ -224,6 +224,8 @@ async def _bull_reply(services: Services, bot: Bot, info: ConnectionInfo, user_i
                 await asyncio.sleep(random.uniform(0.3, 0.5))
             services.auto_answers.note(chat_id, phrase)
             await sender.send_text(phrase)
+    except SEND_ERRORS as exc:
+        logger.warning("bull auto-reply failed: %s", exc)
     except Exception:
         logger.exception("bull auto-reply failed")
 
@@ -265,13 +267,16 @@ async def _owner_may_use(services: Services, info: ConnectionInfo) -> bool:
     return True
 
 
-async def _delete_reason(services: Services, user_id: int, message: Message, outgoing: bool) -> str | None:
-    """Why this message must go: a mute, swearing, a sticker or GIF, or a forbidden word."""
+async def _delete_reason(services: Services, user_id: int, message: Message, outgoing: bool, edited: bool) -> str | None:
+    """Why this message must go: a mute, swearing, a sticker or GIF, or a forbidden word.
+
+    An edited message may be older than the mute: only its words count.
+    """
     chat_id = message.chat.id
     text = message.text or message.caption
     if outgoing and (message.sender_business_bot is not None or (text or "").lstrip().startswith(".")):
         return None  # what the bot sent for the owner, and the owner's commands
-    if not outgoing and await _muted(services, user_id, chat_id):
+    if not outgoing and not edited and await _muted(services, user_id, chat_id):
         return MUTE
     enabled, config = await services.modes.active(user_id, chat_id, ANTIMAT)
     if enabled and (not outgoing or config.get("own")) and has_profanity(text):
@@ -300,13 +305,15 @@ async def _tell_not_deleted(services: Services, bot: Bot, info: ConnectionInfo, 
         await notify_user(bot, user.telegram_id, t(lang, "delete.failed", chat=h(chat_title(message.chat))))
 
 
-async def _fast_delete(services: Services, bot: Bot, info: ConnectionInfo, message: Message, outgoing: bool) -> bool:
+async def _fast_delete(
+    services: Services, bot: Bot, info: ConnectionInfo, message: Message, outgoing: bool, *, edited: bool = False
+) -> bool:
     """Mute and word filters run before anything else: no database writes, the message goes at once.
 
     True = the message was handled here (deleted, or muted without the right to delete).
     """
     user_id, chat_id = info.user_id, message.chat.id
-    reason = await _delete_reason(services, user_id, message, outgoing)
+    reason = await _delete_reason(services, user_id, message, outgoing, edited)
     if reason is None or not await _owner_may_use(services, info):
         return False
     if not await services.business.is_chat_allowed(user_id, chat_id):
@@ -342,20 +349,21 @@ async def _count_down(services: Services, user_id: int, chat_id: int) -> tuple[b
 
     Returns whether it was the last one and which message in the chat shows the number, None without a warning.
     """
-    if not await services.modes.is_active(user_id, chat_id, WARN):
-        return None
 
     def one_less(on: bool, config: dict[str, Any]) -> tuple[bool, dict[str, Any]] | None:
         left = int(config.get("count", 1)) - 1
         return None if not on else (True, {**config, "count": left}) if left > 0 else (False, {})
 
-    was_on, config = await services.modes.change(user_id, chat_id, WARN, one_less)
-    if not was_on:
-        return None
-    last = int(config.get("count", 1)) <= 1
-    if last:
-        await services.modes.set(user_id, chat_id, MUTE, True, {"until": None})
-    return last, config.get("message")
+    async with services.warn.counting.of((user_id, chat_id)):
+        if not await services.modes.is_active(user_id, chat_id, WARN):
+            return None
+        was_on, config = await services.modes.change(user_id, chat_id, WARN, one_less)
+        if not was_on:
+            return None
+        last = int(config.get("count", 1)) <= 1
+        if last:
+            await services.modes.set(user_id, chat_id, MUTE, True, {"until": None})
+        return last, config.get("message")
 
 
 async def _muted_by_partner(services: Services, owner_telegram_id: int, chat_id: int) -> bool:
@@ -427,6 +435,10 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
     warned = None if outgoing or is_from_bot(message) else await _count_down(services, user.id, message.chat.id)
+    if warned is None and not outgoing and await _muted(services, user.id, message.chat.id):
+        # It came together with the last message `.warn` allowed: the mute was not there yet when this one was looked at.
+        if await _fast_delete(services, bot, info, message, outgoing):
+            return
     if not message.sender_business_bot:
         await services.recap.count(user.id, prefs, message, outgoing)
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
@@ -539,6 +551,8 @@ async def _on_edit(message: Message, bot: Bot, services: Services, turn: Turn) -
     if not await services.business.is_chat_allowed(user.id, message.chat.id):
         return
     outgoing = _is_outgoing(message, info)
+    if await _fast_delete(services, bot, info, message, outgoing, edited=True):
+        return  # a harmless message turned into one that the owner does not want here
     text = message_text(message)
     if text:
         services.context_cache.update_text(user.id, message.chat.id, message.message_id, text)

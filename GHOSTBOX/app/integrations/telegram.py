@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
@@ -22,6 +23,7 @@ from aiogram import Bot
 from aiogram.client.session.middlewares.base import NextRequestMiddlewareType
 from aiogram.exceptions import (
     TelegramAPIError,
+    TelegramBadRequest,
     TelegramEntityTooLarge,
     TelegramForbiddenError,
     TelegramNetworkError,
@@ -43,7 +45,7 @@ from aiogram.methods import (
 from aiogram.methods.base import TelegramType
 from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputFile, Message, MessageEntity
 
-from app.i18n import t
+from app.i18n import count, t
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +67,8 @@ TEMPORARY_ERRORS = (FloodWaitTooLong, TelegramRetryAfter, TelegramNetworkError, 
 
 # Refusals of Telegram that have an explanation of their own: a part of its message -> text key.
 REFUSALS = (
+    ("peer_flood", "err.peer_flood"),
+    ("allow_payment_required", "err.paid_messages"),
     ("supergroup", "err.need_supergroup"),
     ("not enough rights", "err.no_rights"),
     ("have no rights", "err.no_rights"),
@@ -78,9 +82,16 @@ REFUSALS = (
 )
 
 
+def lost_the_chat(exc: Exception) -> bool:
+    """Telegram sometimes does not know a chat for a few seconds, e.g. every 50 messages of `.spam`, and then takes the same request."""
+    return isinstance(exc, TelegramBadRequest) and "BUSINESS_PEER_INVALID" in str(exc)
+
+
 def explain(lang: str, exc: Exception) -> str:
     """Why Telegram did not do it, in the user's language: its own messages are technical and always in English."""
     if isinstance(exc, FloodWaitTooLong | TelegramRetryAfter):
+        if exc.retry_after > 90:
+            return t(lang, "err.flood_long", time=count(lang, "minute", math.ceil(exc.retry_after / 60)))
         return t(lang, "err.flood", seconds=exc.retry_after)
     if isinstance(exc, TelegramNetworkError | TelegramServerError):
         return t(lang, "err.telegram_down")
@@ -154,6 +165,12 @@ async def call_with_retry(
             last_exc = exc
             if attempt < attempts:
                 await asyncio.sleep(exc.retry_after + 0.5)
+        except TelegramBadRequest as exc:
+            if not lost_the_chat(exc) or attempt == attempts:
+                raise
+            logger.info("Telegram has lost the chat for a moment (attempt %s/%s)", attempt, attempts)
+            await asyncio.sleep(delay)
+            delay *= 2
         except TelegramEntityTooLarge:
             raise  # a kind of network error for aiogram, but the same file will never fit
         except (TelegramNetworkError, TelegramServerError) as exc:

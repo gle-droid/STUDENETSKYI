@@ -49,8 +49,8 @@ async def test_the_word_emoji_makes_it_colourful(app: App) -> None:
     app.services.anim.frame_seconds = {"dots": 0, "emoji": 0}
     await app.owner_in_business_chat().send(".anim салют эмодзи")
     await finished(app)
-    sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
-    assert [c.text for c in sent] == [frames("🎆")[0]] and not sent[0].entities
+    shown = [c for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
+    assert shown[0].text == frames("🎆")[0] and not any(c.entities for c in shown)
 
 
 async def test_many_animations_at_once_go_slower(app: App) -> None:
@@ -61,7 +61,7 @@ async def test_many_animations_at_once_go_slower(app: App) -> None:
     await finished(app)
     shown = [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
     pictures = animations_dots.frames("🍩")
-    assert len(shown) == -(-(len(pictures) - 1) // 3) and shown[-1] == pictures[-1]
+    assert len(shown) == 1 - (-(len(pictures) - 1) // 3) and shown[-1] == pictures[-1]
     assert app.services.anim.running == 10
 
 
@@ -79,13 +79,12 @@ async def test_one_message_goes_through_all_the_frames(app: App) -> None:
     app.services.anim.frame_seconds = {"dots": 0, "emoji": 0}
     await app.owner_in_business_chat().send(".anim сердце")
     await finished(app)
-    sent = [c for c in app.env.calls.all(SendMessage) if c.chat_id == PARTNER_ID]
     edits = [c for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
     pictures = animations_dots.frames("❤")
-    assert [c.text for c in sent] == [pictures[0]] and [c.text for c in edits] == edits_of(pictures)
-    assert all(c.entities[0].type == "pre" and c.entities[0].length == len(c.text) for c in [*sent, *edits])
+    assert [c.text for c in edits] == [pictures[0], *edits_of(pictures)]
+    assert all(c.entities[0].type == "pre" and c.entities[0].length == len(c.text) for c in edits)
     assert len({c.message_id for c in edits}) == 1
-    assert all(c.business_connection_id == CONNECTION_ID for c in [*sent, *edits])
+    assert all(c.business_connection_id == CONNECTION_ID for c in edits)
 
 
 async def test_it_goes_slower_when_telegram_asks(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -96,7 +95,7 @@ async def test_it_goes_slower_when_telegram_asks(app: App, monkeypatch: pytest.M
     await finished(app)
     shown = [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID]
     pictures = animations_dots.frames("🍩")
-    assert len(shown) == (len(pictures) + 1) // 2 and shown[-1] == pictures[-1]
+    assert len(shown) == 1 + (len(pictures) + 1) // 2 and shown[-1] == pictures[-1]
 
 
 async def test_equal_pictures_are_not_sent_twice_when_frames_are_left_out(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,7 +105,7 @@ async def test_equal_pictures_are_not_sent_twice_when_frames_are_left_out(app: A
     monkeypatch.setattr("app.services.anim_service.pictures_of", lambda *_: ("a", "b", "c", "b", "d"))
     await app.owner_in_business_chat().send(".anim пончик")
     await finished(app)
-    assert [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID] == ["b", "d"]
+    assert [c.text for c in app.env.calls.all(EditMessageText) if c.chat_id == PARTNER_ID] == ["a", "b", "d"]
 
 
 async def test_one_at_a_time_and_stop(app: App) -> None:

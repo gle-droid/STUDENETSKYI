@@ -22,6 +22,7 @@ class WarnCounter:
     def __init__(self, modes: ChatModes) -> None:
         self.modes = modes
         self._locks = KeyedLock()
+        self.counting = KeyedLock()  # by user and chat: between the last message and the mute no other one is looked at
 
     async def update(self, user_id: int, sender: ChatSender, lang: str, message_id: int | None) -> None:
         """The edits go one after another, and each writes the newest number: a slow one cannot bring an old number back."""

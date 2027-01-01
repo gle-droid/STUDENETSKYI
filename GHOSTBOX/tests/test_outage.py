@@ -42,7 +42,7 @@ MakeError = Callable[[TelegramMethod[Any]], TelegramAPIError]
 ERRORS: dict[str, tuple[MakeError, str]] = {
     "network": (lambda method: TelegramNetworkError(method, "HTTP Client says - ClientConnectorError"), t("ru", "err.telegram_down")),
     "server": (lambda method: TelegramServerError(method, "Bad Gateway"), t("ru", "err.telegram_down")),
-    "flood": (lambda method: TelegramRetryAfter(method, "Too Many Requests", retry_after=3600), t("ru", "err.flood", seconds=3600)),
+    "flood": (lambda method: TelegramRetryAfter(method, "Too Many Requests", retry_after=3600), t("ru", "err.flood_long", time="60 минут")),
     "forbidden": (lambda method: TelegramForbiddenError(method, "Forbidden: bot was blocked by the user"), t("ru", "err.forbidden")),
     "no peer": (lambda method: TelegramBadRequest(method, "Bad Request: BUSINESS_PEER_INVALID"), t("ru", "err.forbidden")),
     "refused": (lambda method: TelegramBadRequest(method, "Bad Request: SOMETHING_NEW"), t("ru", "err.generic")),
@@ -134,7 +134,8 @@ async def test_the_connection_is_asked_for_again(app: App) -> None:
 
 
 @pytest.mark.parametrize("error", ERRORS)
-async def test_spam_tells_how_many_were_sent_and_why_it_stopped(app: App, error: str) -> None:
+async def test_spam_tells_how_many_were_sent_and_why_it_stopped(app: App, error: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.spam_service.PEER_PAUSE", 0)
     await connect(app)
     chat = app.owner_in_business_chat()
     outage = Outage(app, error, lambda method: into_partner_chat(method) and isinstance(method, SendMessage))

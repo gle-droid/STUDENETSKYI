@@ -58,7 +58,8 @@ async def anim(ctx: CommandContext, args: AnimArgs | None) -> None:
     if ctx.is_business and (ctx.connection is None or not ctx.connection.can("can_reply")):
         raise CommandError("dispatch.need_reply_right")
     try:
-        await ctx.services.anim.start(target_of(ctx), args.emoji, args.style)
+        await ctx.services.anim.start(target_of(ctx), args.emoji, args.style, ctx.message.message_id if ctx.is_business else None)
+        ctx.extra["stays"] = True  # it turns into the picture
     except TaskConflict:
         raise CommandError("anim.already") from None
     except TooManyTasks:
@@ -67,4 +68,4 @@ async def anim(ctx: CommandContext, args: AnimArgs | None) -> None:
 
 def register(registry: CommandRegistry) -> None:
     registry.add_feature(Feature("anim", Category.HUMOR, "🎉", ("anim",), order=32))
-    registry.add(CommandSpec("anim", "anim", anim, PERSONAL, parse=parse_anim, cooldown=3.0))
+    registry.add(CommandSpec("anim", "anim", anim, PERSONAL, parse=parse_anim, cooldown=3.0, turns_into_answer=True))

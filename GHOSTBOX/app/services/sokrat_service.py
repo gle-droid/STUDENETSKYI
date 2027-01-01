@@ -22,7 +22,7 @@ from aiogram import Bot
 
 from app.config import Settings
 from app.i18n import t
-from app.integrations.ai_provider import AIError
+from app.integrations.ai_provider import AIError, AIQuotaExceeded
 from app.integrations.telegram import SEND_ERRORS, ChatSender, explain, notify_user
 from app.services.ai_service import AIService, quoted
 from app.services.audit import AuditLog
@@ -81,6 +81,7 @@ class SokratService:
     mode = SOKRAT
     name = "sokrat"  # prefix for audit actions and texts
     chat_action = "typing"
+    needs_ai = True  # False: it has answers of its own
 
     def __init__(
         self,
@@ -187,14 +188,20 @@ class SokratService:
             return
 
         sender = ChatSender(self.bot, chat_id, target.business_connection_id, max_flood_wait=30)
-        typing = asyncio.create_task(self._keep_typing(sender))
+        # Without requests left nothing comes: the other person must not see "typing…" and wait.
+        typing = None if self.needs_ai and await self.ai.is_used_up(user_id) else asyncio.create_task(self._keep_typing(sender))
         try:
             text = await self._generate(user_id, key, batch)
             if not await self.modes.is_active(user_id, chat_id, self.mode):
                 return  # switched off while the answer was being written
             await self._deliver(key, sender, text)
         except AIError as exc:
-            await self._report_error(key, target, t(target.lang, exc.key))
+            if not isinstance(exc, AIQuotaExceeded):
+                await self._report_error(key, target, t(target.lang, exc.key))
+            elif self.ai.told_used_up.get(user_id) != datetime.now(UTC).date():  # once a day, not for every chat and mode
+                self.ai.told_used_up[user_id] = datetime.now(UTC).date()
+                self._last_error_notice.pop(key, None)
+                await self._report_error(key, target, t(target.lang, exc.key))
             await self.audit.log(user_id, f"{self.name}.reply", "ai_error", chat_id=chat_id, error=exc.key)
             return
         except SEND_ERRORS as exc:
@@ -202,7 +209,8 @@ class SokratService:
             await self._report_error(key, target, explain(target.lang, exc))
             return
         finally:
-            typing.cancel()
+            if typing is not None:
+                typing.cancel()
 
         opener = text.strip().split("\n", 1)[0][:60]
         self._openers.setdefault(key, deque(maxlen=5)).append(opener)

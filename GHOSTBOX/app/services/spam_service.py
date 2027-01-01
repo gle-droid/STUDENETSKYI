@@ -13,7 +13,7 @@ from aiogram import Bot
 from app.config import Settings
 from app.database.models import ActiveTask
 from app.i18n import t
-from app.integrations.telegram import SEND_ERRORS, ChatSender, explain
+from app.integrations.telegram import SEND_ERRORS, ChatSender, explain, lost_the_chat
 from app.services.audit import AuditLog
 from app.services.notify import TaskTarget, notify_target
 from app.services.task_manager import TaskHandle, TaskManager, TaskStopped
@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 TASK_TYPE = "spam"
 GROUP_MIN_INTERVAL = 3.0  # Telegram allows ~20 messages per minute in a group
 MAX_TEXT_LENGTH = 1000
+PEER_PAUSE = 5.0  # seconds: Telegram has lost a chat it has just taken messages for
+PEER_PAUSES = 3  # in a row
 
 
 class SpamService:
@@ -64,14 +66,19 @@ class SpamService:
         sender = ChatSender(self.bot, target.chat_id, target.business_connection_id, max_flood_wait=self.config.spam_max_flood_wait)
         try:
             loop = asyncio.get_running_loop()
-            next_at = loop.time()
+            next_at, lost = loop.time(), 0
             while cfg["sent"] < cfg["count"]:
                 try:
                     await sender.send_text(cfg["text"])
                 except SEND_ERRORS as exc:
+                    if cfg["sent"] and lost_the_chat(exc) and lost < PEER_PAUSES:
+                        lost += 1
+                        await asyncio.sleep(PEER_PAUSE * lost)
+                        continue
                     logger.warning("spam stopped after %s of %s: %s", cfg["sent"], cfg["count"], exc)
                     raise TaskStopped("failed", explain(target.lang, exc)) from exc
                 cfg["sent"] += 1
+                lost = 0
                 if cfg["sent"] % 20 == 0:
                     await self.tasks.save_progress(handle)
                 if cfg["sent"] < cfg["count"]:

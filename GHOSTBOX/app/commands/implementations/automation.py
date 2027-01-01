@@ -38,8 +38,10 @@ def make_spam_parser(max_count: int, min_interval: float):  # type: ignore[no-un
         if tokens[0].quoted:
             text, rest = tokens[0].value, [t.value for t in tokens[1:]]
         else:
-            # Without quotes: `.spam hello there 5` — the last word is the count, the rest is text.
+            # Without quotes: `.spam hello there 5` — the count is the last word or the first one, the rest is text.
             values = [t.value for t in tokens]
+            if not values[-1].isdecimal() and values[0].isdecimal():
+                values = [*values[1:], values[0]]  # `.spam 5 hello there`
             text, rest = " ".join(values[:-1]), values[-1:]
         if not text.strip() or len(text) > MAX_TEXT_LENGTH:
             raise UsageError("usage.spam_text", max=MAX_TEXT_LENGTH)
