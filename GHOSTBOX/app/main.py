@@ -50,7 +50,7 @@ from app.middlewares.context import (
     ThrottleMiddleware,
     UserContextMiddleware,
 )
-from app.services.promo_service import LAST_CALL
+from app.services.promo_service import INVITE, LAST_CALL
 from app.utils.logging import setup_logging
 
 logger = logging.getLogger("ghostbox")
@@ -237,6 +237,8 @@ def build_scheduler(services: Services) -> AsyncIOScheduler:
     kyiv = services.config.default_timezone
     hours = f"{LAST_CALL.start}-{LAST_CALL.stop - 1}"
     scheduler.add_job(services.promo.last_call, "cron", hour=hours, minute="*/10", timezone=kyiv, args=[services.bot], id="promo_last_call")
+    hours = f"{INVITE.start}-{INVITE.stop - 1}"
+    scheduler.add_job(services.promo.invite, "cron", hour=hours, minute="*/10", timezone=kyiv, args=[services.bot], id="promo_invite")
     return scheduler
 
 

@@ -49,6 +49,16 @@ def catch_markup(lang: str, chat_id: int | None, is_on: bool) -> InlineKeyboardM
     return InlineKeyboardMarkup(inline_keyboard=layout)
 
 
+def invite_markup(lang: str) -> InlineKeyboardMarkup:
+    """Under the invitation to connect the bot."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [btn(t(lang, "biz.btn_howto"), NavCb(to="biz_howto").pack(), SUCCESS)],
+            [btn(t(lang, "promo.btn_enough"), NavCb(to="promo_off").pack())],
+        ]
+    )
+
+
 def promo_markup(lang: str) -> InlineKeyboardMarkup:
     """Under the news about a promotion: the periods, and the way out of such news."""
     return InlineKeyboardMarkup(

@@ -1,5 +1,7 @@
 """Tells the people of the bot about the 1+1 promotion: once, by day, and once more before its last day.
 
+On January 1, 2027 those who have never connected the bot hear once how to do it.
+
 Never again after "no more promotions".
 """
 
@@ -13,13 +15,14 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramServerError
-from sqlalchemy import select
+from aiogram.types import InlineKeyboardMarkup
+from sqlalchemy import exists, select
 
 from app.config import Settings
-from app.database.models import User
-from app.i18n import t
+from app.database.models import BusinessConnection, User
+from app.i18n import count, t
 from app.integrations.telegram import FloodWaitTooLong, call_with_retry
-from app.keyboards.common import promo_markup
+from app.keyboards.common import invite_markup, promo_markup
 from app.services.pro_service import promo_on
 from app.services.settings_service import SettingsService
 
@@ -28,6 +31,8 @@ logger = logging.getLogger(__name__)
 DAYTIME = range(10, 21)  # hours, in the time zone of the bot
 LAST_CALL = range(18, 21)  # the same, for the last call
 LAST_CALL_OF = date(2027, 1, 1)  # its text is about the promotion that ends on this day and about no other
+INVITE_ON = date(2027, 1, 1)
+INVITE = range(15, 18)  # hours, as above
 SETTLED = timedelta(days=1)  # someone who has just come sees the promotion in the Pro section anyway
 
 
@@ -80,20 +85,53 @@ class PromoNews:
             logger.info("last call about the promotion: %s", sent)
         return sent
 
-    async def _send(self, bot: Bot, came_before: datetime, marks: tuple[str, ...], promo: str, text: Callable[[str], str]) -> int:
+    async def invite(self, bot: Bot) -> int:
+        """Once to everybody who started the bot but has never connected it, while the free days still wait for them."""
+        now, days = self._now(), self.config.pro_trial_days
+        if now.date() != INVITE_ON or now.hour not in INVITE or days <= 0:
+            return 0
+        name = (await bot.me()).username or ""
+        sent = await self._send(
+            bot,
+            now.replace(hour=INVITE.start, minute=0, second=0, microsecond=0) - SETTLED,
+            ("promo.invited",),
+            INVITE_ON.isoformat(),
+            lambda lang: t(lang, "promo.invite", bot_username=name, days=count(lang, "day", days)),
+            invite_markup,
+            only_unconnected=True,
+        )
+        if sent:
+            logger.info("invited to connect the bot: %s", sent)
+        return sent
+
+    async def _send(
+        self,
+        bot: Bot,
+        came_before: datetime,
+        marks: tuple[str, ...],
+        promo: str,
+        text: Callable[[str], str],
+        markup: Callable[[str], InlineKeyboardMarkup] = promo_markup,
+        *,
+        only_unconnected: bool = False,
+    ) -> int:
         """To everybody whose first mark is not `promo` yet; then all the marks are."""
         async with self.settings.db.session() as s:
             query = select(User.id, User.telegram_id, User.language_code)
             query = query.where(User.is_blocked.is_(False), User.created_at < came_before.astimezone(UTC)).order_by(User.id)
+            if only_unconnected:
+                query = query.where(~exists().where(BusinessConnection.user_id == User.id))
             people = (await s.execute(query)).all()
         sent = 0
         for user_id, telegram_id, language_code in people:
             prefs = await self.settings.prefs(user_id)
             if prefs.get("promo.off") or prefs.get(marks[0]) == promo:
                 continue
+            if only_unconnected and prefs.get("pro.trial_used"):
+                continue  # nothing would be free for them
             lang = self.settings.resolve_language(prefs, language_code)
             try:
-                await call_with_retry(partial(bot.send_message, telegram_id, text(lang), reply_markup=promo_markup(lang)))
+                await call_with_retry(partial(bot.send_message, telegram_id, text(lang), reply_markup=markup(lang)))
                 sent += 1
             except (TelegramNetworkError, TelegramServerError, FloodWaitTooLong) as exc:
                 logger.warning("the news about the promotion is put off, Telegram is not available: %s", exc)

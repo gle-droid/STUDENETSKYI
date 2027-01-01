@@ -11,13 +11,14 @@ from aiogram.methods import AnswerPreCheckoutQuery, SendMessage
 from aiogram.types import Message
 from sqlalchemy import update
 
-from app.database.models import User
+from app.database.models import BusinessConnection, User
 from app.handlers.pro import gift_screen, pro_screen
 from app.i18n import t
 from app.services.pro_service import discount, gift_plans, plan_for, plans
 from tests.conftest import OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
 from tests.screens import menu_text
+from tests.test_business import connect
 from tests.test_money import checkout
 from tests.test_outage import Outage
 
@@ -231,3 +232,63 @@ async def test_the_last_call_goes_on_after_an_outage(app: App, two_people: None,
     with app.env.blocked(chat_id=OWNER_ID):
         assert await app.services.promo.last_call(app.env.bot) == 1
     assert await app.services.promo.last_call(app.env.bot) == 0
+
+
+# ------------------------------------------------------------------ to those who have never connected the bot, on January 1
+def invitations(app: App, chat_id: int) -> list[Message]:
+    return [
+        message for message in app.env.chat(chat_id).messages if "не подключён" in (message.text or "") and ".pikmi" in (message.text or "")
+    ]
+
+
+@pytest.fixture
+async def not_connected(app: App, two_people: None) -> None:
+    """As in life: the free days have not begun for who has not connected the bot."""
+    for telegram_id in (OWNER_ID, PARTNER_ID):
+        user = await app.services.users.get_by_telegram_id(telegram_id)
+        await app.services.settings.set(user.id, "pro.trial_used", False)
+
+
+async def test_who_never_connected_the_bot_is_told_once_at_three(app: App, not_connected: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    await connect(app)  # the owner has
+    for wrong in ("2026-12-31T15:00", "2027-01-01T14:59", "2027-01-01T18:00", "2027-01-02T15:00"):
+        at(monkeypatch, wrong)
+        assert await app.services.promo.invite(app.env.bot) == 0, wrong
+    at(monkeypatch, "2027-01-01T15:00")
+    assert await app.services.promo.invite(app.env.bot) == 1
+    await app.restart()
+    assert await app.services.promo.invite(app.env.bot) == 0
+    assert not invitations(app, OWNER_ID)
+    (message,) = invitations(app, PARTNER_ID)
+    assert "@ghostbox_test_bot" in (message.text or "") and "3 дня" in (message.text or "")
+    await press(app, PARTNER_ID, message, "n:biz_howto")
+
+
+async def test_who_disconnected_the_bot_is_left_alone(app: App, not_connected: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    await connect(app)
+    async with app.services.db.session() as s:
+        await s.execute(update(BusinessConnection).values(is_enabled=False))
+    at(monkeypatch, "2027-01-01T15:00")
+    assert await app.services.promo.invite(app.env.bot) == 1
+    assert not invitations(app, OWNER_ID)
+
+
+async def test_no_invitation_after_a_refusal_for_newcomers_and_without_a_trial(
+    app: App, not_connected: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await app.services.users.get_by_telegram_id(OWNER_ID)
+    partner = await app.services.users.get_by_telegram_id(PARTNER_ID)
+    await app.services.settings.set(partner.id, "promo.off", True)
+    at(monkeypatch, "2027-01-01T15:00")
+    with monkeypatch.context() as without:
+        without.setattr(app.config, "pro_trial_days", 0)
+        assert await app.services.promo.invite(app.env.bot) == 0, "nothing would be free"
+    await app.services.settings.set(owner.id, "pro.trial_used", True)
+    assert await app.services.promo.invite(app.env.bot) == 0, "the free days are over for this person"
+    await app.services.settings.set(owner.id, "pro.trial_used", False)
+    async with app.services.db.session() as s:
+        await s.execute(update(User).where(User.id == owner.id).values(created_at=datetime(2026, 12, 31, 14, tzinfo=UTC)))
+    assert await app.services.promo.invite(app.env.bot) == 0, "came less than a day ago"
+    async with app.services.db.session() as s:
+        await s.execute(update(User).where(User.id == owner.id).values(created_at=datetime(2026, 12, 31, 12, tzinfo=UTC)))
+    assert await app.services.promo.invite(app.env.bot) == 1, "nothing else was in the way"
