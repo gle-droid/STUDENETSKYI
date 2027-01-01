@@ -1,4 +1,7 @@
-""".mute/.unmute: restrict a group member, or silence the partner of a Business chat."""
+""".mute/.unmute: restrict a group member, or silence the partner of a Business chat.
+
+.warn/.unwarn: in a Business chat, a few more messages for the partner and then a mute without an end.
+"""
 
 from __future__ import annotations
 
@@ -7,15 +10,21 @@ from dataclasses import dataclass
 
 from app.commands.context import CommandContext
 from app.commands.errors import UsageError
+from app.commands.implementations.common import no_args
 from app.commands.parser import ParsedCommand
 from app.commands.registry import Category, ChatKind, CommandRegistry, CommandSpec, Feature, Requirement
+from app.i18n import count
+from app.services.chat_modes import WARN
 from app.services.moderation_service import mention
 from app.utils.formatting import h
 from app.utils.validators import Duration, DurationError, parse_duration
 
+BUSINESS = frozenset({ChatKind.BUSINESS})
 GROUP = frozenset({ChatKind.GROUP})
 MUTE_CONTEXTS = frozenset({ChatKind.GROUP, ChatKind.BUSINESS})
 MUTE = "mute"  # chat mode key for business chats
+WARN_DEFAULT = 3
+WARN_MAX = 100
 
 
 @dataclass(frozen=True)
@@ -66,6 +75,7 @@ async def _business_mute(ctx: CommandContext, args: MuteArgs) -> None:
         return
     until = None if args.duration.forever else int(time.time()) + (args.duration.seconds or 0)
     await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, True, {"until": until})
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, WARN, False, {})
     duration = ctx.services.moderation.describe(args.duration, ctx.lang)
     await ctx.reply_dm(ctx.t("bmute.done", chat=h(ctx.chat_title), duration=duration))
 
@@ -99,8 +109,33 @@ async def unmute(ctx: CommandContext, raw: str | None) -> None:
     await ctx.reply(ctx.t("mute.unmuted" if had_record else "mute.not_muted", user=mention(target)))
 
 
+def parse_warn(parsed: ParsedCommand) -> int:
+    values = [t.value for t in parsed.tokens]
+    if not values:
+        return WARN_DEFAULT
+    if len(values) > 1 or not values[0].isdecimal() or not 1 <= int(values[0]) <= WARN_MAX:
+        raise UsageError("usage.warn", max=WARN_MAX)
+    return int(values[0])
+
+
+async def warn(ctx: CommandContext, messages: int) -> None:
+    if ctx.connection is None or not ctx.connection.can("can_delete_all_messages"):
+        await ctx.reply_dm(ctx.t("bmute.no_rights"))
+        return
+    left = count(ctx.lang, "message", messages)
+    await ctx.sender.send_text(ctx.t("warn.to_partner", left=left))
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, MUTE, False, {})
+    await ctx.services.modes.set(ctx.user.id, ctx.chat_id, WARN, True, {"count": messages})
+    await ctx.reply_dm(ctx.t("warn.on", chat=h(ctx.chat_title), left=left))
+
+
+async def unwarn(ctx: CommandContext, _: None) -> None:
+    was_on, _config = await ctx.services.modes.change(ctx.user.id, ctx.chat_id, WARN, lambda *_: (False, {}))
+    await ctx.reply_dm(ctx.t("warn.off" if was_on else "warn.not_on", chat=h(ctx.chat_title)))
+
+
 def register(registry: CommandRegistry) -> None:
-    registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute"), order=5))
+    registry.add_feature(Feature("mute", Category.TOOLS, "🔇", ("mute", "unmute", "warn", "unwarn"), order=5))
     restrict = frozenset({Requirement.GROUP_RESTRICT})
     registry.add(CommandSpec("mute", "mute", mute, MUTE_CONTEXTS, parse=parse_mute, group_requirements=restrict))
     registry.add(
@@ -108,3 +143,6 @@ def register(registry: CommandRegistry) -> None:
             "unmute", "mute", unmute, MUTE_CONTEXTS, parse=parse_unmute, group_requirements=restrict, toggleable=False, turns_off=True
         )
     )
+    needs = frozenset({Requirement.BUSINESS_CONNECTION})
+    registry.add(CommandSpec("warn", "mute", warn, BUSINESS, parse=parse_warn, requirements=needs, sends_to_chat=True))
+    registry.add(CommandSpec("unwarn", "mute", unwarn, BUSINESS, parse=no_args, requirements=needs, toggleable=False, turns_off=True))

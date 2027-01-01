@@ -82,7 +82,7 @@ PRIVATE_CASES = [
     (".antichat", "antichat.need_storage"), (".nosuch", "dispatch.unknown"),
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "meme", "unmeme", "unbull", "ghost", "unghost", "stalk", "unstalk", "mute", "unmute", "antimat", "unantimat",
-        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban", "warn", "unwarn",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "recap",
     )],
     ('.bull add "своя"', "bull.added"), (".bull list", "bull.list"), (".bull del 1", "bull.deleted"),
@@ -96,6 +96,8 @@ BUSINESS_CASES = [
     (".ghost 0", usage("ghost")), (".ghost", "ghost.on"), (".ghost 5m", "ghost.vanish_on"), (".unghost", "ghost.off"),
     (".stalk", "stalk.not_enough"), (".unstalk", "stalk.not_on"), (".mute 0m", usage("mute")), (".mute @someone 1h", usage("mute")),
     (".unmute", "bmute.not_on"), (".mute 1h", "bmute.done"), (".unmute", "bmute.off"), (".mute", "bmute.done"), (".unmute", "bmute.off"),
+    (".unwarn", "warn.not_on"), (".warn 0", usage("warn")), (".warn 101", usage("warn")), (".warn x", usage("warn")),
+    (".warn 3", "warn.on"), (".unwarn", "warn.off"),
     (".unantimat", "antimat.not_on"), (".antimat x", usage("antimat")), (".antimat", "antimat.on"), (".antimat все", "antimat.on_all"),
     (".unantigif", "antigif.not_on"), (".antigif x", usage("antigif")), (".antigif он", "antigif.on"), (".antigif", "antigif.on_all"),
     (".unantigif", "antigif.off"),
@@ -116,7 +118,7 @@ GROUP_CASES = [
     *[(f".{name}", "dispatch.wrong_context") for name in (
         "afk", "unafk", "auto", "unauto", "echo", "unecho", "print", "unprint", "unroast", "meme", "unmeme", "sokrat", "unsokrat", "unbull",
         "antidelete", "antichat", "ghost", "unghost", "stalk", "unstalk", "antimat", "unantimat",
-        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban",
+        "antigif", "unantigif", "nodelete", "unnodelete", "pikmi", "unpikmi", "ban", "unban", "warn", "unwarn",
         "burn", "rhyme", "unrhyme", "roll", "unroll", "twin", "untwin", "unsay", "unmic", "del", "recap",
     )],
     (".say", "say.reply_to_voice"), (".mic", "mic.reply_to_recording"),
@@ -174,7 +176,8 @@ async def test_business_chat(app: App, fake_ai: FakeFactory) -> None:
     problems = await run_cases(app, chat.send, [app.owner_dm()], BUSINESS_CASES)
     assert not problems, "\n".join(problems)
     in_chat = [m.text for m in chat.chat.messages if m.sender_business_bot is not None]
-    assert not in_chat, f"service texts must not appear in the partner's chat: {in_chat}"
+    warning = "⚠️ Предупреждение. Можешь написать ещё 3 сообщения, потом мут."  # `.warn 3`: this one is for the other person
+    assert in_chat == [warning], f"service texts must not appear in the partner's chat: {in_chat}"
 
 
 async def test_group(app: App, fake_ai: FakeFactory) -> None:

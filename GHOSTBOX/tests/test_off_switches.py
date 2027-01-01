@@ -26,6 +26,7 @@ from app.services.chat_modes import (
     STALK,
     TWIN,
     VANISH,
+    WARN,
 )
 from tests.conftest import GROUP_ID, OWNER_ID, PARTNER_ID, App
 from tests.crawler import press
@@ -50,6 +51,7 @@ OFF_COMMANDS = {
     "unsay": SAY,
     "unmic": MIC,
     "unmute": "mute",
+    "unwarn": WARN,
 }
 
 

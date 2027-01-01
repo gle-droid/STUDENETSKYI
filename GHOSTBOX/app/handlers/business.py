@@ -35,7 +35,23 @@ from app.keyboards.common import PRIMARY, SUCCESS, btn, catch_button
 from app.services.auto_answers import is_from_bot
 from app.services.banwords import find_banned
 from app.services.business_service import ConnectionInfo, chat_title
-from app.services.chat_modes import ANTIGIF, ANTIMAT, BAN, ECHO, GHOST, MEME, NODELETE, PIKMI, RHYME, ROAST, ROLE, SOKRAT, TWIN, VANISH
+from app.services.chat_modes import (
+    ANTIGIF,
+    ANTIMAT,
+    BAN,
+    ECHO,
+    GHOST,
+    MEME,
+    NODELETE,
+    PIKMI,
+    RHYME,
+    ROAST,
+    ROLE,
+    SOKRAT,
+    TWIN,
+    VANISH,
+    WARN,
+)
 from app.services.context_cache import CachedMessage
 from app.services.notify import TaskTarget
 from app.services.one_mode_tip import answering_modes, tip
@@ -320,6 +336,22 @@ async def _keep(services: Services, info: ConnectionInfo, message: Message, outg
         logger.exception("message not saved")
 
 
+async def _count_down(services: Services, user_id: int, chat_id: int) -> bool:
+    """`.warn`: one message of the other person less. True = it was the last one, and the chat is now muted until `.unmute`."""
+    if not await services.modes.is_active(user_id, chat_id, WARN):
+        return False
+
+    def one_less(on: bool, config: dict[str, Any]) -> tuple[bool, dict[str, Any]] | None:
+        left = int(config.get("count", 1)) - 1
+        return None if not on else (True, {"count": left}) if left > 0 else (False, {})
+
+    was_on, config = await services.modes.change(user_id, chat_id, WARN, one_less)
+    if not was_on or int(config.get("count", 1)) > 1:
+        return False
+    await services.modes.set(user_id, chat_id, MUTE, True, {"until": None})
+    return True
+
+
 async def _muted_by_partner(services: Services, owner_telegram_id: int, chat_id: int) -> bool:
     """The other person uses GHOSTBOX too and has muted the owner here. A private chat has the id of the other person."""
     partner = await services.users.get_by_telegram_id(chat_id)
@@ -388,6 +420,7 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await services.afk.owner_wrote(user.id, user.telegram_id, prefs, lang, message)
     if not chat.is_allowed or not paid:
         return  # chats the owner did not allow, or the trial is over without Pro
+    now_muted = not outgoing and not is_from_bot(message) and await _count_down(services, user.id, message.chat.id)
     if not message.sender_business_bot:
         await services.recap.count(user.id, prefs, message, outgoing)
     if by_hand and await _replace(services, bot, info, user, message, prefs, lang):
@@ -401,6 +434,8 @@ async def _on_message(message: Message, bot: Bot, services: Services, turn: Turn
         await _keep_for_return(services, user.id, message)
     turn.done()  # saved: from here on everything talks to Telegram and may take its time
 
+    if now_muted:
+        await notify_user(bot, user.telegram_id, t(lang, "warn.muted", chat=h(chat.title or "")))
     if by_hand:
         for speaker in (services.role_mode, services.twin_mode):  # the owner answers: the AI must not talk over them
             speaker.forget(user.id, message.chat.id)

@@ -29,11 +29,12 @@ STALK = "stalk"  # dossier mode: notify when the partner returns after a silence
 ANTIMAT = "antimat"  # messages with swear words are deleted (the partner's, or everyone's with own=True)
 ANTIGIF = "antigif"  # stickers and GIFs are deleted (the partner's, or everyone's with own=True)
 BAN = "ban"  # partner messages with the owner's forbidden words are deleted
+WARN = "warn"  # the other person may send `count` more messages, then the chat is muted
 NODELETE = "nodelete"  # the owner's messages come back into the chat when they are deleted
 PIKMI = "pikmi"  # the owner's messages turn cute
 SAY = "say"  # the owner's voice messages turn into round videos with the talking ghost
 MIC = "mic"  # the owner's round videos get a funny sound
-FEATURE_OF_MODE = {VANISH: GHOST}  # every other mode is named like its feature
+FEATURE_OF_MODE = {VANISH: GHOST, WARN: "mute"}  # every other mode is named like its feature
 
 type Mode = tuple[bool, dict[str, Any]]  # is it on, its configuration
 type Change = Callable[[bool, dict[str, Any]], Mode | None]  # the mode as it is -> as it must be (None: leave it)

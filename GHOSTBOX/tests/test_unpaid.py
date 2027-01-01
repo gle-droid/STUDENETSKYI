@@ -22,6 +22,7 @@ OVER = "Пробный период закончился"
 MODES = {
     "echo": {}, "sokrat": {}, "roast": {}, "rhyme": {}, "meme": {}, "bull": {}, "role": {"role": "бабка"}, "twin": {}, "ghost": {},
     "mute": {}, "antimat": {}, "antigif": {}, "nodelete": {}, "pikmi": {}, "ban": {"words": ["привет"]}, "say": {}, "mic": {},
+    "warn": {"count": 1},
 }  # fmt: skip
 
 
